@@ -130,6 +130,8 @@ export function startDesk(host) {
     const R = deskReport(ui.d);
     const names = (list, cls) => list.length ? el('p', { class: 'dk-names ' + (cls || '') }, list.map(p => `${fullName(p)} (${p.age})`).join(', ')) : el('p', { class: 'k-dim', text: 'None.' });
     const left = [...R.denied, ...R.expired, ...R.refused];
+    const backs = R.cameBack.length ? [el('h3', { class: 'k-label', text: 'What came back' }),
+      el('ul', { class: 'dk-cameback' }, ...R.cameBack.map(n => el('li', { class: 'dk-small', text: n })))] : [];
     const needs = el('ul', { class: 'dk-needs' }, ...R.needs.map(n => el('li', { class: 'dk-need', data: { met: n.have >= n.want ? 'yes' : 'no' } },
       el('span', { class: 'k-label', text: n.name }),
       el('span', { class: 'dk-need-track' }, el('span', { class: 'dk-need-fill', style: { width: Math.min(100, 100 * n.have / n.want) + '%' } })),
@@ -138,7 +140,7 @@ export function startDesk(host) {
       el('div', { class: 'k-panel-head' }, el('h2', { text: R.reason === 'overrun' ? `Kourou overrun // ${fmtDate(R.date)}` : 'The Second Great Cataclysm // 10 Aug 2097' })),
       el('div', { class: 'dk-dialog-body dk-scroll' },
         el('p', { class: 'dk-end-big' }, el('span', { class: 'k-value dk-ok', text: String(R.saved.length) }), ' reached the fleet by your hand. ',
-          el('span', { class: 'k-value dk-alert', text: String(left.length + R.stranded.length) }), ' you sent away, never answered, or never flew.'),
+          el('span', { class: 'k-value dk-alert', text: String(left.length + R.stranded.length + R.taken.length) }), ' you sent away, never answered, or never flew.'),
         el('p', { class: 'k-dim', text: `${R.cases} cases crossed the desk. ${R.lifts} lifts flew from Kourou with ${R.seatsFlown} review seats. ${R.split} households were split.` }),
         el('h3', { class: 'k-label', text: 'What the fleet asked you to find' }), needs,
         el('h3', { class: 'k-label', text: 'Reached the fleet' }), names(R.saved, 'dk-saved'),
@@ -146,6 +148,9 @@ export function startDesk(host) {
         R.lost.length || R.died.length ? names([...R.lost, ...R.died], 'dk-lost') : null,
         el('h3', { class: 'k-label', text: 'Approved, but no seat came' }), names(R.stranded),
         el('h3', { class: 'k-label', text: 'Turned away' }), names(left),
+        R.taken.length ? el('h3', { class: 'k-label', text: 'Taken by the Navy' }) : null,
+        R.taken.length ? names(R.taken, 'dk-lost') : null,
+        ...backs,
         R.notes.length ? el('h3', { class: 'k-label', text: 'In the record' }) : null,
         ...R.notes.map(n => el('p', { class: 'dk-small', text: n })),
         el('p', { class: 'k-dim dk-small', text: DK_FICTION })),
@@ -297,11 +302,12 @@ export function startDesk(host) {
     const options = dos.options.map(o => el('button', { class: 'k-btn dk-option', type: 'button', data: { action: 'choose', option: o.id, kind: dos.noSeat ? 'file' : o.take.length ? 'approve' : 'deny' },
       on: { click: () => choose(o.id) } },
       el('span', { class: 'dk-option-label', text: o.label }), el('span', { class: 'dk-option-note', text: o.note })));
-    card.append(el('article', { class: 'k-framed dk-dossier', data: { id: dos.id, arc: dos.arc } },
+    card.append(el('article', { class: 'k-framed dk-dossier', data: { id: dos.id, arc: dos.arc, followup: dos.followup ? 'yes' : 'no' } },
       el('header', { class: 'dk-dossier-head' },
         el('div', null, el('span', { class: 'k-label', text: dos.noSeat ? 'Correspondence' : 'Citizen dossier' }), el('span', { class: 'k-value dk-ref', text: dos.ref })),
         el('span', { class: 'k-chip', data: { tone: dos.list === 'A' || dos.list === 'B' || dos.list === 'C' ? 'info' : 'warn' }, text: /^[ABC]$/.test(dos.list) ? 'List ' + dos.list : dos.list }),
         el('span', { class: 'k-value dk-due', data: { urgent: due < 1.5 * MIN_PER_DAY ? 'yes' : 'no' }, text: d.tutorial ? 'practice: no time limit' : `answer in ${fmtDur(due)}` })),
+      dos.aboutRef && dos.followup ? el('p', { class: 'k-dim dk-small dk-about', text: `Comes back from ${dos.aboutRef}, which you decided.` }) : null,
       people.length ? el('ul', { class: 'dk-people' }, ...people) : null,
       el('p', { class: 'dk-text', text: dos.text }),
       dos.flags.length ? el('div', { class: 'dk-flags' }, ...dos.flags.map(f => el('span', { class: 'k-chip', data: { tone: 'warn' }, text: f }))) : null,
@@ -361,7 +367,8 @@ export function startDesk(host) {
   const api = {
     desk: () => ui.d,
     state: () => ({ tut: ui.tut ? TUT_STEPS[ui.tut.i].id : null, t: ui.d && ui.d.t, speed: ui.speed, dialog: ui.dialog, open: ui.open, pending: ui.d ? pending(ui.d).length : 0,
-      queue: ui.d ? ui.d.queue.length : 0, ended: ui.d && ui.d.ended, card: ui.d && ui.d.card && ui.d.card.kind }),
+      queue: ui.d ? ui.d.queue.length : 0, ended: ui.d && ui.d.ended, card: ui.d && ui.d.card && ui.d.card.kind,
+      followups: ui.d && ui.d.followups ? ui.d.followups.filter(f => f.result === 'fired').length : 0 }),
     setSpeed, skip, choose, check, newRun, practice, open: id => { ui.open = id; render(true); },
   };
   window.__desk = api;
@@ -384,7 +391,7 @@ function dkShipName(d, id) { const s = d.ships.find(x => x.id === id); return s 
 function dkLiftRow(d, dep, who) {
   const cls = CRAFT_CLASSES[dep.cls];
   const ship = d.ships.find(s => s.id === dep.shipId);
-  const extra = [dep.bonus ? `+${dep.bonus} favour` : null, dep.req ? `−${dep.req} Navy` : null].filter(Boolean).join(', ');
+  const extra = [dep.bonus > 0 ? `+${dep.bonus} favour` : dep.bonus < 0 ? `−${-dep.bonus} ORC` : null, dep.req ? `−${dep.req} Navy` : null].filter(Boolean).join(', ');
   return el('div', { class: 'dk-liftrow', data: { status: dep.status } },
     el('div', { class: 'dk-liftrow-head' },
       el('span', { class: 'k-value dk-accent', text: dep.id }),

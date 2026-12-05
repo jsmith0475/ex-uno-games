@@ -5,7 +5,8 @@
 // Opens the bundle from disk (file://) on a phone (390x844, touch) and a desktop (1440x900) and checks: no page
 // errors; the briefing; a case on the desk with choices; approve stamps and joins the line; a record check costs six
 // hours; the clock runs, holds on Space and changes rate on 1/2; Left/Right and mouse back/forward step cases; a
-// card stops the clock and an answer resumes it; save and Continue; the end report; no sideways overflow on the
+// card stops the clock and an answer resumes it; save and Continue; choices that come back (a follow-up card or
+// case); the end report and what came back; no sideways overflow on the
 // phone and the tab bar switches panels; the fiction notes are on screen; the practice run from start to finish. Pictures go to DESK_SHOTS.
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -84,7 +85,8 @@ await shot(p, 'phone-4-log');
 await p.tap('[data-action="tab"][data-tab="desk"]'); await p.waitForTimeout(100);
 
 // a card: run until the first requisition
-for (let i = 0; i < 200; i++) { s = await st(p); if (s.card || s.ended) break; await p.evaluate(() => { const d = window.__desk.desk(); for (const x of d.dossiers.filter(x => x.status === 'pending')) window.__desk.open(x.id); window.__desk.skip(720); }); }
+// (a follow-up card that comes first is answered with its first choice)
+for (let i = 0; i < 200; i++) { s = await st(p); if (s.card === 'requisition' || s.ended) break; if (s.card) { await p.click('[data-action="card-option"]'); continue; } await p.evaluate(() => { const d = window.__desk.desk(); for (const x of d.dossiers.filter(x => x.status === 'pending')) window.__desk.open(x.id); window.__desk.skip(720); }); }
 s = await st(p);
 ok(s.card === 'requisition' && s.dialog === 'card', 'phone: the Navy requisition card opens and holds the clock');
 await shot(p, 'phone-5-card');
@@ -106,9 +108,13 @@ await p.evaluate(() => window.__desk.setSpeed(0));
 s = await st(p);
 ok(Math.abs(s.t - tSave) < 600, `phone: Continue picks up near the saved time (${Math.round(s.t - tSave)} min later)`);
 
-// to the end
+// to the end; note any choice that came back (a follow-up card, or a case about an earlier one)
+let fuCard = null, fuCase = null;
 for (let i = 0; i < 400; i++) {
   s = await st(p); if (s.ended) break;
+  if (s.card === 'followup' && !fuCard) { fuCard = await p.textContent('.dk-event h2'); await shot(p, 'phone-5b-followup-card'); }
+  if (!fuCase) fuCase = await p.evaluate(() => { const x = window.__desk.desk().dossiers.find(x => x.followup && x.status === 'pending'); return x ? x.id : null; });
+  if (fuCase && !(await p.$('.dk-dossier[data-followup="yes"]'))) { await p.evaluate(id => window.__desk.open(id), fuCase); if (await p.$('.dk-dossier[data-followup="yes"] .dk-about')) await shot(p, 'phone-5c-followup-case'); else fuCase = 'not shown'; }
   await p.evaluate(() => { const a = window.__desk, d = a.desk();
     if (d.card) { document.querySelector('[data-action="card-option"]').click(); return; }
     const x = d.dossiers.find(x => x.status === 'pending'); if (x) { a.open(x.id); a.choose(x.options[0].id); }
@@ -117,6 +123,8 @@ for (let i = 0; i < 400; i++) {
 await p.waitForTimeout(300);
 s = await st(p);
 ok(s.ended && s.dialog === 'end', 'phone: the run ends on 10 August with the report');
+ok(s.followups > 0 && (fuCard || (fuCase && fuCase !== 'not shown')), `phone: choices came back during the run (${s.followups} follow-ups; card: ${fuCard || 'none'}; case: ${fuCase || 'none'})`);
+ok(/What came back/.test(await p.textContent('.dk-end')), 'phone: the report lists what came back');
 const endText = await p.textContent('.dk-end');
 ok(/reached the fleet/.test(endText) && /Turned away/.test(endText) && /What the fleet asked/.test(endText), 'phone: the report names who was saved and who was left');
 ok(await p.evaluate(() => document.documentElement.scrollWidth) <= 390, 'phone: report fits without sideways overflow');

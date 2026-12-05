@@ -10,12 +10,13 @@ and who was left. The Lift Operations console (`ui/`, `core/game.js`) is kept as
 
 | Path | What |
 | --- | --- |
-| `desk/core/desk.js` | The rules, pure JS: clock, lifts from real windows, the line, cards, exposure, the end report |
-| `desk/core/dossiers.js` | The people: 23 written case types and a routine generator; record checks |
+| `desk/core/desk.js` | The rules, pure JS: clock, lifts from real windows, the line, cards, exposure, follow-ups, the end report |
+| `desk/core/dossiers.js` | The people: 33 written case types, 3 cases that only come back, a routine generator; record checks |
 | `desk/ui/desk-app.js`, `desk/css/desk.css`, `desk/index.html` | The page, phone first (Ex Uno archive theme over the screen kit) |
 | `desk/ui/tutorial.js` | The practice run: about five minutes, fixed cases, one coach instruction at a time |
 | `tools/bundle.mjs --page desk` (`npm run build:desk`) | One file: `.build/noah-protocol-desk/index.html`, opens from disk or on a phone |
 | `tests/unit/desk_core.test.js` | Rules: seats from delta-v, finality, line order, expiry, checks, cards, overrun, a whole run, save/load |
+| `tests/unit/desk_followups.test.js` | Follow-ups: scheduled by the right choices, fire on their dates, survive save/load; the new case types; balance |
 | `tests/e2e/desk.mjs` | Browser check, phone and desktop (`PW=<node_modules with playwright> node scenarios/noah-protocol/tests/e2e/desk.mjs`) |
 
 ## Where the physics is
@@ -28,6 +29,23 @@ there are fewer and poorer windows. A Lark joins on 1 July because it can reach 
 
 Story choice Jerry accepted with the turn: the fleet stays in low orbit; the Interloper caused the Great Freeze and so
 the deadline; by 2097 it is far away and moves no ship. Debris, storms and the Apex War are what wreck plans.
+
+## Choices that come back
+
+Some decisions schedule a follow-up 4 to 95 game days later (`DESK_FOLLOWUPS` in `desk.js`; delays come from the
+desk's seeded random source, so a seed replays the same run). A follow-up is one of three things:
+
+- a case that returns: the same person, with a new dossier that names the earlier one (a sibling left behind by a
+  split orphan pair; a daughter whose father was approved instead of her; Freeze-refugee parents whose children
+  were approved without them). It takes the place of the next new case, so a run keeps its length;
+- a card that stops the clock (an ORC audit of a favour, a bribe or your own sister; Navy provosts with a warrant
+  for the deserter, in the line or already in the fleet);
+- a log line with effects (a denied guard sells the rota and a lift is scrubbed; a "ballot is a lie" protest;
+  other clerks start moving names; a reporter sells her pages; a convict nobody checked hurts a man aboard; a
+  letter from the fleet; a child born aboard; a dying man's last day; and others).
+
+What they did is listed in the end report under "What came back". The practice run schedules none. Follow-ups are
+plain JSON on the desk (`d.followups`, `d.record`), so they survive save and load; older saves load with none.
 
 ## Practice run
 
@@ -44,4 +62,5 @@ Left/Right or mouse back/forward step through the cases. Phone: Desk, Lifts and 
 ## What is fiction
 
 Every person, case, consequence, number and event is a demo default, not Ex Uno canon; Jon Hill may replace any of it.
-Names are built from the screen kit's lists of common names. Tuning numbers are in `DESK_RULES` and `DESK_NEEDS`.
+Names are built from the screen kit's lists of common names. Tuning numbers are in `DESK_RULES` and `DESK_NEEDS`;
+follow-up delays, chances and effects are in `deskScheduleFollowups` and `DESK_FOLLOWUPS`.
