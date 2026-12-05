@@ -554,7 +554,7 @@ Cloud run, full mode, December 2026, before `js/core/nbody/targeting.js` existed
 | Reference soundness: Verda and Pell alone, 1 deg tadpole, period vs linear theory (2.7200 Pell periods) | 1 % | 6e-4 |
 | L1 in the full system: leaves (more than 0.05 Pell distances away), reference / game | within 1 period | 0.70902 / 0.70903 periods |
 | Time it leaves, game vs reference | 0.01 / (2 pi lambda) = 5.3e-4 periods | 1.3e-5 periods |
-| **16f** Targeting (C1, C2) | converges in at most 12 iterations; the reference confirms the periapsis to the claimed miss + 1 km; a case that cannot be met is not reported as met | not run: `targeting.js` not built yet (shown as an information row) |
+| **16f** Targeting (C1, C2) | converges in at most 12 iterations; the reference confirms the periapsis to the claimed miss + 1 km; a case that cannot be met is not reported as met | passes: impulse rows within 3 to 26 m; finite-burn rows (game's executor vs an independent powered reference) below |
 
 **Lagrange points.** Verda and Pell have a mass ratio of 0.01763, under the 0.0385 limit. The Sun does not break the
 tadpole, so the fallback to Helion and Thal (D1) is not needed.
@@ -612,6 +612,106 @@ periapsis time scale, or a regularised (time-transformed) split.
   outer planets, hyperbolic escapes from Verda, impacts, or atmosphere entry on n-body rails (A4).
 - The burn check covers 30 s of thrust. The tidal term over a burn is a centimetre-sized effect, and the burn check
   confirms that it is added exactly.
-- Targeting (16f) is written against an assumed signature, which is stated in the file:
-  `refineNode(world, vessel, node, { target, periapsis })` returning `{ converged, iterations, miss, reason }`. It
-  must be aligned with the module when the module exists.
+- Targeting (16f): no case stages during the burn, and only 0.02 s frames are flown. Pell 100 km leaves a 187 m
+  gap between refine's burn model and the executor that the ignition delay does not explain (inside the 1 km bound;
+  cause not found).
+
+**Targeting with a finite burn (16f).** `refineNode` aims the burn as `autopilot.executeNode` flies it. The burn is
+finite: it starts half the staged burn time before `node.t`, holds a fixed inertial direction, runs at full throttle
+stage by stage, throttles down in the last 0.7 s and cuts off with 0.006 m/s left. 16f checks both burn models:
+
+- **Impulse model.** These rows call `refineNode` with `{ burn: 'impulse' }`. They keep checking the targeting
+  arithmetic against the reference with the burn applied as an impulse at `node.t`, under the same tolerances as
+  before.
+- **Finite burns (full mode).** The game's own executor flies the refined node through World steps (0.02 s frames,
+  1x). Each frame with thrust is recorded from what the vessel reports after the frame: the thrust, the specific
+  impulse (so ve = isp g0 and the mass flow is F / ve), the mass at the start of the frame, the thrust axis (the
+  vessel's +y axis, the mean of its start and end directions) and the times.
+  - The reference flies exactly that programme with `ref_nbody.refPowered`. This is the rocket equation within each
+    frame, m(t) = m0 - (F / ve) t, with thrust along the recorded axis, fixed in inertial space. Gravity comes from
+    the full field of the reference's own IAS15 bodies, and every frame edge is a step boundary.
+  - The run starts from the game's state 0.2 s before ignition. After the burn the reference coasts to the Pell
+    periapsis.
+  - Nothing from the game's integrator or from `targeting.js` beyond its header was read.
+
+The new reference code has its own self-tests (`node tests/verify/ref_nbody.mjs --selftest`):
+
+| Self-test | Tolerance | Measured |
+| --- | --- | --- |
+| Two burns and coasts in free space, against the closed form: position / velocity | 1e-6 m / 1e-9 m/s | 3.1e-11 m / 1.2e-13 m/s |
+| Same burns cut into 4,525 pieces of 0.02 s: position / velocity | 1e-6 m / 1e-9 m/s | 3.2e-11 m / 2.4e-13 m/s |
+| A 45 s burn in orbit, then 36 min of coast, against `ref.mjs`'s extrapolation integrator: position / velocity | 1 mm / 1e-6 m/s | 2.7e-6 m / 2.2e-9 m/s |
+
+**Where the tolerances come from.**
+
+- **Cut-off velocity: 0.006 m/s.** This is the executor's own cut-off tolerance, the finest velocity the game itself
+  resolves in a burn.
+- **Cut-off position: 0.006 m/s x the burn time.** A velocity error of that size, growing over the burn, can leave at
+  most this much.
+- **The burn's effect on the Pell periapsis: 100 m.** This is measured as the reference coast from the game's cut-off
+  state against the coast from the reference's own cut-off state. The bound is 1/10 of `refineNode`'s 1 km tolerance:
+  the share of the targeting budget that the burn's integration may use.
+- **The Pell periapsis, game flight against the reference (same programme): 1 km + 100 m.** The 1 km is 1 % of the
+  ~100 km by which n-body gravity moves the periapsis of these transfers (section 4b), as in the impulse rows. The
+  100 m is the burn's share from the row above.
+- **The promise against the reference with the programme lit on time: 1 km.** "On time" means the recorded programme
+  is moved earlier by the executor's measured latency L.
+- **The game's flight against the promise: 1 km + |L x S|.** S is the sensitivity of the periapsis to the ignition
+  time. It is measured on the reference by moving the whole programme 0.1 s later and 0.1 s earlier; it is not taken
+  from the game.
+- **Mass drop per frame: F / (isp g0) x the frame, to 1e-13 of the mass.** This allows about 450 ulps for round-off
+  in draining several tanks.
+
+**A finding about the vessel's position.** The vessel's position is its centre of mass, and that point moves inside
+the vessel as the tanks drain: by 4.8 cm for the test ship and by 1.02 m for the Pell Runner, along the thrust axis.
+
+- The game moves the reported position with the centre of mass and adds no velocity for the shift. This is the
+  correct physics. Mass that leaves through the nozzle carries its momentum away, but the rest of the vessel does not
+  move relative to its structure. The rocket equation therefore holds for a point fixed in the structure, not for the
+  instantaneous centre of mass.
+- The reference particle is such a structure point, so (a) compares the game at the same point: its position minus
+  the rotated centre-of-mass offset (`vessel.com`, `vessel.q`), plus the offset at the start.
+- Compared naively, the Pell Runner's cut-off position differs by 0.998 m, which fails the 0.64 m bound. At the
+  structure point the difference is 1.8 cm.
+
+**Measured (cloud run, full mode, December 2026: group 16, 170 passed, 0 failed, 44 informational rows, 26 s; fast
+subset 77 passed, 0 failed, 7.8 s).**
+
+| 16f row | Tolerance | Pell 100 km | Pell 500 km | Pell Runner (82 km orbit, default 31.44 km) |
+| --- | --- | --- | --- | --- |
+| Impulse model: reference periapsis vs asked | claimed miss + 1 km | 3.2 m | 25.7 m | n/a (Ost 100 km: 8.0 m) |
+| Executor latency L (first frame with thrust minus the modelled start) | info | 0.02 s (1 frame) | 0.02 s | 0.04 s (2 frames) |
+| Cut-off minus the modelled end | info | -0.643 s | -0.651 s | -0.191 s |
+| Thrust axis, largest angle from its mean | info | 1.2e-6 deg | 1.2e-6 deg | 0.035 deg |
+| Mass drop per frame vs F / (isp g0) x frame | 1e-13 relative | 3.1e-15 | 3.1e-15 | 1.5e-16 |
+| (a) Cut-off velocity, game vs reference | 0.006 m/s | 1.1e-5 m/s | 1.1e-5 m/s | 5.2e-4 m/s |
+| (a) Cut-off position, structure point | 0.006 m/s x T: 0.27 m / 0.27 m / 0.64 m | 7.3e-5 m | 7.3e-5 m | 1.8e-2 m |
+| (a) Pell periapsis moved by the cut-off difference | 100 m | 0.12 m | 0.51 m | 6.6 m |
+| Sensitivity of the periapsis to ignition time (reference) | info | +5.53 km/s | -8.67 km/s | -6.46 km/s |
+| Periapsis: game / promise / reference / reference lit on time | info | 99.971 / 100.047 / 99.971 / 99.860 km | 500.454 / 500.639 / 500.454 / 500.627 km | 31.190 / 31.441 / 31.184 / 31.442 km |
+| (b) Game flight vs reference, same programme | 1.1 km | 0.06 m | 0.52 m | 6.6 m |
+| (b) Promise vs reference lit on time | 1 km | 187 m | 12 m | 1.7 m |
+| (b) Reference lit on time vs asked | claimed miss + 1 km | 140 m | 627 m | 3.1 m |
+| (b) Game flight vs promise | 1 km + abs(L x S): 1.11 / 1.17 / 1.26 km | 77 m | 185 m | 250 m |
+
+**Reading the table.**
+
+- **The burn integration is not the source of error.** The game flies the recorded thrust programme to 1e-5 m/s
+  (5e-4 m/s for the Pell Runner, whose axis wanders 0.035 deg and whose centre of mass shifts 1 m). That moves the
+  Pell periapsis by under 7 m.
+- **For Pell 500 km and the Pell Runner, latency accounts for the gap.** The whole gap between the promise and the
+  flown periapsis (185 m and 250 m) is the executor's ignition delay: lit on time, the reference lands within 12 m and
+  1.7 m of the promise.
+- **For Pell 100 km it does not.** The delay moves the periapsis the other way (+111 m). Lit on time, the reference
+  is 187 m below the promise. That residual is a difference between `refineNode`'s burn model and the executor's
+  flight that is not the latency. One visible candidate is the cut-off: the executor stops 0.64 s before the modelled
+  burn end in both 120 km cases, against 0.19 s for the Pell Runner. The residual is inside the 1 km tolerance, and
+  its cause was not established.
+- **The soundness row does not test the burn.** The reference soundness row (rtol 1e-12 against 1e-10) is identical
+  to the bit at cut-off. The 0.02 s frame edges, not rtol, set the reference's steps during a burn, so the burn part
+  is vouched for by the self-tests above. The coast after it is vouched for by the soundness row (periapsis agreement
+  1e-5 m).
+
+**Limits.** The finite-burn rows run in full mode only (about 10 s). No case stages during the burn: the Pell Runner's
+transfer burn is flown on one stage. Staging frames are detected (the mass drops by more than the engines' flow) and
+counted, but that path is not exercised. Only one frame length (0.02 s) is flown.

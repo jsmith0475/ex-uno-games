@@ -19,7 +19,10 @@
 //
 // N-body gravity (docs/NBODY_FLIGHT.md, section B): when gravityMode(SYSTEM) is 'nbody' the trajectory and every node
 // preview are numeric paths (js/ui/map/nbody.js) instead of conics, cached until the state, the nodes or the horizon
-// change; Ap / Pe markers are the true extremes of that path; the orbit panel says its elements are osculating.
+// change; Ap / Pe markers are the true extremes of that path; the orbit panel says its elements are osculating. A node's
+// preview (and its "After burn" read-out) starts where the burn ends as the autopilot flies it (finite, starting before
+// the node: targeting.js flownBurn); when that cannot be modelled it is the impulse at the node, and the panel says
+// "preview: instant burn".
 //
 // Targeting (round 2): a plain click on a vessel / body marker selects it; its panel offers "Set as target", which
 // calls world.setTarget(world.active, obj) (fallback: active.targetId = obj.id). The target is read back with
@@ -685,7 +688,8 @@ export function createMapView(app, opts = {}) {
   // changes (its motion stamp moves AND the state no longer lies on the cached path: on rails the stamp moves every
   // step while the vessel follows the very path that was cached), a node changes (computeNodes, by signature), or the
   // horizon runs out (two thirds of it flown). Never recomputed just because a frame passed.
-  let pathComputes = 0, previewComputes = 0;
+  let pathComputes = 0, previewComputes = 0, previewMs = 0;   // previewMs: wall time of the last node preview (debug)
+  const now = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
   let nbody = false;                               // the world flies in n-body gravity (read each update)
   let numReason = '';                             // why the last cached path was dropped (debug)
   function numValid(pr, v, ut) {
@@ -748,11 +752,16 @@ export function createMapView(app, opts = {}) {
       pr.infos.push(info);
       const c = findCurve(host, node.t);
       if (!c) { pr.chains.push(null); continue; }
-      if (c.num) {                                 // n-body (B3): integrate from the node with the burn as an impulse
+      if (c.num) {                                 // n-body (B3): integrate from the end of the burn as the game flies it
         try {
           const st = NUM.numState(c, node.t);
-          const res = NUM.nodePath(c.body, st.r, st.v, node.dv, node.t);
+          const p0 = now();
+          // from the world's time now: off rails flownBurn starts from the vessel's present state (pr.ut can be older)
+          const w = world();
+          const res = NUM.flownNodePath(w, v, node, w.ut, { body: c.body, r: st.r, v: st.v });
+          previewMs = now() - p0;
           info.valid = true; info.curve = c; info.A = node.t; info.pos.copy(st.r); info.body = c.body; info.basis = res.basis;
+          info.flown = res.flown; info.flownNote = res.note; info.burnStart = res.burnStart; info.burnEnd = res.burnEnd;
           pr.chains.push(res.chain.length ? res.chain : null);
           previewComputes++;
         } catch (err) { console.warn('[map] maneuver prediction failed:', err && err.message); pr.chains.push(null); }
@@ -1248,6 +1257,20 @@ export function createMapView(app, opts = {}) {
     if (ch) for (const c of ch) if (c.patch.endType === 'enter' && c.patch.nextBody) return c.patch.nextBody;
     return null;
   }
+  /** The Refine node message: what happened, the goal it aimed at (targeting.js result.wanted), and how the burn was
+   *  modelled when it could not be modelled as the autopilot flies it. */
+  function refineMessage(res, target) {
+    const k = res.iterations | 0, miss = Number.isFinite(res.miss) ? fmt.dist(res.miss) : null;
+    const name = target.name || 'the target', wd = res.wanted || {};
+    const goal = Number.isFinite(wd.periapsis) ? ` at ${fmt.dist(wd.periapsis)}`
+      : Number.isFinite(wd.distance) && wd.distance > 0 ? ` within ${fmt.dist(wd.distance)}` : '';
+    const aim = Number.isFinite(wd.periapsis) ? `periapsis ${fmt.dist(wd.periapsis)} at ${name}`
+      : Number.isFinite(wd.distance) ? `closest approach ${fmt.dist(wd.distance)} to ${name}` : '';
+    const burn = res.burn === 'impulse' && res.burnNote && res.burnNote !== 'asked for' ? ` Burn taken as instantaneous: ${res.burnNote}.` : '';
+    return (res.converged
+      ? `Converged in ${k} iteration${k === 1 ? '' : 's'}: the path meets ${name}${goal}` + (miss ? `, ${miss} off.` : '.')
+      : `Did not converge${k ? ' after ' + k + ' iteration' + (k === 1 ? '' : 's') : ''}: ${res.reason || 'no reason given'}.` + (miss ? ` Miss left: ${miss}.` : '') + (aim ? ` Aimed at: ${aim}.` : '')) + burn;
+  }
   async function refineSelected() {
     const w = world(), v = w && editable(w), node = selNode;
     if (!v || !node || refineBusy || !nbody) return null;
@@ -1264,12 +1287,9 @@ export function createMapView(app, opts = {}) {
     } catch (err) { console.warn('[map] refine failed:', err && err.message); res = { converged: false, iterations: 0, miss: NaN, reason: (err && err.message) || 'error' }; }
     refineBusy = false; nodeUi.refine.disabled = false; setText(nodeUi.refine, 'Refine node');
     res = res || { converged: false, iterations: 0, miss: NaN, reason: 'no answer' };
-    refineState = { converged: !!res.converged, iterations: res.iterations | 0, miss: res.miss, reason: res.reason || null };
-    const k = refineState.iterations, miss = Number.isFinite(res.miss) ? fmt.dist(res.miss) : null;
-    const name = target.name || 'the target';
-    say(res.converged
-      ? `Converged in ${k} iteration${k === 1 ? '' : 's'}: the path meets ${name}` + (miss ? `, ${miss} off.` : '.')
-      : `Did not converge${k ? ' after ' + k + ' iteration' + (k === 1 ? '' : 's') : ''}: ${res.reason || 'no reason given'}.` + (miss ? ` Miss left: ${miss}.` : ''));
+    refineState = { converged: !!res.converged, iterations: res.iterations | 0, miss: res.miss, reason: res.reason || null,
+      burn: res.burn || null, evaluations: res.evaluations, ms: res.ms };
+    say(refineMessage(res, target));
     if (Array.isArray(v.nodes)) sortNodes(v);
     refreshNodePanel('all');
     return refineState;
@@ -1642,6 +1662,9 @@ export function createMapView(app, opts = {}) {
       const last = ch[ch.length - 1];
       for (const cc of ch) if (cc.patch.endType === 'enter') { txt += ' · ' + cc.patch.nextBody.name + ' encounter'; break; }
       if (last.patch.endType === 'impact') txt += ' · impact'; else if (last.patch.endType === 'atmo') txt += ' · atmosphere entry';
+      // the preview starts where the burn as the autopilot flies it ends; say so when it could not be modelled that way
+      const inf = pr.infos[i];
+      if (inf && inf.flown === false) txt += ' · preview: instant burn' + (inf.flownNote ? ' (' + inf.flownNote + ')' : '');
     } else if (c) {
       const R = c.body.radius, o = c.o;
       txt = 'After burn: ' + (o.hyper ? 'escape' : 'Ap ' + fmt.dist(o.apoapsis - R)) + ' · Pe ' + fmt.dist(o.periapsis - R);
@@ -2350,7 +2373,9 @@ export function createMapView(app, opts = {}) {
     const w = world(), h = w && highlighted(w), pr = h && preds.get(h);
     const sum = ch => (ch && ch[0] ? { ap: ch[0].o ? ch[0].o.apoapsis - ch[0].body.radius : NaN, pe: ch[0].o ? ch[0].o.periapsis - ch[0].body.radius : NaN, body: ch[0].body.id,
       patches: ch.map(c => ({ body: c.body.id, end: c.patch.endType, next: c.patch.nextBody ? c.patch.nextBody.id : null })),
-      ...(ch[0].num ? { numeric: true, points: ch.reduce((n, c) => n + c.ts.length, 0), t0: ch[0].A0, t1: ch[ch.length - 1].A1 } : {}) } : null);
+      ...(ch[0].num ? { numeric: true, points: ch.reduce((n, c) => n + c.ts.length, 0), t0: ch[0].A0, t1: ch[ch.length - 1].A1,
+        // per patch: the lowest point of the numeric path there (altitude, m; the first true periapsis, else the lowest sample)
+        lows: ch.map(c => { const a = NUM.numApsides(c, c.A0); return { body: c.body.id, pe: (a.pe ? a.pe.r : c.rmin) - c.body.radius, t: a.pe ? a.pe.t : null }; }) } : {}) } : null);
     return {
       open, focus: isBody(focusTarget) ? focusTarget.id : (focusTarget && focusTarget.name), focusIsBody: isBody(focusTarget),
       dist, distTarget, yaw, pitch, hover: hover ? { x: hover.x, y: hover.y, t: hover.t, chain: hover.chain } : null,
@@ -2366,7 +2391,8 @@ export function createMapView(app, opts = {}) {
       relNodes: relNodeMarks.map(n => ({ chain: n.chain, kind: n.kind, t: n.t, relInc: n.relInc, visible: n.visible })),
       relInc,
       gravity: nbody ? 'nbody' : 'conic',
-      nbody: nbody ? { pathComputes, previewComputes, lastReason: numReason, conicOverlay, conicDrawn: !!(pr && pr.conic && conicOverlay), refine: refineState } : null,
+      nbody: nbody ? { pathComputes, previewComputes, previewMs, lastReason: numReason,
+        previews: pr ? pr.infos.map(f => ({ flown: f.flown === undefined ? null : f.flown, note: f.flownNote || null, burnStart: f.burnStart, burnEnd: f.burnEnd })) : [], conicOverlay, conicDrawn: !!(pr && pr.conic && conicOverlay), refine: refineState } : null,
       markers: markers.map(m => ({ key: m.key, x: m.x, y: m.y })),
       pinned: [...pinned],
       hoverMarker: hoverMarkerKey,

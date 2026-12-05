@@ -29,6 +29,7 @@
 import { World, SYSTEM, A, V as arrV, simpleShip, capsule, spawn } from './harness.mjs';
 import { WARP_RATES, PHYSICS_WARP_MAX } from '../../js/core/world.js';
 import { buildSystem } from '../../js/core/bodies.js';
+import { stockCrafts } from '../../js/core/craft.js';
 import * as AP from '../../js/core/autopilot.js';
 import * as R from './ref.mjs';
 import * as N from './ref_nbody.mjs';
@@ -604,8 +605,11 @@ async function lagrange(S, long) {
 // Judged: converges in at most 12 iterations on the fixed cases; the periapsis the reference finds for the refined
 // node is the one asked for within the claimed miss + 1 km (1 % of the ~100 km that n-body gravity moves the periapsis
 // of this transfer, section 4b); a claimed miss agrees with the reference's to 1 km; a case that cannot be met is not
-// reported as converged.
-async function targeting(S) {
+// reported as converged. These rows ask refineNode for the impulse model ({ burn: 'impulse' }): they check the
+// targeting arithmetic against the reference with the burn applied as an impulse at node.t. The default model (a
+// finite burn as executeNode flies it) is checked in full mode by finiteBurns() below, with the game's executor flying
+// the burn and the reference flying the same thrust programme.
+async function targeting(S, long) {
   let T = null, err = null;
   try { T = await import('../../js/core/nbody/targeting.js'); } catch (e) { err = e; }
   if (!T) { S.info('targeting not built yet', String((err && err.code) || err).slice(0, 60), '', 'js/core/nbody/targeting.js is missing: group 16f skipped'); return; }
@@ -624,9 +628,10 @@ async function targeting(S) {
       const label = `${cs.target} periapsis ${(cs.pe / km).toFixed(0)} km`;
       if (!S.ok(`${label}: conic plan to start from`, !!plan)) continue;
       let res;
-      try { res = refine(ves, plan.node, SYSTEM.byId[cs.target], { world: w, periapsis: cs.pe }); } catch (e) { S.ok(`${label}: refineNode runs`, false, String(e.message).slice(0, 120)); continue; }
+      try { res = refine(ves, plan.node, SYSTEM.byId[cs.target], { world: w, periapsis: cs.pe, burn: 'impulse' }); } catch (e) { S.ok(`${label}: refineNode runs`, false, String(e.message).slice(0, 120)); continue; }
       if (!S.ok(`${label}: refineNode returns a report`, !!res && typeof res.converged === 'boolean', JSON.stringify(res && { converged: res.converged, iterations: res.iterations }))) continue;
       S.check(`${label}: iterations`, 0, res.iterations, 12, { note: res.converged ? `converged, miss ${res.miss}` : `not converged: ${res.reason}` });
+      S.ok(`${label}: the burn is modelled as the impulse asked for (burn: 'impulse'), so the reference below applies it so`, res.burn === 'impulse', `burn ${res.burn}`);
       // the reference flies the refined node: the vessel coasts from T0 to the node (reference), the burn is applied
       // as an impulse in the node basis, and the closest approach to the target is found
       const node = plan.node, tn = node.t;
@@ -647,7 +652,198 @@ async function targeting(S) {
         if (Number.isFinite(res.miss)) S.check(`${label}: claimed miss vs the reference's miss`, Math.abs(alt - cs.pe), Math.abs(res.miss), 1000, { unit: 'm' });
       }
     }
+    if (long) await finiteBurns(S, refine);
   });
+}
+
+// ------------------------------------------------------------------------------------------ 16f finite burns
+// refineNode (default burn model) aims the burn as autopilot.executeNode flies it: a finite burn from about node.t - half
+// the burn time, fixed inertial direction, full throttle stage by stage, throttle-down at the end. Here the game's own
+// executor flies the refined node through World steps (0.02 s frames, 1x) and every frame with thrust is recorded from
+// what the vessel reports after it: thrust F (vessel.thrust, N), specific impulse (vessel.isp, so the exhaust speed
+// ve = isp g0 and the mass flow F / ve), the mass at the frame's start (vessel.mass), the thrust axis (the vessel's +y
+// axis, the mean of its directions at the start and end of the frame) and the frame's start and end times. The judge,
+// ref_nbody.refPowered, flies exactly that programme with its own rocket equation (m(t) = m0 - (F / ve) t within each
+// frame, thrust along the recorded axis, fixed in inertial space) in the full n-body field of its own IAS15 bodies, from
+// the game's state 0.2 to 0.5 s before ignition, then coasts to the Pell periapsis. Nothing of the game's integrator
+// was read. Rows, per case:
+//   (a) the state at cut-off, game vs reference, and what that difference does to the Pell periapsis;
+//   (b) the Pell periapsis: the game's flight (its rails stepper, propagate(), from the cut-off state), the one
+//       refineNode promised, and the reference's.
+const G0 = 9.80665;
+const BURN_PE_BUDGET = 100;     // m: 1/10 of refineNode's 1 km tolerance, the share the burn's integration may take
+
+/** Fly the vessel's first node with the game's executor at 1x in 0.02 s frames, recording every frame with thrust. */
+function flyNodeRecorded(w, ves, { dt = 0.02, maxSim = 40000 } = {}) {
+  const ctl = AP.executeNode(w, ves, { useWarp: true });
+  const axis = () => A(arrV([0, 1, 0]).applyQuaternion(ves.q));
+  const comOff = () => A(ves.com.clone().applyQuaternion(ves.q));      // centre of mass from the vessel's own origin
+  const frames = [], before = [];
+  const tEnd = w.ut + maxSim;
+  let guard = 0;
+  while (w.ut < tEnd && guard++ < 5e6) {
+    ctl.update(dt); if (ctl.done) break;
+    if (w.warpTarget === null && w.warpIndex < 0) w.setWarp(0);
+    const s0 = { t: w.ut, r: A(ves.pos), v: A(ves.vel), m: ves.mass, d: axis(), o: comOff(), body: ves.body.id, rails: ves.onRails };
+    w.step(dt);
+    if (!w.active || w.active.dead) break;
+    if (ves.thrust > 0) {
+      frames.push({ t0: s0.t, t1: w.ut, F: ves.thrust, isp: ves.isp, m0: s0.m, m1: ves.mass, d0: s0.d, d1: axis(), sub: w.substeps,
+        body: ves.body.id, r1: A(ves.pos), v1: A(ves.vel), o1: comOff() });
+    } else if (!frames.length) { before.push(s0); if (before.length > 400) before.shift(); }
+  }
+  return { ctl, frames, before };
+}
+/** Pell periapsis (altitude, m) of the game's own path from a state: the game's propagate() to the first minimum of the
+ *  distance inside Pell's sphere of influence, golden-section search between the stepper's points. */
+function gamePellPe(body, r, v, t) {
+  const pellG = SYSTEM.byId.pell;
+  let prev = null;
+  const end = F.propagate(body, arrV(r), arrV(v), t, t + 30 * DAY, { stopAt: s => { if (s.body !== pellG) return false; if (s.pos.dot(s.vel) >= 0) return true; prev = s; return false; } });
+  if (end.body !== pellG || !prev) return { pe: NaN, t: NaN };
+  const d = tt => F.propagate(pellG, prev.pos, prev.vel, prev.t, tt).pos.length();
+  let a = prev.t, b = end.t;
+  const g = (Math.sqrt(5) - 1) / 2;
+  let c = b - g * (b - a), e = a + g * (b - a), fc = d(c), fe = d(e);
+  for (let k = 0; k < 80 && b - a > 1e-3; k++) { if (fc < fe) { b = e; e = c; fe = fc; c = b - g * (b - a); fc = d(c); } else { a = c; c = e; fc = fe; e = a + g * (b - a); fe = d(e); } }
+  return { pe: d((a + b) / 2) - pellG.radius, t: (a + b) / 2 };
+}
+/** Reference: fly `burns` from `start` ({ body, r, v } at t0) and coast; the Pell periapsis, sampled every 1 s within
+ *  +-900 s of tGuess and refined by a parabola through the three samples about the least distance (near a periapsis the
+ *  distance is sqrt(rp^2 + v^2 s^2): the parabola's error at 1 s spacing is ~ v^4 / (8 rp^3), ~1e-6 m here). If the least
+ *  distance lands on the window's edge, a coarse pass (60 s samples, 3 days) finds the window first. Also returns the
+ *  state at tCut (the cut-off, relative to Verda) when asked. */
+function refPellPe(start, t0, burns, tGuess, { tCut = null, rtol = 1e-12 } = {}) {
+  const scan = (ts, h) => {
+    if (tCut !== null) ts = [...ts, tCut];
+    const run = N.refPowered(sys, t0, start, burns, Math.max(...ts), { sampleTimes: ts, rtol });
+    const ip = run.byId.pell, me = run.nb;
+    const ds = run.samples.filter(s => s.t !== tCut).map(s => ({ t: s.t, d: dist(N.refGlobal(s.state, me).slice(0, 3), N.refGlobal(s.state, ip).slice(0, 3)) }));
+    let k = 0; for (let i = 1; i < ds.length; i++) if (ds[i].d < ds[k].d) k = i;
+    const cut = tCut === null ? null : run.samples.find(s => s.t === tCut);
+    if (k === 0 || k === ds.length - 1) return { edge: true };
+    const [a, b, c] = [ds[k - 1], ds[k], ds[k + 1]];
+    const den = a.d - 2 * b.d + c.d, x = den > 0 ? 0.5 * (a.d - c.d) / den : 0;
+    return { pe: b.d - 0.25 * (a.d - c.d) * x - sys.byId.pell.radius, t: b.t + x * h, cut: cut && N.refRel(cut.state, me, run.byId.verda) };
+  };
+  const fine = tg => { const ts = []; for (let t = Math.ceil(tg) - 900; t <= tg + 900; t += 1) if (t > t0 + 1) ts.push(t); return scan(ts, 1); };
+  let out = Number.isFinite(tGuess) ? fine(tGuess) : { edge: true };
+  if (out.edge) {
+    const ts = []; for (let t = t0 + 60; t <= t0 + 3 * DAY; t += 60) ts.push(t);
+    const coarse = scan(ts, 60);
+    out = coarse.edge ? { pe: NaN, t: NaN, cut: null } : fine(coarse.t);
+    if (out.edge) out = { pe: NaN, t: NaN, cut: null };
+  }
+  return out;
+}
+/** The recorded frames as a thrust programme for the reference, shifted in time by `shift` seconds. */
+const programme = (frames, shift = 0) => frames.map(f => ({ t0: f.t0 + shift, t1: f.t1 + shift, F: f.F, ve: f.isp * G0, m0: f.m0,
+  dir: R.unit(add(f.d0, f.d1)) }));
+
+/** The stock Pell Runner in an 82 km orbit of Verda, flown up by the game's ascent programme in n-body mode. */
+function pellRunnerInOrbit() {
+  const w = nbodyWorld(1000);
+  const ves = w.launch(stockCrafts().find(c => c.name === 'Pell Runner'), { crew: ['Ada'] });
+  const ctl = AP.ascentProgram(w, { targetAlt: 82000, useWarp: false });
+  AP.fly(w, ctl, { dt: 0.02, physWarp: 0, maxSim: 3000 });
+  return { w, ves, ok: ctl.done && !ctl.failed, note: ctl.log.slice(-1).map(l => l.msg).join('') };
+}
+
+async function finiteBurns(S, refine) {
+  const r1 = verda.radius + 120e3, vc = R.circularSpeed(verda.gm, r1);
+  const cases = [
+    { name: 'finite burn, Pell 100 km from 120 km', pe: 100e3 },
+    { name: 'finite burn, Pell 500 km from 120 km', pe: 500e3 },
+    { name: 'finite burn, stock Pell Runner from 82 km (default periapsis)', stock: true },
+  ];
+  for (const cs of cases) {
+    let w, ves;
+    if (cs.stock) {
+      const o = pellRunnerInOrbit();
+      if (!S.ok(`${cs.name}: the game's ascent programme puts the Pell Runner in orbit (n-body mode)`, o.ok, o.note)) continue;
+      ({ w, ves } = o);
+    } else {
+      w = nbodyWorld(T0);
+      ves = spawn(w, simpleShip(), 'verda', [r1, 0, 0], [0, 0, -vc]);
+    }
+    const plan = AP.planHohmannToMoon(w, ves, SYSTEM.byId.pell, cs.pe ? { periapsis: cs.pe } : {});
+    if (!S.ok(`${cs.name}: conic plan to start from`, !!plan)) continue;
+    let res;
+    try { res = refine(ves, plan.node, SYSTEM.byId.pell, cs.pe ? { world: w, periapsis: cs.pe } : { world: w }); } catch (e) { S.ok(`${cs.name}: refineNode runs`, false, String(e.message).slice(0, 120)); continue; }
+    if (!S.ok(`${cs.name}: refineNode converges with the burn modelled as finite`, res && res.converged && res.burn === 'finite', res && `${res.burn}${res.burnNote ? ' (' + res.burnNote + ')' : ''}, ${res.converged ? 'converged' : res.reason}`)) continue;
+    const promise = res.achieved.periapsis, asked = res.wanted.periapsis;
+    S.info(`${cs.name}: refineNode: asked / promised periapsis, claimed miss, iterations`, `${(asked / km).toFixed(3)} / ${(promise / km).toFixed(3)} km`, '', `miss ${res.miss.toFixed(1)} m, ${res.iterations} iterations, model burn ${(res.burnEnd - res.burnStart).toFixed(2)} s from node.t ${(res.burnStart - plan.node.t).toFixed(2)} s`);
+
+    // the game's executor flies it
+    const { ctl, frames, before } = flyNodeRecorded(w, ves);
+    if (!S.ok(`  executeNode flew the burn`, ctl.done && !ctl.failed && frames.length > 0, ctl.log.map(l => l.msg).join('; '))) continue;
+    const last = frames[frames.length - 1], tIgn = frames[0].t0, tCut = last.t1;
+    const lat = tIgn - res.burnStart;
+    S.info(`  ignition (start of the first frame with thrust) minus the modelled burn start: the executor's latency L`, lat, 's', `${frames.length} frames with thrust`);
+    S.info(`  cut-off (end of the last frame with thrust) minus the modelled burn end`, tCut - res.burnEnd, 's', `flown ${(tCut - tIgn).toFixed(2)} s, modelled ${(res.burnEnd - res.burnStart).toFixed(2)} s`);
+    S.ok(`  every frame with thrust is one physics step, in ${frames[0].body}'s frame (the recording is complete)`, frames.every(f => f.sub === 1 && f.body === frames[0].body) && frames[0].body === 'verda', `substeps per frame: ${[...new Set(frames.map(f => f.sub))].join(', ')}; body: ${[...new Set(frames.map(f => f.body))].join(', ')}`);
+    // mass: each frame's mass drop is the thrust over the exhaust speed times the frame (the programme's mass flow) unless
+    // a stage was dropped in it. Round-off of draining a few tanks: 1e-13 of the mass (~450 ulps) per frame.
+    let worstM = 0, staged = 0, dropped = 0;
+    for (const f of frames) {
+      const res_ = (f.m0 - f.m1) - f.F / (f.isp * G0) * (f.t1 - f.t0);
+      if (res_ > 1e-6 * f.m0) { staged++; dropped += res_; continue; }
+      worstM = Math.max(worstM, Math.abs(res_) / f.m0);
+    }
+    S.check(`  mass drop per frame = F / (isp g0) x frame, worst relative residual (frames that dropped a stage excluded)`, 0, worstM, 1e-13, { note: `${staged} frame(s) dropped a stage, ${dropped.toFixed(1)} kg; mass ${frames[0].m0.toFixed(1)} -> ${last.m1.toFixed(1)} kg` });
+    let wander = 0; const mean = R.unit(frames.reduce((s, f) => add(s, add(f.d0, f.d1)), [0, 0, 0]));
+    for (const f of frames) for (const d of [f.d0, f.d1]) wander = Math.max(wander, Math.acos(Math.min(1, R.dot(R.unit(d), mean))));
+    S.info(`  thrust axis: largest angle from its mean over the burn (the executor holds a fixed inertial direction)`, wander * 180 / Math.PI, 'deg');
+
+    // reference start: the game's state 0.2 to 0.5 s before ignition (room to light the programme earlier by L)
+    const pre = [...before].reverse().find(s => s.t <= tIgn - 0.2 && s.body === 'verda');
+    if (!S.ok(`  a recorded state 0.2 s or more before ignition to start the reference from`, !!pre && tIgn - pre.t < 30, pre ? `${(tIgn - pre.t).toFixed(2)} s before${pre.rails ? ', on rails' : ''}` : 'none')) continue;
+    const start = { body: 'verda', r: pre.r, v: pre.v };
+    const prog = programme(frames);
+    const tPe = res.achieved.t;
+
+    // (a) the state at cut-off
+    const ref = refPellPe(start, pre.t, prog, tPe, { tCut });
+    const refL = refPellPe(start, pre.t, prog, tPe, { tCut, rtol: 1e-10 });
+    if (!S.ok('  reference reaches a Pell periapsis', Number.isFinite(ref.pe) && ref.cut, `${ref.pe}`)) continue;
+    const burnT = tCut - tIgn;
+    // Tolerances: velocity 0.006 m/s, the executor's own cut-off tolerance (the finest velocity the game itself resolves
+    // in a burn); position 0.006 m/s x the burn time, what a velocity error that size growing over the burn can leave.
+    // The vessel's position is its CENTRE OF MASS, which moves inside the vessel as the tanks drain (by |shift| below):
+    // mass that leaves through the nozzle takes momentum with it but the rest of the vessel does not move relative to
+    // its structure, so the rocket equation holds for a point FIXED IN THE STRUCTURE, not for the instantaneous centre
+    // of mass. The reference particle starts at the centre of mass and is that structure point, so the game's position
+    // is compared at the same structure point: its position minus the centre-of-mass offset (vessel.com rotated by
+    // vessel.q), plus the offset at the reference's start.
+    const tolV = 0.006, tolR = 0.006 * burnT;
+    const shift = sub(last.o1, pre.o);
+    const dR = dist(sub(last.r1, shift), ref.cut.r), dV = dist(last.v1, ref.cut.v);
+    S.info(`  centre of mass moved inside the vessel during the burn (|shift|), and its part along the thrust axis`, norm(shift), 'm', `${R.dot(shift, mean).toFixed(4)} m along the axis; raw centre-of-mass difference game - reference ${dist(last.r1, ref.cut.r).toFixed(4)} m`);
+    S.check(`  (a) cut-off velocity, game vs reference (0.006 m/s: the executor's own cut-off tolerance)`, 0, dV, tolV, { unit: 'm/s' });
+    S.check(`  (a) cut-off position of the structure point, game vs reference (0.006 m/s x the ${burnT.toFixed(1)} s burn)`, 0, dR, tolR, { unit: 'm' });
+    S.check(`  reference soundness: rtol 1e-12 vs 1e-10, cut-off velocity / position / periapsis (1/10 of each tolerance)`, 0,
+      Math.max(dist(ref.cut.v, refL.cut.v) / tolV, dist(ref.cut.r, refL.cut.r) / tolR, Math.abs(ref.pe - refL.pe) / BURN_PE_BUDGET), 0.1,
+      { note: `${dist(ref.cut.v, refL.cut.v).toExponential(2)} m/s, ${dist(ref.cut.r, refL.cut.r).toExponential(2)} m, ${Math.abs(ref.pe - refL.pe).toExponential(2)} m` });
+    // what that difference does at Pell: the reference coasts from the game's cut-off state
+    const fromGame = refPellPe({ body: 'verda', r: last.r1, v: last.v1 }, tCut, [], ref.t);
+    S.check(`  (a) Pell periapsis moved by the cut-off difference (reference coast from the game's cut-off state vs from its own)`, ref.pe, fromGame.pe, BURN_PE_BUDGET, { unit: 'm', note: '1/10 of the 1 km targeting tolerance' });
+
+    // (b) the Pell periapsis: game flight, promise, reference
+    const game = gamePellPe(ves.body, last.r1, last.v1, tCut);
+    // sensitivity to the ignition time, measured on the reference: the whole programme 0.1 s later and earlier
+    const dShift = 0.1;
+    const pPlus = refPellPe(start, pre.t, programme(frames, dShift), tPe), pMinus = refPellPe(start, pre.t, programme(frames, -dShift), tPe);
+    const sens = (pPlus.pe - pMinus.pe) / (2 * dShift);
+    const onTime = refPellPe(start, pre.t, programme(frames, -lat), tPe);
+    S.info(`  Pell periapsis: game flight / refineNode promise / reference (same programme) / reference lit on time (-L)`, `${(game.pe / km).toFixed(3)} / ${(promise / km).toFixed(3)} / ${(ref.pe / km).toFixed(3)} / ${(onTime.pe / km).toFixed(3)}`, 'km');
+    S.info(`  measured sensitivity of the Pell periapsis to the ignition time (reference, +-${dShift} s)`, sens / km, 'km/s', `L = ${(lat * 1000).toFixed(1)} ms is worth ${(Math.abs(lat * sens)).toFixed(0)} m`);
+    // 1 km: 1 % of the ~100 km n-body gravity moves the periapsis of these transfers (as the impulse rows), plus the
+    // burn's share BURN_PE_BUDGET
+    S.check(`  (b) game flight vs reference, same programme (1 km + ${BURN_PE_BUDGET} m)`, ref.pe, game.pe, 1000 + BURN_PE_BUDGET, { unit: 'm' });
+    S.check(`  (b) refineNode promise vs reference with the programme lit on time (1 km)`, onTime.pe, promise, 1000, { unit: 'm' });
+    S.check(`  (b) periapsis the reference finds, lit on time, vs asked (claimed miss + 1 km)`, asked, onTime.pe, Math.abs(res.miss) + 1000, { unit: 'm' });
+    S.check(`  (b) game flight vs refineNode promise (1 km + |L x sensitivity|, the executor's measured latency)`, promise, game.pe, 1000 + Math.abs(lat * sens), { unit: 'm' });
+  }
 }
 
 export const groups = [
@@ -656,5 +852,5 @@ export const groups = [
   { name: '16c. N-body flight: agreement with conics', fast: true, run: (S, long) => conics(S, long) },
   { name: '16d. N-body flight: physics steps with the tidal term (coast and burn)', fast: true, run: (S, long) => physicsSteps(S, long) },
   { name: '16e. N-body flight: Lagrange points L4 and L1 in the full system', fast: true, run: (S, long) => lagrange(S, long) },
-  { name: '16f. N-body flight: targeting by iteration', fast: true, run: S => targeting(S) },
+  { name: '16f. N-body flight: targeting by iteration', fast: true, run: (S, long) => targeting(S, long) },
 ];
