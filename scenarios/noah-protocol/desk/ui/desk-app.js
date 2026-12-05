@@ -3,7 +3,10 @@
 // sit beside the desk.
 //
 //   startDesk(host) -> api (also window.__desk, the test hook)
-//   api: desk(), state(), setSpeed(i), skip(minutes), open(dossierId), choose(optionId), check(), newRun(seed)
+//   api: desk(), state(), setSpeed(i), skip(minutes), open(dossierId), choose(optionId), check(), newRun(seed), practice()
+//
+// The briefing offers a practice run (desk/ui/tutorial.js); it is the first choice until one has been finished
+// or skipped on this browser.
 //
 // Address: ?seed=N for a given run (default: a new random seed each run). The run is saved to localStorage every
 // few seconds and after each decision; the briefing offers Continue when a save exists.
@@ -16,10 +19,12 @@ import { personBadge } from '../../../../kit/js/personcard.js';
 import { createStubProvider } from '../../core/rendezvous.js';
 import { GAME_END, MIN_PER_DAY, fmtDate, fmtDateTime, fmtDur } from '../../core/time.js';
 import { CRAFT_CLASSES } from '../../core/vessels.js';
-import { newDesk, advance, decide, checkRecord, answerCard, pending, nextDeparture, seatsOf, deskReport, loadDesk, fullName, DESK_RULES } from '../core/desk.js';
+import { newDesk, advance, decide, checkRecord, answerCard, addCase, raiseCard, pending, nextDeparture, seatsOf, deskReport, loadDesk, fullName, DESK_RULES } from '../core/desk.js';
 import { DESK_TAGS } from '../core/dossiers.js';
+import { TUT_STEPS } from './tutorial.js';
 
 const DK_SAVE_KEY = 'noah-protocol:desk:v1';
+const DK_TUTORED_KEY = 'noah-protocol:desk:practised';
 const DK_SPEEDS = [0, 120, 240];          // game minutes per real second: hold, 1x (a day in 12 s), 2x
 const DK_SPEED_NAMES = ['Hold', '1×', '2×'];
 const DK_FICTION = 'Private demo, not an official Ex Uno release. Every person, case, number and event at this desk is invented for the demo and is not Ex Uno canon. Seat counts come from real orbital windows (rotating Earth, J2) to an invented fleet.';
@@ -30,7 +35,7 @@ export function startDesk(host) {
   registerTheme(archiveTheme);
   const q = new URLSearchParams(location.search);
   const provider = createStubProvider();
-  const ui = { d: null, speed: 1, resume: 1, open: null, sig: '', last: 0, lastSave: 0, acc: 0, dialog: null, stamp: null };
+  const ui = { tut: null, d: null, speed: 1, resume: 1, open: null, sig: '', last: 0, lastSave: 0, acc: 0, dialog: null, stamp: null };
 
   const root = el('div', { class: 'k-root dk-root', data: { tab: 'desk', screen: 'noah-desk' } });
   clear(host).appendChild(root);
@@ -58,6 +63,11 @@ export function startDesk(host) {
     el('div', { class: 'dk-meter', attrs: { title: 'Exposure: how much the town knows. At 100 the site is overrun.' } },
       el('span', { class: 'k-label', text: 'Exposure' }), el('span', { class: 'dk-meter-track' }, expoBar), expoText));
 
+  const coachText = el('p', { class: 'dk-coach-text' });
+  const coachBtns = el('div', { class: 'dk-coach-btns' });
+  const coach = el('section', { class: 'dk-coach', attrs: { hidden: true, role: 'status', 'aria-live': 'polite' } },
+    el('span', { class: 'k-label dk-coach-label', text: 'Practice run' }), coachText, coachBtns);
+
   const tray = el('div', { class: 'dk-tray', attrs: { role: 'tablist', 'aria-label': 'Cases on the desk' } });
   const card = el('div', { class: 'dk-card-slot' });
   const deskP = el('section', { class: 'k-panel dk-panel dk-desk', data: { panel: 'desk' } },
@@ -73,7 +83,7 @@ export function startDesk(host) {
     attrs: { 'aria-pressed': id === 'desk' ? 'true' : 'false' }, on: { click: () => setTab(id) } }, { desk: 'Desk', line: 'Lifts', log: 'Log' }[id]));
   const tabbar = el('nav', { class: 'dk-tabs', attrs: { 'aria-label': 'Panels' } }, ...tabs);
   const veil = el('div', { class: 'dk-veil', attrs: { hidden: true } });
-  root.append(classbar, head, strip, main, tabbar, veil);
+  root.append(classbar, head, strip, coach, main, tabbar, veil);
 
   function setTab(id) {
     root.dataset.tab = id;
@@ -90,10 +100,11 @@ export function startDesk(host) {
 
   function briefing() {
     const saved = dkReadSave();
-    const actions = [];
+    let tutored = false; try { tutored = !!localStorage.getItem(DK_TUTORED_KEY); } catch (e) { /* private mode */ }
+    const actions = [el('button', { class: 'k-btn' + (!saved && !tutored ? ' primary' : ''), type: 'button', data: { action: 'practice' }, on: { click: () => practice() } }, 'Practice run (5 min)')];
     if (saved) actions.push(el('button', { class: 'k-btn primary', type: 'button', data: { action: 'continue' }, on: { click: () => { ui.d = saved; begin(); } } },
       `Continue (${fmtDate(saved.t)})`));
-    actions.push(el('button', { class: 'k-btn' + (saved ? '' : ' primary'), type: 'button', data: { action: 'new-run' }, on: { click: () => newRun() } }, 'New run'));
+    actions.push(el('button', { class: 'k-btn' + (!saved && tutored ? ' primary' : ''), type: 'button', data: { action: 'new-run' }, on: { click: () => newRun() } }, 'New run'));
     openDialog('start', el('div', { class: 'k-panel dk-dialog dk-brief', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Briefing' } },
       el('div', { class: 'k-panel-head' }, el('h2', { text: 'Briefing // Review officer, Kourou' })),
       el('div', { class: 'dk-dialog-body' },
@@ -145,8 +156,47 @@ export function startDesk(host) {
   // ---------------------------------------------------------------- run control
   function newRun(seed) {
     const s = seed != null ? seed : (Number(q.get('seed')) || (Date.now() % 100000));
-    ui.d = newDesk({ seed: s, provider }); ui.open = null;
+    ui.d = newDesk({ seed: s, provider }); ui.open = null; ui.tut = null;
     begin();
+  }
+  function practiced() { try { localStorage.setItem(DK_TUTORED_KEY, '1'); } catch (e) { /* private mode */ } }
+  function practice() {
+    ui.d = newDesk({ seed: 1, provider, tutorial: true }); ui.open = null;
+    ui.tut = { i: 0, entered: -1, cases: {}, mark: {}, shown: '' };
+    closeDialog(); ui.sig = ''; setSpeed(0); render(true);
+  }
+  function tutCtx() {
+    return { d: ui.d, cases: ui.tut.cases, mark: ui.tut.mark, tab: root.dataset.tab, speed: ui.speed, phone: !matchMedia('(min-width: 1000px)').matches,
+      add: (id, force) => { const x = addCase(ui.d, force); ui.tut.cases[id] = x.id; ui.open = x.id; ui.sig = ''; return x; },
+      raiseCard: () => { raiseCard(ui.d); ui.resume = ui.speed || ui.resume; setSpeed(0); cardDialog(); } };
+  }
+  function tutNext() { ui.tut.i = Math.min(TUT_STEPS.length - 1, ui.tut.i + 1); tutTick(); }
+  function tutTick() {
+    const T = ui.tut;
+    coach.hidden = !T; root.dataset.practice = T ? 'yes' : 'no';
+    if (!T) return;
+    for (let guard = 0; guard < TUT_STEPS.length; guard++) {
+      const step = TUT_STEPS[T.i];
+      if (T.entered !== T.i) { T.entered = T.i; if (step.enter) step.enter(tutCtx()); }
+      if (step.done && step.done(tutCtx()) && T.i < TUT_STEPS.length - 1) { T.i++; continue; }
+      break;
+    }
+    const step = TUT_STEPS[T.i];
+    const text = step.text(tutCtx());
+    const key = step.id + '|' + text;
+    if (T.shown === key) return;
+    T.shown = key;
+    coach.dataset.step = step.id;
+    coachText.textContent = text;
+    const btns = [];
+    if (step.id === 'end') {
+      btns.push(el('button', { class: 'k-btn primary', type: 'button', data: { action: 'practice-done' }, on: { click: () => { practiced(); newRun(); } } }, 'Start a real run'));
+    } else {
+      const label = typeof step.button === 'function' ? step.button(tutCtx()) : step.button;
+      if (label) btns.push(el('button', { class: 'k-btn primary', type: 'button', data: { action: 'coach-next' }, on: { click: tutNext } }, label));
+      btns.push(el('button', { class: 'k-btn', type: 'button', data: { action: 'practice-skip' }, on: { click: () => { practiced(); newRun(); } } }, 'Skip practice'));
+    }
+    clear(coachBtns).append(...btns);
   }
   function begin() { closeDialog(); ui.sig = ''; setSpeed(1); save(); render(true); if (ui.d.ended) endDialog(); else if (ui.d.card) cardDialog(); }
   function setSpeed(i) {
@@ -154,7 +204,7 @@ export function startDesk(host) {
     head.dataset.speed = i;
     for (const b of speedBtns) b.setAttribute('aria-pressed', Number(b.dataset.speed) === i ? 'true' : 'false');
   }
-  function save() { try { localStorage.setItem(DK_SAVE_KEY, JSON.stringify(ui.d)); ui.lastSave = performance.now(); } catch (e) { /* private mode */ } }
+  function save() { if (ui.d && ui.d.tutorial) return; try { localStorage.setItem(DK_SAVE_KEY, JSON.stringify(ui.d)); ui.lastSave = performance.now(); } catch (e) { /* private mode */ } }
   function afterAdvance(r) {
     if (r.stopped === 'card') { ui.resume = ui.speed || ui.resume; setSpeed(0); cardDialog(); }
     if (r.stopped === 'end') { setSpeed(0); try { localStorage.removeItem(DK_SAVE_KEY); } catch (e) { /* ignore */ } endDialog(); }
@@ -194,6 +244,7 @@ export function startDesk(host) {
 
   function render(force) {
     const d = ui.d; if (!d) return;
+    tutTick();
     clock.textContent = fmtDateTime(d.t) + ' UTC';
     const left = Math.max(0, GAME_END - d.t);
     days.textContent = `T− ${Math.floor(left / MIN_PER_DAY)} d ${String(Math.floor((left % MIN_PER_DAY) / 60)).padStart(2, '0')} h`;
@@ -250,7 +301,7 @@ export function startDesk(host) {
       el('header', { class: 'dk-dossier-head' },
         el('div', null, el('span', { class: 'k-label', text: dos.noSeat ? 'Correspondence' : 'Citizen dossier' }), el('span', { class: 'k-value dk-ref', text: dos.ref })),
         el('span', { class: 'k-chip', data: { tone: dos.list === 'A' || dos.list === 'B' || dos.list === 'C' ? 'info' : 'warn' }, text: /^[ABC]$/.test(dos.list) ? 'List ' + dos.list : dos.list }),
-        el('span', { class: 'k-value dk-due', data: { urgent: due < 1.5 * MIN_PER_DAY ? 'yes' : 'no' }, text: `answer in ${fmtDur(due)}` })),
+        el('span', { class: 'k-value dk-due', data: { urgent: due < 1.5 * MIN_PER_DAY ? 'yes' : 'no' }, text: d.tutorial ? 'practice: no time limit' : `answer in ${fmtDur(due)}` })),
       people.length ? el('ul', { class: 'dk-people' }, ...people) : null,
       el('p', { class: 'dk-text', text: dos.text }),
       dos.flags.length ? el('div', { class: 'dk-flags' }, ...dos.flags.map(f => el('span', { class: 'k-chip', data: { tone: 'warn' }, text: f }))) : null,
@@ -309,9 +360,9 @@ export function startDesk(host) {
 
   const api = {
     desk: () => ui.d,
-    state: () => ({ t: ui.d && ui.d.t, speed: ui.speed, dialog: ui.dialog, open: ui.open, pending: ui.d ? pending(ui.d).length : 0,
+    state: () => ({ tut: ui.tut ? TUT_STEPS[ui.tut.i].id : null, t: ui.d && ui.d.t, speed: ui.speed, dialog: ui.dialog, open: ui.open, pending: ui.d ? pending(ui.d).length : 0,
       queue: ui.d ? ui.d.queue.length : 0, ended: ui.d && ui.d.ended, card: ui.d && ui.d.card && ui.d.card.kind }),
-    setSpeed, skip, choose, check, newRun, open: id => { ui.open = id; render(true); },
+    setSpeed, skip, choose, check, newRun, practice, open: id => { ui.open = id; render(true); },
   };
   window.__desk = api;
   briefing();

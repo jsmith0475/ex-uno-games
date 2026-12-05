@@ -180,3 +180,20 @@ test('the same seed plays the same run, and a saved desk round-trips through JSO
   assert.equal(JSON.stringify(mid), JSON.stringify(copy));
   assert.throws(() => loadDesk('{"version":0}'), /another version/);
 });
+
+test('practice desk: no cases or events arrive by themselves, nothing expires, fixed cases are fixed', async () => {
+  const { addCase } = await import('../../desk/core/desk.js');
+  const d = newDesk({ seed: 1, provider: prov, tutorial: true });
+  assert.equal(pending(d).length, 0);
+  const liar = addCase(d, { arc: 'liar', hidden: true });
+  assert.equal(liar.hidden.kind, 'fraud', 'forced hidden problem');
+  const clean = addCase(d, { arc: 'liar', hidden: false });
+  assert.equal(clean.hidden, null);
+  const nurse = addCase(d, { arc: 'routine', role: 'nurse', alone: true, hidden: false });
+  assert.equal(nurse.people.length, 1); assert.equal(nurse.people[0].role, 'nurse'); assert.equal(nurse.hidden, null);
+  const dep = nextDeparture(d);
+  assert.ok(dep.launch >= DESK_START + MIN_PER_DAY, 'first practice lift waits a day');
+  advance(d, prov, 20 * MIN_PER_DAY);
+  assert.equal(d.card, null, 'no events');
+  assert.equal(pending(d).length, 3, 'nothing new, nothing expired');
+});

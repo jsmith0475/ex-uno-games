@@ -14,6 +14,8 @@
 //   checkRecord(desk, provider, dossierId) -> text     costs DESK_RULES.checkMin of the clock
 //   answerCard(desk, optionId)
 //   pending(desk) / nextDeparture(desk) / deskReport(desk) / loadDesk(json)
+//   newDesk({ seed, provider, tutorial: true }) -> a guided desk: no cases or events arrive by themselves and
+//   nothing expires; the page adds fixed cases with addCase(desk, force) and the Navy card with raiseCard(desk).
 import { GAME_END, MIN_PER_DAY, fmtDate, fmtDateTime, isoToMin } from '../../core/time.js';
 import { seedState, draw, int } from '../../core/random.js';
 import { CRAFT_CLASSES, START_SHIPS, unloadMin } from '../../core/vessels.js';
@@ -44,7 +46,7 @@ export const DESK_NEEDS = Object.freeze({ medicine: 10, engineering: 14, food: 1
 
 const STEP = 30;
 
-export function newDesk({ seed = 1, provider }) {
+export function newDesk({ seed = 1, provider, tutorial = false }) {
   const site = LIFT_SITES.find(s => s.id === DESK_RULES.site);
   const d = {
     version: DESK_VERSION, seed, rng: seedState('desk:' + seed), t: DESK_START, ended: false, endReason: null,
@@ -64,7 +66,12 @@ export function newDesk({ seed = 1, provider }) {
   };
   d.script = makeDeskScript(d);
   deskLog(d, 'info', `Review desk open at ${d.site.place}. The Second Great Cataclysm is due on ${fmtDate(GAME_END)}.`);
-  arriveDossier(d); arriveDossier(d);
+  if (tutorial) {
+    d.tutorial = true; d.nextDossierAt = GAME_END + 1;
+    // The first lift waits a day, so the practice cases (and a record check) are done before it leaves.
+    d.craft[0].readyAt = d.t + MIN_PER_DAY;
+    d.script = d.script.filter(e => e.kind === 'bulletin').slice(0, 1);
+  } else { arriveDossier(d); arriveDossier(d); }
   planDepartures(d, provider);
   return d;
 }
@@ -209,9 +216,9 @@ function dock(d, dep, provider) {
 }
 
 // ---------------------------------------------------------------- dossiers
-function arriveDossier(d) {
-  const dos = makeDossier(d, d.nextDossier++);
-  dos.arrive = d.t; dos.expires = d.t + DESK_RULES.expireMin;
+function arriveDossier(d, force) {
+  const dos = makeDossier(d, d.nextDossier++, force);
+  dos.arrive = d.t; dos.expires = d.tutorial ? GAME_END : d.t + DESK_RULES.expireMin;
   if (dos.about) {
     const prev = d.dossiers.find(x => x.id === dos.about);
     dos.text = dos.text.replace('{deniedOn}', prev ? fmtDate(prev.decidedAt) : 'an earlier day');
@@ -220,6 +227,11 @@ function arriveDossier(d) {
   d.dossiers.push(dos);
   return dos;
 }
+
+/** Tutorial: put a fixed case on the desk now. force = { arc, hidden, role, alone } (see dossiers.js). */
+export function addCase(d, force) { return arriveDossier(d, force); }
+/** Tutorial: the Navy requisition card, now. */
+export function raiseCard(d) { d.card = DESK_CARDS.requisition(2 + d.navy); }
 
 export function decide(d, dosId, optionId) {
   const dos = d.dossiers.find(x => x.id === dosId);
