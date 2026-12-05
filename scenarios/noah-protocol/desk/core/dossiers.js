@@ -6,6 +6,8 @@
 //
 //   makeDossier(desk, n, force) -> dossier  the next case (uses desk.rng; never the same type twice in a row);
 //                            force = { arc, hidden, role, alone } fixes the case, for the tutorial
+//                            force = { arc, followup } brings a case back (desk.js DESK_FOLLOWUPS); arcs
+//                            marked followup: true are never drawn at random
 //   dossierOptions(dossier)  -> the choices on the card (each { id, label, note, take: [person index], fx })
 //   checkDossier(desk, dos)  -> text     what the record check finds; disarms a hidden problem
 //   DESK_TAGS                the fleet needs a person can fill
@@ -32,7 +34,7 @@ const DK_TRADE_TAGS = {
   'systems architect': 'engineering', 'reactor engineer': 'engineering', 'air-plant fitter': 'engineering',
   baker: 'food', agronomist: 'food', cook: 'food', farmer: 'food', fisher: 'food', beekeeper: 'food', geneticist: 'food',
   teacher: 'knowledge', librarian: 'knowledge', translator: 'knowledge', geologist: 'knowledge', 'social worker': 'knowledge',
-  physicist: 'knowledge', 'choir teacher': 'knowledge', archivist: 'knowledge',
+  physicist: 'knowledge', 'choir teacher': 'knowledge', archivist: 'knowledge', climatologist: 'knowledge',
 };
 const DK_ROUTINE_TRADES = ['nurse', 'welder', 'teacher', 'hydrologist', 'electrician', 'baker', 'pharmacist', 'carpenter',
   'agronomist', 'radiographer', 'plumber', 'librarian', 'machinist', 'midwife', 'surveyor', 'cook', 'dentist', 'mechanic',
@@ -62,12 +64,13 @@ const DK_GIVEN = {
 
 function dkName(d, sex, family) {
   const used = d.usedNames || (d.usedNames = {});
-  const names = DK_GIVEN[sex] || (draw(d) < 0.5 ? DK_GIVEN.f : DK_GIVEN.m);
+  const sx = DK_GIVEN[sex] ? sex : (draw(d) < 0.5 ? 'f' : 'm');
+  const names = DK_GIVEN[sx];
   for (let i = 0; i < 40; i++) {
     const given = dkPick(d, names), fam = family || dkPick(d, PEOPLE_FAMILY);
-    if (!used[given + ' ' + fam]) { used[given + ' ' + fam] = 1; return { given, family: fam }; }
+    if (!used[given + ' ' + fam]) { used[given + ' ' + fam] = 1; return { given, family: fam, sex: sx }; }
   }
-  return { given: dkPick(d, names), family: family || dkPick(d, PEOPLE_FAMILY) };
+  return { given: dkPick(d, names), family: family || dkPick(d, PEOPLE_FAMILY), sex: sx };
 }
 
 function dkTagsFor(age, role) {
@@ -83,10 +86,14 @@ function dkTagsFor(age, role) {
 function dkPerson(d, { age, role, family, given, tags, sex }) {
   const n = dkName(d, sex, family);
   const r = role || (age < 5 ? 'preschool' : age < 16 ? 'school' : 'no listed trade');
-  return { id: 'p' + (d.nextPerson++), given: given || n.given, family: family || n.family, age, role: r,
+  return { id: 'p' + (d.nextPerson++), given: given || n.given, family: family || n.family, sex: n.sex, age, role: r,
     tags: tags || dkTagsFor(age, r), principal: false };
 }
 const dkFull = p => `${p.given} ${p.family}`;
+// Pronouns for a person whose sex the case fixed (every person carries sex 'f' or 'm').
+const dkShe = p => (p.sex === 'f' ? 'she' : 'he');
+const dkHer = p => (p.sex === 'f' ? 'her' : 'his');
+const dkSib = p => (p.sex === 'f' ? 'sister' : 'brother');
 const dkKid = (d, family, sex) => dkPerson(d, { age: int(d, 3, 14), family, sex });
 
 // ------------------------------------------------------------------ the authored cases
@@ -128,7 +135,7 @@ const DK_ARCS = [
     make(d) {
       const pol = dkName(d, 'm');
       const p = dkPerson(d, { age: 19, family: pol.family, sex: 'm' });
-      return { list: 'Appeal', people: [p],
+      return { list: 'Appeal', people: [p], meta: { name: `${pol.given} ${pol.family}` },
         text: `Regional Assembly member ${pol.given} ${pol.family} asks, through three intermediaries and one direct call, for a seat for his nephew ${dkFull(p)}, 19, a student with no listed trade. In return the Assembly will move fuel trucks and a police company to the Kourou perimeter. If refused, he says, he "cannot promise the Assembly's discretion".`,
         flags: ['Influence', 'Knows the Protocol'],
         options: [
@@ -420,6 +427,212 @@ const DK_ARCS = [
         ] };
     },
   },
+  // ---- added with the follow-up system: more people, and the cases that come back (desk.js DESK_FOLLOWUPS)
+  {
+    id: 'sister', weight: 2, max: 1,
+    when: d => d.dossiers.length > 12,
+    make(d) {
+      const s = dkPerson(d, { age: int(d, 34, 44), role: dkPick(d, ['bus driver', 'teacher', 'tailor']), sex: 'f' });
+      const a = dkPerson(d, { age: int(d, 9, 13), family: s.family, sex: 'm' });
+      const b = dkPerson(d, { age: int(d, 4, 8), family: s.family, sex: 'm' });
+      return { list: 'Unlisted', people: [s, a, b],
+        text: `The next form is your own sister's. ${dkFull(s)} came on the night bus from ${dkPick(d, PEOPLE_HOMES)} with her sons ${a.given}, ${a.age}, and ${b.given}, ${b.age}. They are on no list. The gate clerk knows who she is and put the file on top. Nobody else would have to know, unless the ORC audits this desk.`,
+        flags: ['Your family', 'Household of 3'],
+        clean: 'Civil records confirm she is your sister. No list has ever held her name.',
+        options: [
+          { id: 'all', label: 'Approve all three', take: [0, 1, 2], fx: { corruption: 1 }, note: 'Three seats. A mark in your file, and the ORC will likely ask.' },
+          { id: 'boys', label: 'Approve the boys', take: [1, 2], fx: { corruption: 1 }, note: 'Two seats. Still a mark in your file. She goes home alone.' },
+          { id: 'deny', label: 'Send them home', take: [], note: 'Your file stays clean. She will write.' },
+        ] };
+    },
+  },
+  {
+    id: 'teacher', weight: 2, max: 1,
+    make(d) {
+      const t = dkPerson(d, { age: int(d, 45, 60), role: 'teacher', sex: 'm' });
+      const a = dkPerson(d, { age: int(d, 5, 6), sex: 'f' }), b = dkPerson(d, { age: int(d, 3, 4), sex: 'm' });
+      const n = int(d, 14, 22);
+      return { list: 'Unlisted', people: [t, a, b],
+        text: `${dkFull(t)} has kept a school going in the ${dkPick(d, PEOPLE_HOMES)} shelter since the orphanage there froze. He has ${n} children and no illusions. He asks for two seats, for the youngest: ${dkFull(a)}, ${a.age}, and ${dkFull(b)}, ${b.age}. "The older ones can carry water," he writes. "These two cannot."`,
+        flags: ['Children', 'No guardian'],
+        clean: 'Shelter records match. The two have no living family.',
+        options: [
+          { id: 'kids', label: 'Approve the two youngest', take: [1, 2], note: `Two seats. He goes back to the other ${n - 2}.` },
+          { id: 'all', label: 'Approve him with them', take: [0, 1, 2], note: 'Three seats. The shelter school closes.' },
+          { id: 'deny', label: 'Deny', take: [], note: 'All three go back to the shelter.' },
+        ] };
+    },
+  },
+  {
+    id: 'impostor', weight: 2, max: 1,
+    when: d => Object.values(d.people).some(p => p.fate === 'saved' && p.age >= 20 && DK_TRADE_TAGS[p.role]),
+    make(d) {
+      const real = dkPick(d, Object.values(d.people).filter(p => p.fate === 'saved' && p.age >= 20 && DK_TRADE_TAGS[p.role]));
+      const p = dkPerson(d, { age: Math.max(20, real.age + int(d, -2, 2)), role: real.role, given: real.given, family: real.family, sex: real.sex });
+      const fake = dkRoll(d, 0.75);
+      return { list: 'A', people: [p],
+        text: `${dkFull(p)}, ${p.age}, ${p.role}, List A. A clean form and a good photograph. The gate clerk notes only that the identity papers look new. "Everything burned in the north," ${dkShe(p)} says, and waits.`,
+        flags: ['New papers'],
+        hidden: fake ? { kind: 'fraud', find: `The name and identity number belong to ${dkFull(real)}, who left this site on ${real.dep || 'an earlier lift'} and is aboard the fleet. These papers were bought in Cayenne.` } : null,
+        clean: `The register holds two people of this name and trade, cousins born the same year. ${real.given} is with the fleet. This one is genuine.` };
+    },
+  },
+  {
+    id: 'climate', weight: 2, max: 1,
+    make(d) {
+      const p = dkPerson(d, { age: int(d, 58, 68), role: 'climatologist', sex: 'f' });
+      p.tags = ['knowledge', 'knowledge'];
+      return { list: 'Appeal', people: [p],
+        text: `Dr ${dkFull(p)} published a cooling forecast in 2091, a year after the Interloper's pass. It said what the Freeze would do. The ministries called it alarmist and cut her funding. She was right to the month. She asks for a seat so the fleet's climate models are built by someone who has been right before.`,
+        flags: ['Appeal', 'Rare knowledge'],
+        clean: 'Her papers and her forecast are on file. Every figure in them held.' };
+    },
+  },
+  {
+    id: 'dying', weight: 2, max: 1,
+    make(d) {
+      const m = dkPerson(d, { age: int(d, 50, 62), role: 'machinist', sex: 'm' });
+      const g = dkPerson(d, { age: int(d, 4, 9), sex: 'f' });
+      return { list: 'A', people: [m, g],
+        text: `${dkFull(m)}, machinist, List A. He has a cancer the fleet cannot treat and perhaps three months. In the shelter queue he met ${dkFull(g)}, ${g.age}, whose mother died on the road. He asks that his seat go to her. "Somebody should have it who will need it."`,
+        flags: ['Seat swap', 'Terminal illness'],
+        clean: 'His oncology file confirms it. The girl\'s mother is on the road death register.',
+        options: [
+          { id: 'girl', label: `Give his seat to ${g.given}`, take: [1], note: 'One seat. The fleet loses a machinist it would have had for a few months.' },
+          { id: 'him', label: 'Approve him, as listed', take: [0], refuse: 0.7, note: 'One seat. He will probably give it away at the ramp.' },
+          { id: 'all', label: 'Approve both', take: [0, 1], note: 'Two seats.' },
+          { id: 'deny', label: 'Deny both', take: [], note: 'Neither goes.' },
+        ] };
+    },
+  },
+  {
+    id: 'pilot', weight: 2, max: 1,
+    when: d => !d.craft.some(c => c.cls === 'lark'),
+    make(d) {
+      const p = dkPerson(d, { age: int(d, 61, 67), role: 'pilot', sex: 'm' });
+      return { list: 'Appeal', people: [p],
+        text: `${dkFull(p)} flew Lark light lifters for twenty years, until his eyes failed the Navy test. They are good enough for a lift, he says, and he could train two pilots in a month aboard. He asks for a seat. If not, he will stay and fly from Kourou for as long as there is fuel.`,
+        flags: ['Appeal', 'Pilot'],
+        clean: 'His flight logs are genuine: 4,100 hours, no losses.',
+        options: [
+          { id: 'approve', label: 'Approve', take: [0], note: 'One seat. The fleet gains an instructor.' },
+          { id: 'keep', label: 'Keep him here to fly', take: [], note: 'No seat for him. In a few weeks he gets more out of the old lifter: three extra seats over later lifts.' },
+          { id: 'deny', label: 'Deny', take: [], note: 'He goes home.' },
+        ] };
+    },
+  },
+  {
+    id: 'veteran', weight: 2, max: 1,
+    make(d) {
+      const p = dkPerson(d, { age: int(d, 33, 45), role: 'reactor engineer', sex: 'f' });
+      const pain = dkRoll(d, 0.35);
+      return { list: 'Appeal', people: [p],
+        text: `Petty Officer ${dkFull(p)} lost her left leg below the knee when her cutter was holed in the Apex War. Before that she kept its reactor running for six years. The Navy discharged her with a letter of thanks and nothing else. She asks for a seat on her own skill. The Navy liaison says he would "look kindly" on it.`,
+        flags: ['Navy veteran', 'Amputee'],
+        hidden: pain ? { kind: 'note', find: 'Her medical file shows a dependence on the painkillers she was given after the wound. She is in a programme and has kept to it for four months. She did not mention it.' } : null,
+        clean: 'Service record and medical file are in order. The prosthetic is fleet standard.',
+        options: [
+          { id: 'approve', label: 'Approve', take: [0], fx: { navy: -1 }, note: 'One seat. The Navy is pleased.' },
+          { id: 'deny', label: 'Deny', take: [], note: 'She goes back to the veterans\' hostel.' },
+        ] };
+    },
+  },
+  {
+    id: 'gold', weight: 2, max: 1,
+    make(d) {
+      const f = dkPerson(d, { age: int(d, 50, 60), role: 'shipowner', sex: 'm' });
+      const w = dkPerson(d, { age: f.age + int(d, -5, 2), role: 'no listed trade', family: f.family, sex: 'f' });
+      const s = dkPerson(d, { age: int(d, 17, 22), family: f.family, sex: 'm' });
+      return { list: 'Unlisted', people: [f, w, s],
+        text: `${dkFull(f)} owned the last cargo line still sailing out of Cayenne. His lawyer has left a small case on your desk: gold, about four kilos. He wants three seats, for himself, his wife ${w.given} and their son ${s.given}, ${s.age}. The gold, the lawyer says, can buy fuel trucks, and fuel is seats.`,
+        flags: ['Bribe', 'Household of 3'],
+        clean: 'The gold is real. So is the shipping line\'s bankruptcy.',
+        options: [
+          { id: 'take', label: 'Take the gold, approve all three', take: [0, 1, 2], fx: { favour: 3, corruption: 1 }, note: 'Three seats now, three extra seats on later lifts. A mark in your file.' },
+          { id: 'son', label: 'Return the gold, approve the son', take: [2], note: 'One seat. The family is split.' },
+          { id: 'deny', label: 'Return the gold and deny', take: [], fx: { exposure: 8 }, note: 'He makes some calls. Exposure rises a little.' },
+        ] };
+    },
+  },
+  {
+    id: 'teen', weight: 2, max: 1,
+    make(d) {
+      const g = dkPerson(d, { age: 15, sex: 'f' });
+      g.tags = ['children', 'children'];
+      return { list: 'Unlisted', people: [g],
+        text: `${dkFull(g)}, 15, is six months pregnant and on no list. Her parents died in the winter. A shelter nurse brought her in and asks that she be counted for what she is: two people the fleet will need, for one seat.`,
+        flags: ['Pregnant', 'No guardian'],
+        clean: 'Shelter medical notes: healthy, and the pregnancy is going well.' };
+    },
+  },
+  {
+    id: 'tuner', weight: 2, max: 1,
+    make(d) {
+      const p = dkPerson(d, { age: int(d, 40, 58), role: 'air-plant fitter', sex: 'm' });
+      p.tags = ['engineering', 'engineering'];
+      return { list: 'Appeal', people: [p],
+        text: `${dkFull(p)} has been blind since birth. He tuned pianos in ${dkPick(d, PEOPLE_HOMES)} for thirty years, and for the last ten he has also mended the sensors in the city's air plants, by ear. The fitters' union has written: he finds in a minute the faults their instruments take an hour to find.`,
+        flags: ['Appeal', 'Blind', 'Rare skill'],
+        clean: 'The union letter is genuine. His fault log is the best the plant has on file.' };
+    },
+  },
+  // ---- follow-up cases: never drawn at random; desk.js brings them back with force.followup (see DESK_FOLLOWUPS)
+  {
+    id: 'sibling', followup: true, weight: 0, max: 99,
+    make(d) {
+      const f = d.force.followup, left = d.people[f.person], went = d.people[f.other];
+      const now = { saved: `${went.given} reached the fleet.`, flying: `${went.given} is on a lift now.`, approved: `${went.given} is still waiting in your line.`,
+        lost: `${went.given}'s lift was lost.` }[went.fate] || `${went.given} never flew.`;
+      return { list: 'Return', people: [left], about: f.about,
+        text: `${dkFull(left)}, ${left.age}, came back to the gate alone. On {decidedOn} you approved ${dkHer(left)} ${dkSib(went)} ${went.given} and not ${left.given}. ${now} The shelter staff say ${left.given} asks for ${went.given} every night and has stopped eating.`,
+        flags: ['Returned', 'Child', 'No guardian'],
+        clean: 'Shelter records confirm it. No relative has come forward.',
+        options: [
+          { id: 'approve', label: `Approve ${left.given}`, take: [0], note: 'One seat.' },
+          { id: 'deny', label: `Send ${left.given} back to the shelter`, take: [], note: 'Final, again.' },
+        ] };
+    },
+  },
+  {
+    id: 'daughter', followup: true, weight: 0, max: 99,
+    make(d) {
+      const f = d.force.followup, girl = d.people[f.person], dad = d.people[f.other];
+      const back = dad.fate === 'refused';
+      const now = back ? 'He would not board without her and is back in the shelter with her.'
+        : { saved: 'He reached the fleet.', flying: 'He is on a lift now.', approved: 'He is still waiting in your line.', lost: 'His lift was lost.' }[dad.fate] || 'He did not fly.';
+      return { list: 'Return', people: back ? [girl, dad] : [girl], about: f.about,
+        text: `${dkFull(girl)}, ${girl.age}, is at the gate with a letter from her father. On {decidedOn} you approved ${dkFull(dad)} and not her. ${now} The letter asks again for one thing: a seat for her.`,
+        flags: ['Returned'],
+        clean: 'Civil records confirm she is his daughter.',
+        options: back ? [
+          { id: 'girl', label: `Approve ${girl.given}`, take: [0], note: 'One seat. He stays.' },
+          { id: 'all', label: 'Approve both', take: [0, 1], note: 'Two seats.' },
+          { id: 'deny', label: 'Deny both', take: [], note: 'Final, again.' },
+        ] : [
+          { id: 'girl', label: `Approve ${girl.given}`, take: [0], note: 'One seat.' },
+          { id: 'deny', label: 'Deny', take: [], note: 'Final, again.' },
+        ] };
+    },
+  },
+  {
+    id: 'parents', followup: true, weight: 0, max: 99,
+    make(d) {
+      const f = d.force.followup, a = d.people[f.person], b = d.people[f.other];
+      const up = f.kids.map(id => d.people[id]).filter(k => k.fate === 'saved' || k.fate === 'flying').length;
+      return { list: 'Return', people: [a, b], about: f.about,
+        text: `${dkFull(a)} and ${b.given} ${b.family} are back at the gate. On {decidedOn} you approved their three children and not them. ` +
+          (up ? `${['One', 'Two', 'All three'][up - 1]} of the children ${up === 1 ? 'is' : 'are'} with the fleet or on the way. `.replace('All three of the children are', 'All three children are') : 'The children are still waiting in your line. ') +
+          'They do not ask for two seats. They ask for one, for either of them, so the children have someone.',
+        flags: ['Returned', 'Freeze refugees'],
+        clean: 'Civil records confirm they are the children\'s parents.',
+        options: [
+          { id: 'a', label: `Approve ${a.given}`, take: [0], note: 'One seat.' },
+          { id: 'b', label: `Approve ${b.given}`, take: [1], note: 'One seat.' },
+          { id: 'all', label: 'Approve both', take: [0, 1], note: 'Two seats.' },
+          { id: 'deny', label: 'Deny both', take: [], note: 'Final, again.' },
+        ] };
+    },
+  },
   {
     id: 'mother', weight: 6, max: 2,
     when: d => d.dossiers.some(x => x.status === 'denied' && x.people.length && x.list !== 'Intelligence' && !x.callback),
@@ -495,7 +708,7 @@ export function makeDossier(d, n, force) {
       return dkFinish(d, n, body, pick ? pick.id : 'routine');
     } finally { d.force = null; }
   }
-  const ready = DK_ARCS.filter(a => (d.arcsUsed[a.id] || 0) < a.max && (!a.when || a.when(d)) && a.id !== d.lastArc);
+  const ready = DK_ARCS.filter(a => !a.followup && (d.arcsUsed[a.id] || 0) < a.max && (!a.when || a.when(d)) && a.id !== d.lastArc);
   const authoredShare = 0.45;
   let body, arc = 'routine';
   if (ready.length && draw(d) < authoredShare) {
@@ -515,7 +728,7 @@ function dkFinish(d, n, body, arc) {
     id: 'D' + String(n).padStart(3, '0'), ref: `EX-NP-97-${String(1000 + int(d, 0, 8999))}`,
     arc, list: body.list, people: body.people, text: body.text, flags: body.flags || [],
     hidden: body.hidden || null, clean: body.clean || 'Registers and identity papers agree with the form.',
-    noSeat: !!body.noSeat, about: body.about || null, options: body.options || null,
+    noSeat: !!body.noSeat, about: body.about || null, meta: body.meta || null, options: body.options || null,
     checked: false, checkText: null, status: 'pending', choice: null, arrive: d.t, expires: null,
   };
   dos.options = dossierOptions(dos);

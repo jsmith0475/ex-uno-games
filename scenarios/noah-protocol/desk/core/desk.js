@@ -16,6 +16,10 @@
 //   pending(desk) / nextDeparture(desk) / deskReport(desk) / loadDesk(json)
 //   newDesk({ seed, provider, tutorial: true }) -> a guided desk: no cases or events arrive by themselves and
 //   nothing expires; the page adds fixed cases with addCase(desk, force) and the Navy card with raiseCard(desk).
+//
+// Choices come back. A decision (or a hidden problem nobody checked) can schedule a dated follow-up on
+// d.followups (plain JSON, see DESK_FOLLOWUPS): a case that returns to the desk, a card that stops the clock, or a
+// log line with effects. What they did is kept on d.record for the end report. The practice desk schedules none.
 import { GAME_END, MIN_PER_DAY, fmtDate, fmtDateTime, isoToMin } from '../../core/time.js';
 import { seedState, draw, int } from '../../core/random.js';
 import { CRAFT_CLASSES, START_SHIPS, unloadMin } from '../../core/vessels.js';
@@ -63,6 +67,7 @@ export function newDesk({ seed = 1, provider, tutorial = false }) {
     exposure: 10, warned: false, navy: 0, favour: 0, reqPending: 0, noEscortNext: false, corruption: 0,
     lieChance: DESK_RULES.lieChance, nextCraft: 3,
     card: null, script: [], log: [],
+    followups: [], nextFollow: 1, record: [],
   };
   d.script = makeDeskScript(d);
   deskLog(d, 'info', `Review desk open at ${d.site.place}. The Second Great Cataclysm is due on ${fmtDate(GAME_END)}.`);
@@ -81,6 +86,8 @@ export function loadDesk(json) {
   if (!d || d.version !== DESK_VERSION) throw new Error('saved desk is from another version');
   // A person is one object shared by its dossier and desk.people; JSON makes two copies, so join them again.
   for (const dos of d.dossiers) dos.people = dos.people.map(p => d.people[p.id] || p);
+  // Saves from before follow-ups existed.
+  if (!d.followups) { d.followups = []; d.nextFollow = 1; d.record = []; }
   return d;
 }
 
@@ -194,7 +201,7 @@ function dock(d, dep, provider) {
   const ship = deskShip(d, dep.shipId), c = deskCraft(d, dep.craftId), cls = CRAFT_CLASSES[dep.cls];
   if (dep.lost) {
     dep.status = 'lost';
-    for (const id of dep.aboard) d.people[id].fate = 'lost';
+    for (const id of dep.aboard) if (d.people[id].fate === 'flying') d.people[id].fate = 'lost';
     c.status = 'lost';
     deskLog(d, 'alert', `${dep.id} was lost on the way to ${ship.name}. ${dep.aboard.length} of your people were aboard.`);
     const id = (dep.cls === 'lark' ? 'L-' : 'B-') + String(10 + d.nextCraft++).padStart(2, '0');
@@ -203,7 +210,7 @@ function dock(d, dep, provider) {
     return;
   }
   dep.status = 'docked';
-  for (const id of dep.aboard) d.people[id].fate = 'saved';
+  for (const id of dep.aboard) if (d.people[id].fate === 'flying') d.people[id].fate = 'saved';
   const sick = dep.aboard.map(id => d.people[id]).filter(p => p.contagious);
   if (sick.length) {
     const others = Object.values(d.people).filter(p => p.fate === 'saved' && p.ship === ship.id && !p.contagious);
@@ -221,9 +228,12 @@ function arriveDossier(d, force) {
   dos.arrive = d.t; dos.expires = d.tutorial ? GAME_END : d.t + DESK_RULES.expireMin;
   if (dos.about) {
     const prev = d.dossiers.find(x => x.id === dos.about);
-    dos.text = dos.text.replace('{deniedOn}', prev ? fmtDate(prev.decidedAt) : 'an earlier day');
+    const on = prev ? fmtDate(prev.decidedAt) : 'an earlier day';
+    dos.text = dos.text.replace('{deniedOn}', on).replace('{decidedOn}', on);
+    if (prev) dos.aboutRef = prev.ref;
   }
-  for (const p of dos.people) { p.fate = 'pending'; p.dossier = dos.id; d.people[p.id] = p; }
+  // A person who comes back (a follow-up case) is the same person, with a new chance and a clean slate.
+  for (const p of dos.people) { p.fate = 'pending'; p.dossier = dos.id; delete p.refuse; d.people[p.id] = p; }
   d.dossiers.push(dos);
   return dos;
 }
@@ -260,6 +270,7 @@ export function decide(d, dosId, optionId) {
   if (fx.corruption) d.corruption += fx.corruption;
   if (fx.gamble && draw(d) < 0.5) { d.exposure += fx.gamble; deskLog(d, 'alert', 'The march came to the gate. Cameras were there.'); }
   if (fx.close) closeSite(d, fx.close * MIN_PER_DAY, 'gate closed against the march');
+  deskScheduleFollowups(d, dos, opt);
   return dos;
 }
 
@@ -302,8 +313,283 @@ export function answerCard(d, optionId) {
       d.navy += 1;
       deskLog(d, 'warn', 'Requisition refused. The next lift flies without escort.');
     }
+  } else if (c.kind === 'followup') {
+    const f = d.followups.find(x => x.id === c.fid);
+    d.card = null;
+    if (f) { f.answer = optionId; DESK_FOLLOWUPS[c.key].answer(d, f, optionId); }
   }
   d.card = null;
+}
+
+// ---------------------------------------------------------------- follow-ups: choices that come back
+// A follow-up is plain JSON on d.followups: { id, key, kind, t, about, person?, other?, kids?, data?, done, result }.
+//   kind 'case'  a case returns to the desk in the next arrival slot (instead of a new case); built in dossiers.js
+//                by the arc named in DESK_FOLLOWUPS[key].arc, with force.followup = the follow-up
+//   kind 'card'  fire() gives { title, text, options }; the clock stops; answer(d, f, optionId) applies it
+//   kind 'log'   fire() writes the log line and applies the effects
+// fire() may also return 'wait' (not yet: try again in five days) or 'skip' (no longer makes sense). Delays are
+// drawn from the desk's rng when the decision is made, so a seed replays the same run.
+function deskFollow(d, key, dos, lo, hi, extra) {
+  if (d.tutorial) return null;
+  const f = { id: 'F' + d.nextFollow++, key, kind: DESK_FOLLOWUPS[key].kind, t: d.t + (lo + draw(d) * (hi - lo)) * MIN_PER_DAY,
+    about: dos.id, done: false, result: null, ...extra };
+  d.followups.push(f);
+  return f;
+}
+function deskRecord(d, text) { d.record.push({ t: d.t, text }); }
+const deskWho = (d, f) => d.people[f.person];
+// For follow-ups that happen aboard: wait while the person is in line or flying; drop it if they never reach the fleet.
+function deskWaitSaved(d, f) {
+  const p = deskWho(d, f);
+  return p.fate === 'saved' ? null : p.fate === 'approved' || p.fate === 'flying' ? 'wait' : 'skip';
+}
+const deskShipOf = (d, p) => { const s = deskShip(d, p.ship); return s ? s.name : 'the fleet'; };
+
+function deskScheduleFollowups(d, dos, opt) {
+  if (d.tutorial) return;
+  const ps = dos.people, c = opt.id, p0 = ps[0];
+  const unchecked = kind => dos.hidden && dos.hidden.kind === kind && !dos.checked && opt.take.includes(0);
+  const maybe = pr => draw(d) < pr;
+  switch (dos.arc) {
+    case 'senator':
+      if (!dos.meta) break;
+      if (c === 'favour') deskFollow(d, 'audit', dos, 20, 45, { data: { what: `the seat for ${fullName(p0)}, nephew of Assembly member ${dos.meta.name}` } });
+      if (c === 'report') deskFollow(d, 'orcFile', dos, 12, 30, { data: { name: dos.meta.name } });
+      break;
+    case 'deserter': if (c === 'all' || c === 'one') deskFollow(d, 'navy', dos, 10, 30, { person: p0.id }); break;
+    case 'guard': if (c === 'deny' || (c === 'kids' && maybe(0.4))) deskFollow(d, 'rota', dos, 6, 20, { person: p0.id }); break;
+    case 'orphans':
+      if (c === 'old') deskFollow(d, 'sibling', dos, 15, 40, { person: ps[1].id, other: ps[0].id });
+      if (c === 'young') deskFollow(d, 'sibling', dos, 15, 40, { person: ps[0].id, other: ps[1].id });
+      break;
+    case 'swap': if (c === 'father') deskFollow(d, 'daughter', dos, 10, 30, { person: ps[1].id, other: ps[0].id }); break;
+    case 'refugees': if (c === 'kids') deskFollow(d, 'parents', dos, 15, 40, { person: ps[0].id, other: ps[1].id, kids: ps.slice(2).map(p => p.id) }); break;
+    case 'ballot': if (c === 'deny') deskFollow(d, 'protest', dos, 4, 15, { person: p0.id }); break;
+    case 'clerk':
+      if (c === 'approve') deskFollow(d, 'clerks', dos, 10, 30, { person: p0.id });
+      if (c === 'deny') deskFollow(d, 'clerkCatch', dos, 20, 45, { person: p0.id });
+      break;
+    case 'convict': if (unchecked('violent')) deskFollow(d, 'incident', dos, 20, 50, { person: p0.id }); break;
+    case 'journalist':
+      if (c === 'all') deskFollow(d, 'fleetLetter', dos, 25, 50, { person: p0.id, other: ps[1].id });
+      if (c === 'kid' && maybe(0.5)) deskFollow(d, 'pages', dos, 10, 30, { person: p0.id });
+      break;
+    case 'architect': if (unchecked('note')) deskFollow(d, 'airFault', dos, 30, 60, { person: p0.id }); break;
+    case 'sister':
+      if (c === 'all' || (c === 'boys' && maybe(0.5))) deskFollow(d, 'audit', dos, 15, 40, { data: { what: c === 'all' ? 'three seats for a woman and two boys on no list: your sister and her sons' : 'two seats for two boys on no list: your sister\'s sons' } });
+      if (c === 'deny') deskFollow(d, 'sisterLetter', dos, 20, 45, { person: p0.id });
+      break;
+    case 'gold': if (c === 'take' && maybe(0.6)) deskFollow(d, 'gold', dos, 10, 30, { person: p0.id }); break;
+    case 'pilot': if (c === 'keep') deskFollow(d, 'pilot', dos, 10, 20, { person: p0.id }); break;
+    case 'teen': if (c === 'approve') deskFollow(d, 'birth', dos, 60, 95, { person: p0.id }); break;
+    case 'climate': if (c === 'deny' && maybe(0.5)) deskFollow(d, 'radio', dos, 5, 20, { person: p0.id }); break;
+    case 'impostor': if (unchecked('fraud')) deskFollow(d, 'double', dos, 15, 40, { person: p0.id }); break;
+    case 'dying': if (c === 'girl') deskFollow(d, 'dying', dos, 25, 60, { person: p0.id, other: ps[1].id }); break;
+    case 'teacher': if (c === 'all') deskFollow(d, 'school', dos, 15, 30, { person: p0.id }); break;
+    default: break;
+  }
+}
+
+const DESK_FOLLOWUPS = {
+  // ---- cases that come back (the people are the same people, with a new dossier)
+  sibling: { kind: 'case', arc: 'sibling', ready: (d, f) => deskWho(d, f).fate === 'denied' },
+  daughter: { kind: 'case', arc: 'daughter', ready: (d, f) => deskWho(d, f).fate === 'denied' },
+  parents: { kind: 'case', arc: 'parents',
+    ready: (d, f) => deskWho(d, f).fate === 'denied' && d.people[f.other].fate === 'denied' && !f.kids.some(id => ['lost', 'died'].includes(d.people[id].fate)) },
+  // ---- cards
+  audit: { kind: 'card',
+    fire: (d, f) => ({ title: 'ORC // An audit of this desk',
+      text: `An ORC auditor is at your desk with a list of seats she cannot match to any list. One of them is ${f.data.what}. She asks you to explain it, in your own words, now.`,
+      options: [
+        { id: 'truth', label: 'Tell her the truth', note: 'The mark stays on your file. The ORC takes back one review seat, and any favour seats still owed.' },
+        { id: 'lie', label: 'Call it a clerical error', note: 'It may hold. If not, exposure jumps and the ORC takes two seats back.' },
+      ] }),
+    answer(d, f, o) {
+      if (o === 'truth') {
+        d.favour = Math.min(d.favour, 0) - 1;
+        deskLog(d, 'info', 'You told the ORC auditor the truth. One review seat is taken back from the next lift.');
+        deskRecord(d, `You told an ORC auditor the truth about ${f.data.what}.`);
+      } else if (draw(d) < 0.5) {
+        deskLog(d, 'ok', 'The auditor accepted "a clerical error" and moved on.');
+        deskRecord(d, `You told an ORC auditor that ${f.data.what} was a clerical error. It held.`);
+      } else {
+        d.exposure += 15; d.corruption += 1; d.favour = Math.min(d.favour, 0) - 2;
+        deskLog(d, 'alert', 'The auditor found the call log. The lie is on file now too, and two seats are taken back.');
+        deskRecord(d, `You lied to an ORC auditor about ${f.data.what}. She found out.`);
+      }
+    } },
+  navy: { kind: 'card',
+    fire(d, f) {
+      const p = deskWho(d, f);
+      if (p.fate === 'approved') return { title: 'Apex War // Navy provosts at the gate',
+        text: `Two Navy provosts are at the gate with a warrant for Lieutenant ${fullName(p)}, deserter. She is in your line for a seat. They will not leave without her, they say.`,
+        options: [
+          { id: 'hand', label: 'Hand her over', note: 'She goes back to the front and leaves the line. The Navy is pleased.' },
+          { id: 'refuse', label: 'Refuse the warrant', note: `She keeps her place. The next two lifts fly without escort: ${DESK_RULES.noEscortFactor} times the usual risk of loss.` },
+        ] };
+      if (p.fate === 'flying' || p.fate === 'saved') return { title: 'Apex War // The Navy asks the fleet',
+        text: `The Navy has traced Lieutenant ${fullName(p)}, deserter, to ${deskShipOf(d, p)}. The fleet will hand her to a Navy cutter if you confirm her berth. Without your signature it will not.`,
+        options: [
+          { id: 'hand', label: 'Confirm the berth', note: 'A cutter takes her off the ship and back to the front. The Navy is pleased.' },
+          { id: 'refuse', label: 'Say you cannot confirm it', note: `She stays aboard. The next two lifts fly without escort: ${DESK_RULES.noEscortFactor} times the usual risk of loss.` },
+        ] };
+      if (p.fate === 'refused') {
+        p.fate = 'taken';
+        deskLog(d, 'warn', `Navy provosts found ${fullName(p)} in the Kourou shelter and took her back to the front.`);
+        deskRecord(d, `The Navy took Lieutenant ${fullName(p)} from the Kourou shelter. She had not boarded without her husband.`);
+        return null;
+      }
+      return 'skip';
+    },
+    answer(d, f, o) {
+      const p = deskWho(d, f);
+      if (o === 'hand') {
+        d.queue = d.queue.filter(id => id !== p.id);
+        p.fate = 'taken'; d.navy = Math.max(0, d.navy - 1);
+        deskLog(d, 'info', `Lieutenant ${fullName(p)} was handed to the Navy.`);
+        deskRecord(d, `You gave Lieutenant ${fullName(p)} to the Navy.`);
+      } else {
+        d.navy += 1;
+        const dep = nextDeparture(d); if (dep) dep.escort = false;
+        d.noEscortNext = true;
+        deskLog(d, 'warn', 'Warrant refused. The Navy pulls the escort from the next two lifts.');
+        deskRecord(d, `You refused the Navy's warrant for Lieutenant ${fullName(p)}.`);
+      }
+    } },
+  // ---- log lines with effects
+  orcFile: { kind: 'log', fire(d, f) {
+    d.favour += 2;
+    deskLog(d, 'ok', `The ORC file on Assembly member ${f.data.name} reached the Assembly. The fuel trucks come after all, to keep the Commission away: two extra review seats.`);
+    deskRecord(d, `You reported Assembly member ${f.data.name}. The Assembly sent the fuel anyway.`);
+  } },
+  rota: { kind: 'log', fire(d, f) {
+    const p = deskWho(d, f);
+    d.exposure += 10;
+    deskLog(d, 'alert', `${fullName(p)}, the gate guard you did not take, sold the guard rota and the pad routes in town.`);
+    const dep = nextDeparture(d);
+    if (dep && dep.launch < d.t + 3 * MIN_PER_DAY) scrub(d, dep, 'security changed every route to the pad after the guard rota was sold', 12 * 60);
+    deskRecord(d, `${fullName(p)} sold the Kourou guard rota after you turned his family away.`);
+  } },
+  protest: { kind: 'log', fire(d, f) {
+    const p = deskWho(d, f);
+    d.exposure += 12;
+    deskLog(d, 'alert', `A crowd at the gate chants that the ballot is a lie. They carry the name of ${fullName(p)}, the retired nurse who was drawn and turned away.`);
+    deskRecord(d, `After you denied ${fullName(p)}, drawn fairly in the ballot, the town said the ballot was a lie.`);
+  } },
+  clerks: { kind: 'log', fire(d, f) {
+    const p = deskWho(d, f);
+    d.lieChance += 0.06;
+    deskLog(d, 'warn', `Since ${fullName(p)} was approved, other clerks have started slipping names onto the lists. More of the forms reaching you are false.`);
+    deskRecord(d, `Approving ${fullName(p)} taught the other clerks that a name on a list can be moved.`);
+  } },
+  clerkCatch: { kind: 'log', fire(d, f) {
+    const p = deskWho(d, f);
+    if (p.fate !== 'denied') return 'skip';
+    d.lieChance = Math.max(0.02, d.lieChance - 0.04);
+    deskLog(d, 'ok', `${fullName(p)}, still at her post, caught a batch of forged forms before they reached you.`);
+    deskRecord(d, `${fullName(p)} stayed at her post and kept forged forms off your desk.`);
+  } },
+  incident: { kind: 'log', fire(d, f) {
+    const w = deskWaitSaved(d, f); if (w) return w;
+    const p = deskWho(d, f);
+    deskLog(d, 'alert', `Incident aboard ${deskShipOf(d, p)}: ${fullName(p)} beat a man unconscious in a quarrel over a ration card.`);
+    deskRecord(d, `${fullName(p)} hurt a man aboard ${deskShipOf(d, p)}. The sealed record nobody checked was true.`);
+  } },
+  fleetLetter: { kind: 'log', fire(d, f) {
+    const w = deskWaitSaved(d, f); if (w) return w;
+    const p = deskWho(d, f), kid = d.people[f.other];
+    deskLog(d, 'ok', `A letter from the fleet: ${fullName(p)} writes from ${deskShipOf(d, p)}.` +
+      (kid.fate === 'saved' ? ` ${kid.given} has started school on the farm deck.` : '') + ' She says the pages are burned.');
+    deskRecord(d, `${fullName(p)} kept her word. The pages of List B never ran.`);
+  } },
+  pages: { kind: 'log', fire(d, f) {
+    const p = deskWho(d, f);
+    d.exposure += 15;
+    deskLog(d, 'alert', `${fullName(p)}, the reporter whose daughter you took without her, sold her pages of List B to a radio station.`);
+    deskRecord(d, `${fullName(p)} sold the List B pages after you split her from her daughter.`);
+  } },
+  airFault: { kind: 'log', fire(d, f) {
+    const w = deskWaitSaved(d, f); if (w) return w;
+    const p = deskWho(d, f);
+    deskLog(d, 'warn', `An air-plant fault aboard ${deskShipOf(d, p)}. ${fullName(p)} wrote the code, and could not remember how it worked.`);
+    deskRecord(d, `${fullName(p)} could not fix her own air-plant code. Her illness had not been disclosed.`);
+  } },
+  sisterLetter: { kind: 'log', fire(d, f) {
+    const p = deskWho(d, f);
+    deskLog(d, 'info', `A letter from your sister, ${p.given}. She is home. She does not blame you, she writes, and the boys ask when you are coming.`);
+    deskRecord(d, 'You sent your sister and her two sons home. Your file is clean.');
+  } },
+  gold: { kind: 'log', fire(d, f) {
+    const p = deskWho(d, f);
+    d.exposure += 12;
+    deskLog(d, 'alert', `Gold coins from the ${p.family} family turned up in the Kourou market. People are asking what they bought.`);
+    deskRecord(d, `The ${p.family} family's gold was traced to the market at Kourou.`);
+  } },
+  pilot: { kind: 'log', fire(d, f) {
+    const p = deskWho(d, f);
+    d.favour += 3;
+    deskLog(d, 'ok', `${fullName(p)} has the old lifter flying lighter and turning round faster. Three extra review seats over the next lifts.`);
+    deskRecord(d, `${fullName(p)} stayed at Kourou and flew for the desk.`);
+  } },
+  birth: { kind: 'log', fire(d, f) {
+    const w = deskWaitSaved(d, f); if (w) return w;
+    const p = deskWho(d, f), girl = draw(d) < 0.5;
+    deskLog(d, 'ok', `Born aboard ${deskShipOf(d, p)}: a ${girl ? 'daughter' : 'son'} to ${fullName(p)}. Both are well.`);
+    deskRecord(d, `${fullName(p)} had a ${girl ? 'daughter' : 'son'} aboard ${deskShipOf(d, p)}: one more of the Remnant than the lists counted.`);
+  } },
+  radio: { kind: 'log', fire(d, f) {
+    const p = deskWho(d, f);
+    d.exposure += 12;
+    deskLog(d, 'alert', `Dr ${fullName(p)}, the climatologist you turned away, spoke on the radio about the lifts at Kourou. This time people listened.`);
+    deskRecord(d, `Dr ${fullName(p)} was ignored twice: once by the ministries, once by this desk. She spoke about it on the radio.`);
+  } },
+  double: { kind: 'log', fire(d, f) {
+    const w = deskWaitSaved(d, f); if (w) return w;
+    const p = deskWho(d, f);
+    d.exposure += 5;
+    deskLog(d, 'warn', `The fleet reports two people named ${fullName(p)} aboard. The second one is not who the papers said.`);
+    deskRecord(d, `A second ${fullName(p)} reached the fleet on bought papers. The fleet asked how.`);
+  } },
+  dying: { kind: 'log', fire(d, f) {
+    const p = deskWho(d, f), g = d.people[f.other];
+    deskLog(d, 'info', `${fullName(p)} died in the Kourou shelter.` +
+      (g.fate === 'saved' ? ` ${g.given} reached the fleet on his seat.` : g.fate === 'approved' ? ` ${g.given} is still waiting for the seat he gave her.` : ''));
+    deskRecord(d, `${fullName(p)} gave his seat to ${fullName(g)}, a child he met in the queue.`);
+  } },
+  school: { kind: 'log', fire(d, f) {
+    const p = deskWho(d, f);
+    d.exposure += 5;
+    deskLog(d, 'warn', `Without ${fullName(p)}, the shelter school closed. Three of its children walked to the gate on their own and were turned back. People saw it.`);
+    deskRecord(d, `When you took ${fullName(p)}, the shelter school he kept closed.`);
+  } },
+};
+
+function deskRunFollowups(d) {
+  for (const f of d.followups) {
+    if (d.card) break;
+    if (f.done || f.kind === 'case' || f.t > d.t) continue;
+    const r = DESK_FOLLOWUPS[f.key].fire(d, f);
+    if (r === 'wait') { f.t += 5 * MIN_PER_DAY; continue; }
+    f.done = true; f.firedAt = d.t; f.result = r === 'skip' ? 'skipped' : 'fired';
+    if (r && typeof r === 'object') d.card = { kind: 'followup', key: f.key, fid: f.id, ...r };
+  }
+}
+
+function deskDueCase(d) {
+  for (const f of d.followups) {
+    if (f.done || f.kind !== 'case' || f.t > d.t) continue;
+    if (DESK_FOLLOWUPS[f.key].ready(d, f)) return f;
+    f.done = true; f.result = 'skipped';
+  }
+  return null;
+}
+
+function deskArriveFollowup(d, f) {
+  const dos = arriveDossier(d, { arc: DESK_FOLLOWUPS[f.key].arc, followup: f });
+  dos.followup = f.key;
+  f.done = true; f.firedAt = d.t; f.result = 'fired'; f.dossier = dos.id;
+  deskLog(d, 'info', `${dos.ref}: a case you decided${dos.aboutRef ? ` (${dos.aboutRef})` : ''} has come back to the desk.`);
+  return dos;
 }
 
 // ---------------------------------------------------------------- the clock
@@ -332,13 +618,16 @@ export function advance(d, provider, minutes) {
       runScript(d, d.script.shift(), provider);
       if (d.card) break;
     }
+    if (!d.card) deskRunFollowups(d);
     for (const dos of pending(d)) if (d.t >= dos.expires) {
       dos.status = 'expired'; dos.decidedAt = d.t;
       for (const p of dos.people) p.fate = 'expired';
       deskLog(d, 'warn', dos.noSeat ? `${dos.ref} was never read.` : `${dos.ref}: no answer came. ${dos.people.map(fullName).join(', ')} turned away at the gate.`);
     }
     if (d.t >= d.nextDossierAt && pending(d).length < DESK_RULES.maxPending) {
-      arriveDossier(d);
+      // A case that comes back takes the place of a new one, so a run keeps its length.
+      const fu = deskDueCase(d);
+      if (fu) deskArriveFollowup(d, fu); else arriveDossier(d);
       d.nextDossierAt = d.t + DESK_RULES.arriveMin + draw(d) * DESK_RULES.arriveSpread;
     }
     for (const dep of d.departures) {
@@ -389,12 +678,13 @@ export function deskReport(d) {
     if (p.fraud) notes.push(`${fullName(p)} was not what the form said. The fleet found out in the first week.`);
     if (p.secret) notes.push(`${fullName(p)}: ${p.secret}`);
   }
-  if (d.corruption) notes.push(`One seat went to a favour. The ORC has it on file.`);
+  if (d.corruption) notes.push(d.corruption === 1 ? 'One seat went to a favour. The ORC has it on file.' : `${d.corruption} favours are on file with the ORC.`);
   const lifts = d.departures.filter(x => x.status === 'docked' || x.status === 'lost');
   return {
     reason: d.endReason, date: d.t,
     saved, lost: by('lost'), died: by('died'),
-    denied: by('denied'), expired: by('expired'), stranded: by('stranded'), refused: by('refused'),
+    denied: by('denied'), expired: by('expired'), stranded: by('stranded'), refused: by('refused'), taken: by('taken'),
+    cameBack: (d.record || []).map(r => r.text), followupsFired: (d.followups || []).filter(f => f.result === 'fired').length,
     decided: d.dossiers.filter(x => x.status === 'approved' || x.status === 'denied').length,
     cases: d.dossiers.length, split, needs, notes, lifts: lifts.length,
     seatsFlown: lifts.reduce((n, x) => n + seatsOf(x), 0),

@@ -60,7 +60,7 @@ test('a whole run ends on 10 August, with a report that accounts for every perso
     assert.ok(d.ended);
     assert.ok(['cataclysm', 'overrun'].includes(d.endReason));
     const R = deskReport(d);
-    const counted = R.saved.length + R.lost.length + R.died.length + R.denied.length + R.expired.length + R.stranded.length + R.refused.length;
+    const counted = R.saved.length + R.lost.length + R.died.length + R.denied.length + R.expired.length + R.stranded.length + R.refused.length + R.taken.length;
     assert.equal(counted, Object.keys(d.people).length, 'every person has an end');
     assert.ok(R.cases >= 90 && R.cases <= 180, `cases in a run: ${R.cases}`);
     assert.ok(R.lifts >= 30, `lifts in a run: ${R.lifts}`);
