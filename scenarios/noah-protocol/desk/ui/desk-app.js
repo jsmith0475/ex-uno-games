@@ -17,6 +17,7 @@ import { registerTheme, applyTheme } from '../../../../kit/js/theme.js';
 import archiveTheme from '../../../../kit/exuno/theme/archive.js';
 import { personBadge } from '../../../../kit/js/personcard.js';
 import { createStubProvider } from '../../core/rendezvous.js';
+import { createNbodyProvider } from '../../core/rendezvous_nbody.js';
 import { GAME_END, MIN_PER_DAY, fmtDate, fmtDateTime, fmtDur } from '../../core/time.js';
 import { CRAFT_CLASSES } from '../../core/vessels.js';
 import { newDesk, advance, decide, checkRecord, answerCard, addCase, raiseCard, pending, nextDeparture, seatsOf, deskReport, loadDesk, fullName, DESK_RULES } from '../core/desk.js';
@@ -27,14 +28,15 @@ const DK_SAVE_KEY = 'noah-protocol:desk:v1';
 const DK_TUTORED_KEY = 'noah-protocol:desk:practised';
 const DK_SPEEDS = [0, 120, 240];          // game minutes per real second: hold, 1x (a day in 12 s), 2x
 const DK_SPEED_NAMES = ['Hold', '1×', '2×'];
-const DK_FICTION = 'Private demo, not an official Ex Uno release. Every person, case, number and event at this desk is invented for the demo and is not Ex Uno canon. Seat counts come from real orbital windows (rotating Earth, J2) to an invented fleet.';
+const DK_FICTION = 'Private demo, not an official Ex Uno release. Every person, case, number and event at this desk is invented for the demo and is not Ex Uno canon. Seat counts come from computed orbital windows to an invented fleet; the Lifts panel says what the windows model.';
 
 const dkFmtInt = n => Math.round(n).toLocaleString('en-GB');
 
 export function startDesk(host) {
   registerTheme(archiveTheme);
   const q = new URLSearchParams(location.search);
-  const provider = createStubProvider();
+  // Windows from the n-body provider; ?provider=stub keeps the analytic stub (two-body + secular J2) for comparison.
+  const provider = q.get('provider') === 'stub' ? createStubProvider() : createNbodyProvider();
   const ui = { tut: null, d: null, speed: 1, resume: 1, open: null, sig: '', last: 0, lastSave: 0, acc: 0, dialog: null, stamp: null };
 
   const root = el('div', { class: 'k-root dk-root', data: { tab: 'desk', screen: 'noah-desk' } });

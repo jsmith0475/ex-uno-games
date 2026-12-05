@@ -15,14 +15,21 @@ and who was left. The Lift Operations console (`ui/`, `core/game.js`) is kept as
 | `desk/ui/desk-app.js`, `desk/css/desk.css`, `desk/index.html` | The page, phone first (Ex Uno archive theme over the screen kit) |
 | `desk/ui/tutorial.js` | The practice run: about five minutes, fixed cases, one coach instruction at a time |
 | `tools/bundle.mjs --page desk` (`npm run build:desk`) | One file: `.build/noah-protocol-desk/index.html`, opens from disk or on a phone |
+| `core/rendezvous_nbody.js`, `core/nbody_table.js` | The n-body window provider and its propagated table (made by `tools/make_nbody_table.mjs`) |
 | `tests/unit/desk_core.test.js` | Rules: seats from delta-v, finality, line order, expiry, checks, cards, overrun, a whole run, save/load |
 | `tests/e2e/desk.mjs` | Browser check, phone and desktop (`PW=<node_modules with playwright> node scenarios/noah-protocol/tests/e2e/desk.mjs`) |
 
 ## Where the physics is
 
 Seat counts are not scripted. Each lift is planned in a real window from Kourou to a fleet ship's orbit, using the
-rendezvous contract in `core/rendezvous.js` (today the stub provider: rotating Earth and J2; the n-body provider can
-replace it without desk changes). The window needs a delta-v; whatever the craft has spare buys review seats, one per
+rendezvous contract in `core/rendezvous.js`. Since 5 Dec 2026 the page uses the n-body provider
+(`core/rendezvous_nbody.js`): each fleet ship's orbit is propagated numerically (Earth J2, the real Moon and Sun from
+JPL Horizons) and the window is solved against where the ship really is; the lift itself still uses the stub's stated
+allowances (ascent loss, parking orbit, phasing, Hohmann, docking trim). `index.html?provider=stub` plays the same desk
+on the analytic stub (rotating Earth, first-order J2). The difference is mostly second-order J2, which the stub drops:
+by August Holding Low windows are about 24 min earlier, Marshalling Ring 12 min, Escort Track 2 min; the Moon and Sun
+add under 0.3 min. Balance barely moves (seeds 1-3, approve everyone: 47.7 lifts and 141 seats a run against 47.0 and
+136 on the stub). Checks: `tests/verify/nbody.test.js`, described in `tests/verify/README.md`. The window needs a delta-v; whatever the craft has spare buys review seats, one per
 110 m/s, at most 6 (`seatsFor`). Lifts must dock before the ship's last safe day, so as ships leave in July and August
 there are fewer and poorer windows. A Lark joins on 1 July because it can reach ships a Bulwark cannot.
 

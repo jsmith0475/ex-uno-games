@@ -63,11 +63,11 @@ export function hohmann(fromKm, toKm) {
 }
 
 // The site's angle from the orbit's ascending node, measured in the equator, and how fast it grows (rad/min).
-function siteAngle(site, orbit, t) { return wrap(site.lon * D2R + gmstRad(t) - raanAt(orbit, t)); }
-function siteAngleRate(orbit) { return EARTH.omega * 60 - orbitRates(orbit).raanDot; }
+export function siteAngle(site, orbit, t) { return wrap(site.lon * D2R + gmstRad(t) - raanAt(orbit, t)); }
+export function siteAngleRate(orbit) { return EARTH.omega * 60 - orbitRates(orbit).raanDot; }
 
 /** Times in [from, to) when the site is at angle target from the node (rad). Linear in t, so solved exactly. */
-function passTimes(site, orbit, target, from, to) {
+export function passTimes(site, orbit, target, from, to) {
   const rate = siteAngleRate(orbit), period = TAU / rate, out = [];
   for (let t = from + wrap(target - siteAngle(site, orbit, from)) / rate; t < to; t += period) out.push(t);
   return out;
@@ -91,7 +91,9 @@ export function passGeometry(site, orbit) {
   return [{ pass: 'plane-change', angle: s * Math.PI / 2, u: s * Math.PI / 2, azimuth: Math.PI / 2, planeDeg: Math.abs(site.lat) - orbit.incDeg }];
 }
 
-function windowAt(site, orbit, g, launch) {
+/** One window for pass g launching at `launch`. shipArgLat(orbit, t) says where the ship is (rad); the n-body
+ *  provider (rendezvous_nbody.js) passes its own, so the lift arithmetic below is shared by both providers. */
+export function windowAt(site, orbit, g, launch, shipArgLat = argLatAt, providerId = 'stub-j2') {
   const A = STUB_ALLOWANCES;
   const vp = circVel(A.parkingAltKm);
   const vrot = EARTH.omega * EARTH.R * Math.cos(site.lat * D2R);
@@ -109,7 +111,7 @@ function windowAt(site, orbit, g, launch) {
   const nT = along(orbit);
   const nX = along({ incDeg: liftInc, altKm: (A.parkingAltKm + orbit.altKm) / 2 });
   const uLift = wrap(g.u + A.downrangeDeg * D2R);
-  const lead = wrap(argLatAt(orbit, insert) - uLift);          // how far the ship is ahead at insertion
+  const lead = wrap(shipArgLat(orbit, insert) - uLift);          // how far the ship is ahead at insertion
   const need = wrap((nX - nT) * hm.halfMin);                   // lead wanted when the transfer starts
   const waitMin = wrap(lead - need) / (nP - nT);
   // While it waits, the lower orbit's node drifts away from the ship's: the crew trims that out of plane at the
@@ -123,8 +125,28 @@ function windowAt(site, orbit, g, launch) {
   dv.total = dv.ascent + dv.plane + dv.transfer + dv.docking;
   return {
     launch, open: launch - A.halfWidthMin, close: launch + A.halfWidthMin, insert, arrive, waitMin,
-    flightMin: arrive - launch, pass: g.pass, azimuthDeg: Math.round(g.azimuth / D2R * 10) / 10, dv, provider: 'stub-j2',
+    flightMin: arrive - launch, pass: g.pass, azimuthDeg: Math.round(g.azimuth / D2R * 10) / 10, dv, provider: providerId,
   };
+}
+
+/** The landing search shared by both providers: passes from passTimesFor(g, from, to), ship at shipArgLat(orbit, t). */
+export function landingAt(site, orbit, from, passTimesFor, shipArgLat) {
+  // Come down on a pass of the site under the ship's plane (or its closest approach) at which the craft, after
+  // leaving the ship, can be at the right place round the orbit. A craft can drop into a lower orbit to phase,
+  // as on the way up: it waits until it is ENTRY_ARC short of the site, then the entry takes entryMin.
+  const A = STUB_ALLOWANCES, entryArc = 30 * D2R;
+  const nT = orbitRates(orbit).uDot, nP = orbitRates({ incDeg: orbit.incDeg, altKm: A.parkingAltKm }).uDot;
+  let best = Infinity;
+  for (const g of passGeometry(site, orbit)) {
+    for (const t of passTimesFor(g, from + A.entryMin, from + 4 * 1440)) {
+      // where the craft must be at deorbit, and how long it takes to get there from the ship by phasing
+      const want = wrap(g.u - entryArc), have = shipArgLat(orbit, t - A.entryMin);
+      const ahead = wrap(have - want);                       // ship-orbit position is this far past the target
+      const phaseMin = ahead < 1e-6 ? 0 : (TAU - ahead) / Math.max(1e-9, nP - nT);
+      if (from + phaseMin <= t - A.entryMin) { best = Math.min(best, t); break; }
+    }
+  }
+  return { deorbit: best - A.entryMin, touchdown: best };
 }
 
 export function createStubProvider() {
@@ -143,22 +165,7 @@ export function createStubProvider() {
       return out.sort((a, b) => a.launch - b.launch);
     },
     landing({ site, orbit, from }) {
-      // Come down on a pass of the site under the ship's plane (or its closest approach) at which the craft, after
-      // leaving the ship, can be at the right place round the orbit. A craft can drop into a lower orbit to phase,
-      // as on the way up: it waits until it is ENTRY_ARC short of the site, then the entry takes entryMin.
-      const A = STUB_ALLOWANCES, entryArc = 30 * D2R;
-      const nT = orbitRates(orbit).uDot, nP = orbitRates({ incDeg: orbit.incDeg, altKm: A.parkingAltKm }).uDot;
-      let best = Infinity;
-      for (const g of passGeometry(site, orbit)) {
-        for (const t of passTimes(site, orbit, g.angle, from + A.entryMin, from + 4 * 1440)) {
-          // where the craft must be at deorbit, and how long it takes to get there from the ship by phasing
-          const want = wrap(g.u - entryArc), have = argLatAt(orbit, t - A.entryMin);
-          const ahead = wrap(have - want);                       // ship-orbit position is this far past the target
-          const phaseMin = ahead < 1e-6 ? 0 : (TAU - ahead) / Math.max(1e-9, nP - nT);
-          if (from + phaseMin <= t - A.entryMin) { best = Math.min(best, t); break; }
-        }
-      }
-      return { deorbit: best - A.entryMin, touchdown: best };
+      return landingAt(site, orbit, from, (g, a, b) => passTimes(site, orbit, g.angle, a, b), argLatAt);
     },
     state(orbit, t) {
       const raan = raanAt(orbit, t);
