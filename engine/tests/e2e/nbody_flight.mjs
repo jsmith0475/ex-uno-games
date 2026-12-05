@@ -44,12 +44,12 @@ const PE_BOUND = 5000;   // m
 
 // ---- browser: Google Chrome when installed, else Playwright's Chromium
 const server = await startServer(ROOT);
-const CHROME = ['/usr/bin/google-chrome', '/opt/google/chrome/chrome'].find(p => fs.existsSync(p));
+const CHROME = [process.env.E2E_CHROME, '/usr/bin/google-chrome', '/opt/google/chrome/chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p => p && fs.existsSync(p));
 let browser, browserKind;
 try { browser = await chromium.launch({ executablePath: CHROME || undefined, args: CHROMIUM_ARGS }); browserKind = CHROME ? 'Google Chrome (' + CHROME + ')' : 'Playwright Chromium'; }
 catch (e) { console.log('Chrome failed to start (' + e.message.split('\n')[0] + '); using Playwright Chromium'); browser = await chromium.launch({ args: CHROMIUM_ARGS }); browserKind = 'Playwright Chromium'; }
 const browserVersion = browser.version();
-console.log(`browser: ${browserKind} ${browserVersion}, deviceScaleFactor 1, 1440×900, software GL (${CHROMIUM_ARGS.join(' ')})`);
+console.log(`browser: ${browserKind} ${browserVersion}, deviceScaleFactor 1, 1440×900, ${CHROMIUM_ARGS.length ? 'software GL (' + CHROMIUM_ARGS.join(' ') + ')' : 'the machine\'s own GPU'}`);
 
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
 // fresh profile; the only thing seeded is the What's New "seen" key, so its pop-up stays out of the way (as nbody.mjs does)

@@ -47,6 +47,13 @@ export function startServer(root, { port = 0, host = '127.0.0.1' } = {}) {
 //   const { chromium } = await loadPlaywright()
 export async function loadPlaywright() {
   try { return await import('playwright'); } catch { /* fall through to the global install */ }
+  // PW=<node_modules folder> (as the scenario checks take it) may hold playwright or playwright-core
+  if (process.env.PW) {
+    const { createRequire } = await import('node:module');
+    for (const name of ['playwright', 'playwright-core']) {
+      try { return createRequire(path.join(process.env.PW, 'noop.js'))(name); } catch { /* try the next */ }
+    }
+  }
   const { createRequire } = await import('node:module');
   const { execSync } = await import('node:child_process');
   const roots = (process.env.NODE_PATH || '').split(path.delimiter).filter(Boolean);
@@ -58,4 +65,5 @@ export async function loadPlaywright() {
   throw new Error('Playwright is not installed (looked locally and in: ' + roots.join(', ') + ')');
 }
 
-export const CHROMIUM_ARGS = ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+// Software GL by default, so runs match the cloud machines. E2E_REAL_GPU=1 leaves Chrome on the machine's own GPU.
+export const CHROMIUM_ARGS = process.env.E2E_REAL_GPU ? [] : ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
