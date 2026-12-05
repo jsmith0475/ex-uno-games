@@ -1,0 +1,29 @@
+{
+  "fiction": true,
+  "status": "default",
+  "note": "FICTION. The Interloper's existence, mass and path are invented for the game on top of real mechanics. Ex Uno's public lore gives no mass, path or dates. These are demo defaults proposed by the build, not Jerry's or Jon Hill's decision. They may be replaced.",
+  "name": "Interloper",
+  "frame": "ecliptic and mean equinox of J2000 (ICRF), Z-up, the frame of the Horizons fixture",
+  "mass_jupiters": 3,
+  "gm_jupiter_km3s2": 126686531.9,
+  "radius_km": 71492,
+  "t_ca_jd_tdb": 2484568.5,
+  "t_ca_date": "2090-06-01T00:00:00 TDB",
+  "d_ca_au": 0.1,
+  "au_km": 149597870.7,
+  "miss_dir_u": [
+    0.877312618,
+    0.479919338,
+    0.0
+  ],
+  "rel_vel_dir_w": [
+    -0.246190166,
+    0.450045918,
+    -0.858399134
+  ],
+  "v_rel_kms": 47.0,
+  "conditions": "At t_ca, in the full n-body model that includes the Interloper, the Interloper's position relative to Earth's centre is d_ca * u and its velocity relative to Earth is v_rel * w. Before use: w = w / |w|; u = u - (u.w) w; u = u / |u|. Because relative velocity is perpendicular to relative position at t_ca, t_ca is exactly a time of closest approach (a stationary point of the distance).",
+  "design_intent": "Falls from high ecliptic north (inclination ~72 deg) and passes 0.1 AU AHEAD of Earth on 2090-06-01, pulling Earth forward so its orbit grows (semi-major axis about +5%, eccentricity about 0.04) and mean sunlight drops about 9-11% from 2091 on, to fit the lore's Great Freeze of 2092 (Jerry chose 'cool Earth' on 5 Dec 2026; the mass and distance remain demo defaults). Moon-orbit tidal pull about 3% of Earth's at closest approach; low Earth orbit about 2e-7.",
+  "history": "v1 (5 Dec 2026): 5 Jupiter masses, miss direction opposite (behind Earth): pulled Earth inward and warmed it about 15%, the opposite of the lore's Great Freeze. Replaced by v2.",
+  "version": 2
+}
