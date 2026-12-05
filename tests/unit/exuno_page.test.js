@@ -7,15 +7,15 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { bundle } from '../../tools/bundle.mjs';
-import archive from '../../exuno/theme/archive.js';
-import { EXU_WORDS, exuMapData } from '../../exuno/js/screens.js';
+import archive from '../../kit/exuno/theme/archive.js';
+import { EXU_WORDS, exuMapData } from '../../kit/exuno/js/screens.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
 
 test('the vendored kit matches the Starwright commit it was taken from', () => {
   const v = JSON.parse(fs.readFileSync(path.join(ROOT, 'kit/VENDORED.json'), 'utf8'));
-  const now = walk(path.join(ROOT, 'kit')).map(f => path.relative(ROOT, f)).filter(f => f !== 'kit/VENDORED.json').sort();
+  const now = walk(path.join(ROOT, 'kit')).map(f => path.relative(ROOT, f)).filter(f => f !== 'kit/VENDORED.json' && !f.startsWith('kit/exuno/')).sort();
   assert.deepEqual(now, Object.keys(v.files).sort(), 'files added to or removed from kit/');
   for (const f of now) assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, f))).digest('hex'), v.files[f], `${f} was edited`);
 });
@@ -28,7 +28,7 @@ test('the single-file preview builds, is self-contained and carries the fonts', 
 });
 
 test('no image files and no ex-uno.com asset links anywhere in the Ex Uno layer', () => {
-  for (const f of walk(path.join(ROOT, 'exuno'))) {
+  for (const f of [...walk(path.join(ROOT, 'kit/exuno')), ...walk(path.join(ROOT, 'world'))]) {
     assert.ok(!/\.(png|jpe?g|gif|webp|svg|avif)$/i.test(f), f);
     if (/\.(js|css|html)$/.test(f)) assert.ok(!/ex-uno\.com[^'"\s]*\.(png|jpe?g|gif|webp|svg)/i.test(fs.readFileSync(f, 'utf8')), f);
   }

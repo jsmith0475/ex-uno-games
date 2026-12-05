@@ -4,7 +4,7 @@
 //
 //   npDialogs(host) -> { open(kind, node, { closable, focus }), close(), kind(), isBlocking() }
 //   npCardNode(card, onChoose)   npHelpNode(onClose)   npStartNode(info, onContinue, onNew)   npEndNode(g, onNew, onClose)
-import { el, clear } from '../../kit/js/dom.js';
+import { el, clear } from '../../../kit/js/dom.js';
 import { summary } from '../core/game.js';
 import { fmtDate, fmtDateTime } from '../core/time.js';
 import { EVENT_FICTION_NOTE } from '../core/events.js';

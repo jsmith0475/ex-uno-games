@@ -4,12 +4,12 @@
 //   archiveScreen(root)   the archive records (exuno/world/records.js) in the kit's filePanel
 //   timelineScreen(root)  the dated world timeline, each entry marked canon / unconfirmed / default
 //   exuMapData()          the kit map's data shape, filled from exuno/world/places.js
-import { el, clear } from '../../kit/js/dom.js';
-import { t } from '../../kit/js/theme.js';
-import { filePanel } from '../../kit/js/filepanel.js';
-import { ARCHIVE_RECORDS } from '../world/records.js';
-import { WORLD_TIMELINE, WORLD_END_DATE } from '../world/timeline.js';
-import { LIFT_SITES, FLEET_ORBITS } from '../world/places.js';
+import { el, clear } from '../../js/dom.js';
+import { t } from '../../js/theme.js';
+import { filePanel } from '../../js/filepanel.js';
+import { ARCHIVE_RECORDS } from '../../../world/records.js';
+import { WORLD_TIMELINE, WORLD_END_DATE } from '../../../world/timeline.js';
+import { LIFT_SITES, FLEET_ORBITS } from '../../../world/places.js';
 
 export const EXU_WORDS = {
   classbar: 'CONFIDENTIAL // EX-NP // ORC ARCHIVE // PRIVATE DEMO, NOT AN OFFICIAL EX UNO RELEASE',

@@ -1,0 +1,14 @@
+{
+  "name": "ex-uno-games",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "PRIVATE. Ex Uno scenario games (private demo; Ex Uno belongs to Jon Hill).",
+  "scripts": {
+    "test": "node --test 'tests/unit/*.test.js' 'scenarios/*/tests/unit/*.test.js' 'scenarios/*/tests/verify/*.test.js'",
+    "test:engine": "cd engine && node --test tests/unit/*.test.js",
+    "verify:engine": "cd engine && node tests/verify/run.mjs",
+    "build:preview": "node tools/bundle.mjs",
+    "build:noah-protocol": "node scenarios/noah-protocol/tools/bundle.mjs"
+  }
+}

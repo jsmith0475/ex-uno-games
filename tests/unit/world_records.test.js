@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ARCHIVE_RECORDS } from '../../exuno/world/records.js';
-import { WORLD_TIMELINE, WORLD_END_DATE } from '../../exuno/world/timeline.js';
-import { ORG_LIST } from '../../exuno/world/organisations.js';
-import { GLOSSARY } from '../../exuno/world/glossary.js';
+import { ARCHIVE_RECORDS } from '../../world/records.js';
+import { WORLD_TIMELINE, WORLD_END_DATE } from '../../world/timeline.js';
+import { ORG_LIST } from '../../world/organisations.js';
+import { GLOSSARY } from '../../world/glossary.js';
 
 const words = (s) => s.trim().split(/\s+/).filter(Boolean).length;
 

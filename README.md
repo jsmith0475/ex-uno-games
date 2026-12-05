@@ -1,28 +1,45 @@
-# The Noah Protocol: Ex Uno layer (private demo)
+# Ex Uno games (private)
 
 PRIVATE. A demo built by Jerry Smith to show Ex Uno's founder, Jon Hill. Ex Uno, its names, story and look belong to
-Jon Hill, all rights reserved; he has not yet agreed to this game. Until he does: keep this folder local, push it to
-no public repository, host nothing, copy none of Ex Uno's image files or logos. Nothing here goes into the public
-Starwright repository (its content-fence test would fail it anyway).
+Jon Hill, all rights reserved; he has not yet agreed to these games. Until he does: keep this repository private, host
+nothing (no GitHub Pages), copy none of Ex Uno's image files or logos, and put nothing from here into the public
+Starwright repository.
 
-## What is here
+A series of browser games set in the Ex Uno universe. Each scenario is a folder under `scenarios/` that reuses the
+shared engine, screen kit and world.
+
+## Layout
 
 | Path | What |
 | --- | --- |
-| `kit/` | The themable screen kit, vendored unchanged from Starwright main at c553e46 (`kit/VENDORED.json` holds hashes; a test fails if it is edited here). |
-| `exuno/theme/archive.js` | The Ex Uno archive theme: every colour, face, frame and word on the kit's screens. |
-| `exuno/css/` | Fonts (Oxanium, Fira Sans, both SIL OFL, licences in `exuno/fonts/`), archive paint (starfield, scanlines, grain, HUD slashes, rings), page layout. CSS only, no images. |
-| `exuno/world/` | Timeline, organisations, glossary, lift sites and orbits, archive records. Each entry is marked canon (with its ex-uno.com page), unconfirmed, or demo default. All prose is original. |
-| `exuno/js/` | The preview page and two Ex Uno screens (recovered files, timeline) built from kit parts. |
-| `tests/unit/` | 39 tests: theme complete and AA-readable, on Ex Uno's palette, paint-only CSS, fonts and licences present, timeline and records consistent with canon, insignia left as slots, no image files, kit unchanged, preview self-contained. |
-| `docs/` | `WORLD.md` (canon vs default, questions for Jon Hill), `ASSETS_WANTED.md`, `WAITS_ON_ENGINE.md`. |
+| `engine/` | Shared physics and flight: a copy of Starwright (Jerry Smith's own, MIT) with n-body gravity and n-body flight added. Developed here from now on; nothing goes back to Starwright. Provenance in `engine/PROVENANCE.md`. |
+| `kit/` | The themable screen kit, first copied from Starwright c553e46 (`kit/VENDORED.json` records the original hashes and the local changes since). |
+| `kit/exuno/` | The Ex Uno look: archive theme (`theme/archive.js`), fonts (Oxanium, Fira Sans, SIL OFL), CSS paint (no images), and the preview page with two Ex Uno screens. |
+| `world/` | Shared timeline, organisations, glossary, lift sites and orbits, archive records. Each entry is marked canon (with its ex-uno.com page), unconfirmed, or demo default. See `world/WORLD.md`. |
+| `scenarios/noah-protocol/` | The first game: run the evacuation of Earth before August 2097. Game core, Lift Operations console, its own tests and docs (`docs/GAME.md`). |
+| `tests/` | Tests of the shared Ex Uno layer (theme, page, world data) and its browser check. |
+| `tools/bundle.mjs` | One-file build of the Ex Uno look preview. |
+| `docs/` | `ASSETS_WANTED.md`: official art that would replace text slots, once Jon Hill agrees. |
+
+A new scenario goes in `scenarios/<name>/` with its own `core/`, `ui/`, `tests/` and `tools/`, importing
+`../../engine`, `../../kit` and `../../world` by relative path.
 
 ## Run
 
+Node 22, no installs needed for the unit tests.
+
 ```sh
-node --test 'tests/unit/*.test.js'          # (the bare folder form fails on Node 22)
-node tools/bundle.mjs                       # one-file preview in .build/exuno-preview/index.html
+npm test                     # Ex Uno layer + every scenario's unit and verify tests
+npm run test:engine          # engine unit tests (about 2 minutes)
+npm run verify:engine        # engine physics verification against independent references (10 to 15 minutes)
+npm run build:noah-protocol  # .build/noah-protocol-game/index.html, one file that opens from disk or on a phone
+npm run build:preview        # .build/exuno-preview/index.html
 ```
 
-Open the preview in Chrome. Keys: **T** switches between the Ex Uno archive theme and the kit's Plain theme;
-**Shift+1..6** picks a screen. `?screen=console|roster|map|archive|timeline|lines`, `?still=1` holds the clock.
+Browser checks need Playwright: `PW=<node_modules holding playwright> node scenarios/noah-protocol/tests/e2e/game.mjs`
+and `node tests/e2e/exuno.mjs <preview.html>`. The engine runs as a page: `cd engine && python3 serve.py 8650`.
+
+## Working here
+
+Every change goes through a pull request on its own branch, with its tests passing. Build output (`.build/`),
+`node_modules`, `scratch/` and Starwright's marketing media are kept out by `.gitignore`.

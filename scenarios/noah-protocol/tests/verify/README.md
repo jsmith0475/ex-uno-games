@@ -1,9 +1,9 @@
-# tests/verify: independent check of the stub window provider
+# scenarios/noah-protocol/tests/verify: independent check of the stub window provider
 
-`windows_ref.mjs` is a reference written from first principles. It imports nothing from `game/core`.
-`windows.test.js` compares `game/core/rendezvous.js` and `game/core/time.js` against it.
+`windows_ref.mjs` is a reference written from first principles. It imports nothing from `scenarios/noah-protocol/core`.
+`windows.test.js` compares `scenarios/noah-protocol/core/rendezvous.js` and `scenarios/noah-protocol/core/time.js` against it.
 
-    node --test tests/verify/windows.test.js      # from the repo root, Node 22, built-ins only
+    node --test scenarios/noah-protocol/tests/verify/windows.test.js      # from the repo root, Node 22, built-ins only
 
 Known defects are marked `todo`: they run, print their numbers and show as `# TODO`, but they do not fail the
 run. When core is fixed, remove the `todo` option and the test must pass.

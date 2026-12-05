@@ -10,10 +10,10 @@
 // Keys (no Cmd/Ctrl; ignored while typing in a field): Space hold/resume, 1-4 clock rate, P plan, N next window,
 // Enter commit, O standing orders, X cancel picked lift, M map, ? key index, Esc closes a dialog. Mouse buttons
 // 3/4 (MX back/forward) step the drop-ship anywhere except over the globe, where they step sites.
-import { el, clear } from '../../kit/js/dom.js';
-import { registerTheme, applyTheme } from '../../kit/js/theme.js';
-import archiveTheme from '../../exuno/theme/archive.js';
-import { LIFT_SITES, FLEET_ORBITS } from '../../exuno/world/places.js';
+import { el, clear } from '../../../kit/js/dom.js';
+import { registerTheme, applyTheme } from '../../../kit/js/theme.js';
+import archiveTheme from '../../../kit/exuno/theme/archive.js';
+import { LIFT_SITES, FLEET_ORBITS } from '../../../world/places.js';
 import { newGame, step, planLift, cancelLift, setStanding, setAllStanding, setPolicy, ferry, choose, pendingCard, loadGame, freeBerths, craftOf, shipOf, siteOf, liftOf } from '../core/game.js';
 import { createStubProvider } from '../core/rendezvous.js';
 import { GAME_END, fmtDateTime } from '../core/time.js';

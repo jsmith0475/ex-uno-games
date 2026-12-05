@@ -8,15 +8,15 @@ drop-ships round, re-plan when the Interloper moves a ship, and choose who goes.
 
 | Path | What |
 | --- | --- |
-| `game/core/` | The game, pure JS, no DOM: time, rendezvous contract + stub, vessels, lists, events, game state machine |
-| `game/ui/`, `game/css/`, `game/index.html` | The Lift Operations console (Ex Uno archive theme over the screen kit) |
-| `tools/bundle-game.mjs` | One-file build: `.build/noah-protocol-game/index.html`, opens from disk or on a phone |
-| `tests/unit/game_core.test.js` | The loop, scheduler, lists, vessels, save/load, a whole game |
-| `tests/verify/` | Independent check of the window physics (see its README) |
-| `tests/e2e/game.mjs` | Browser check, desktop and phone (`PW=<node_modules with playwright> node tests/e2e/game.mjs`) |
+| `scenarios/noah-protocol/core/` | The game, pure JS, no DOM: time, rendezvous contract + stub, vessels, lists, events, game state machine |
+| `scenarios/noah-protocol/ui/`, `scenarios/noah-protocol/css/`, `scenarios/noah-protocol/index.html` | The Lift Operations console (Ex Uno archive theme over the screen kit) |
+| `scenarios/noah-protocol/tools/bundle.mjs` | One-file build: `.build/noah-protocol-game/index.html`, opens from disk or on a phone |
+| `scenarios/noah-protocol/tests/unit/game_core.test.js` | The loop, scheduler, lists, vessels, save/load, a whole game |
+| `scenarios/noah-protocol/tests/verify/` | Independent check of the window physics (see its README) |
+| `scenarios/noah-protocol/tests/e2e/game.mjs` | Browser check, desktop and phone (`PW=<node_modules with playwright> node scenarios/noah-protocol/tests/e2e/game.mjs`) |
 
 ## The contract the n-body engine plugs into
-See the header of `game/core/rendezvous.js`: a provider gives `windows()`, `landing()` and `state()`. The game only
+See the header of `scenarios/noah-protocol/core/rendezvous.js`: a provider gives `windows()`, `landing()` and `state()`. The game only
 talks to that object, so an n-body provider replaces the stub without game changes.
 
 ## Controls

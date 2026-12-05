@@ -1,17 +1,17 @@
-// The Noah Protocol (private demo): packs game/index.html, its modules (game/, exuno/ and kit/), its style sheets
+// The Noah Protocol (private demo): packs scenarios/noah-protocol/index.html, its modules (the scenario, world/ and kit/), its style sheets
 // and its fonts into one self-contained HTML file that opens from disk (file://) or on a phone, with no server.
-//   node tools/bundle-game.mjs [out.html]      default .build/noah-protocol-game/index.html
+//   node scenarios/noah-protocol/tools/bundle.mjs [out.html]      default .build/noah-protocol-game/index.html
 // Same rules as tools/bundle.mjs: named exports (a default export must have exactly one importer), relative imports
-// inside kit/, exuno/ and game/ only, one import per line, no `import { a as b }`, and no top-level name declared in
+// inside kit/, world/ and scenarios/noah-protocol/ only, one import per line, no `import { a as b }`, and no top-level name declared in
 // two modules (the build stops if so). `export { a, b };` lists are allowed when every name is declared above.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const ALLOWED = ['kit', 'exuno', 'game'].map(d => path.join(ROOT, d) + path.sep);
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const ALLOWED = ['kit', 'world', 'scenarios/noah-protocol'].map(d => path.join(ROOT, d) + path.sep);
 const IMPORT = /^import\s+(?:\{([^}]*)\}|(\w+))\s+from\s+'(\.[^']+)';\s*$/;
-const PAGE_DIR = path.join(ROOT, 'game');
+const PAGE_DIR = path.join(ROOT, 'scenarios/noah-protocol');
 const ENTRY = path.join(PAGE_DIR, 'ui/app.js');
 
 export function bundleGame() {
@@ -25,7 +25,7 @@ export function bundleGame() {
       if (!m) throw new Error(`${path.relative(ROOT, file)}: import the bundler cannot read: ${line}`);
       if (m[1] && /\bas\b/.test(m[1])) throw new Error(`${path.relative(ROOT, file)}: renamed import is not supported: ${line}`);
       const dep = path.resolve(path.dirname(file), m[3]);
-      if (!ALLOWED.some(a => dep.startsWith(a))) throw new Error(`${path.relative(ROOT, file)} imports outside kit/, exuno/ and game/: ${m[3]}`);
+      if (!ALLOWED.some(a => dep.startsWith(a))) throw new Error(`${path.relative(ROOT, file)} imports outside kit/, world/ and scenarios/noah-protocol/: ${m[3]}`);
       if (m[2]) {
         if (defaults.has(dep) && defaults.get(dep) !== m[2]) throw new Error(`${path.relative(ROOT, dep)} default-imported under two names`);
         defaults.set(dep, m[2]);

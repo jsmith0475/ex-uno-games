@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { WORLD_TIMELINE, WORLD_END_DATE, timelineBetween } from '../../exuno/world/timeline.js';
+import { WORLD_TIMELINE, WORLD_END_DATE, timelineBetween } from '../../world/timeline.js';
 
 // Canon (or earlier-study) years the timeline must agree with. Source: ex-uno.com glossary pages, re-checked;
 // see docs/WORLD.md for which are canon and which are unconfirmed.

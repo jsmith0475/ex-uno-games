@@ -2,7 +2,7 @@
   "source": "github.com/jsmith0475/Starwright",
   "commit": "c553e46",
   "path": "kit/",
-  "note": "Vendored unchanged. Change the kit in Starwright, then re-vendor; do not edit here.",
+  "note": "Copied from Starwright; the kit is this project's own now and is changed here (Starwright is never changed). Record each change in localChanges and update its hash. kit/exuno/ is not part of the copy.",
   "files": {
     "kit/README.md": "57877e57471e430661f3f52ae6ef2ec735dc17cfe6d7024ebcac222aa40dfa81",
     "kit/css/cards.css": "b6db8f6788294721b8eda03d067d12381b173dc94c61a4ee943c4d910ddf3955",

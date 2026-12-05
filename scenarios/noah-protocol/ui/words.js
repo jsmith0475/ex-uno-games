@@ -2,7 +2,7 @@
 // cover. Kept in one place so the fiction labels are easy to audit. Kit words (map buttons) come from t().
 import { VESSEL_FICTION_NOTE } from '../core/vessels.js';
 import { EVENT_FICTION_NOTE } from '../core/events.js';
-import { PLACES_FICTION_NOTE } from '../../exuno/world/places.js';
+import { PLACES_FICTION_NOTE } from '../../../world/places.js';
 
 export const NP_WORDS = {
   classbar: 'CONFIDENTIAL // EX-NP // UN JOINT SPACE COMMAND // PRIVATE DEMO, NOT AN OFFICIAL EX UNO RELEASE',

@@ -2,15 +2,15 @@
 // archive theme, with the kit's Plain theme one key away to show the look is a theme and not a rewrite.
 //   ?screen=console|roster|map|archive|timeline|lines   ?theme=exuno-archive|plain   ?seed=N   ?still=1
 // Keys: T changes the theme; Shift+1..6 picks a screen. Test hook: window.__exu = { screen(), theme(), setScreen, setTheme }.
-import { el, clear } from '../../kit/js/dom.js';
-import { registerTheme, applyTheme, listThemes, currentTheme, t } from '../../kit/js/theme.js';
-import { consoleScreen } from '../../kit/js/console.js';
-import { rosterScreen } from '../../kit/js/personcard.js';
-import { mapScreen } from '../../kit/js/mapview.js';
-import { linesScreen } from '../../kit/js/hudlines.js';
+import { el, clear } from '../../js/dom.js';
+import { registerTheme, applyTheme, listThemes, currentTheme, t } from '../../js/theme.js';
+import { consoleScreen } from '../../js/console.js';
+import { rosterScreen } from '../../js/personcard.js';
+import { mapScreen } from '../../js/mapview.js';
+import { linesScreen } from '../../js/hudlines.js';
 import { archiveScreen, timelineScreen, exuMapData, EXU_WORDS } from './screens.js';
 import archiveTheme from '../theme/archive.js';
-import plainTheme from '../../kit/themes/plain.js';
+import plainTheme from '../../themes/plain.js';
 
 registerTheme(archiveTheme);
 registerTheme(plainTheme);

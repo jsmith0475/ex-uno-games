@@ -1,13 +1,13 @@
-// Independent check of the stub window provider (game/core/rendezvous.js) against tests/verify/windows_ref.mjs.
-// Run from /root/np:   node --test tests/verify/windows.test.js
+// Independent check of the stub window provider (scenarios/noah-protocol/core/rendezvous.js) against scenarios/noah-protocol/tests/verify/windows_ref.mjs.
+// Run from the repository root:   node --test scenarios/noah-protocol/tests/verify/windows.test.js
 // Known defects are marked { todo } so they are reported, with numbers, without turning the suite red; the
 // README in this folder lists what each test checks and why the tolerances are what they are.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as R from './windows_ref.mjs';
-import { gmstRad, isoToMin } from '../../game/core/time.js';
-import { createStubProvider, orbitRates, hohmann, STUB_ALLOWANCES as A, EARTH, passGeometry } from '../../game/core/rendezvous.js';
-import { LIFT_SITES, FLEET_ORBITS } from '../../exuno/world/places.js';
+import { gmstRad, isoToMin } from '../../core/time.js';
+import { createStubProvider, orbitRates, hohmann, STUB_ALLOWANCES as A, EARTH, passGeometry } from '../../core/rendezvous.js';
+import { LIFT_SITES, FLEET_ORBITS } from '../../../../world/places.js';
 
 const D = Math.PI / 180;
 const P = createStubProvider();

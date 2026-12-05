@@ -1,6 +1,6 @@
 // The Noah Protocol (private demo): browser check of the single-file Lift Operations console in real Chrome.
-//   node tools/bundle-game.mjs
-//   PW=<node_modules folder holding playwright or playwright-core> node tests/e2e/game.mjs [game.html]
+//   node scenarios/noah-protocol/tools/bundle.mjs
+//   PW=<node_modules folder holding playwright or playwright-core> node scenarios/noah-protocol/tests/e2e/game.mjs [game.html]
 //   (in the container: PW=/opt/node-tools/node_modules; GAME_CHROME=<path> to use another Chrome binary)
 // Opens the bundle from disk (file://) and checks: no page errors; the globe draws; craft and ship give windows;
 // commit adds a lift; warp runs it planned -> flying -> docked; a card holds the clock and an answer resumes;
@@ -11,7 +11,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 const req = createRequire(path.join(process.env.PW || path.join(ROOT, '.build/pw/node_modules'), 'x.js'));
 let pw; try { pw = req('playwright'); } catch { pw = req('playwright-core'); }
 const page0 = path.resolve(process.argv[2] || path.join(ROOT, '.build/noah-protocol-game/index.html'));
