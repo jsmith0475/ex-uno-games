@@ -1,0 +1,39 @@
+# The Noah Protocol: the dossier desk (private demo)
+
+PRIVATE. Same rules as README.md: nothing public, nothing pushed or hosted. Not an official Ex Uno release.
+
+The game's core since 5 Dec 2026 (Jerry approved the turn): choosing people under a real clock. You are the review
+officer at Lift Site 01, Kourou, from 2 January 2097 to the Second Great Cataclysm on 10 August 2097. Cases the
+lists cannot settle cross your desk; every approve or deny is final; approved people wait in line for a seat. One run
+is about 45 minutes at 1x (a game day is 12 seconds), different for every seed, and ends with who reached the fleet
+and who was left. The Lift Operations console (`ui/`, `core/game.js`) is kept as it was; nothing was thrown away.
+
+| Path | What |
+| --- | --- |
+| `desk/core/desk.js` | The rules, pure JS: clock, lifts from real windows, the line, cards, exposure, the end report |
+| `desk/core/dossiers.js` | The people: 23 written case types and a routine generator; record checks |
+| `desk/ui/desk-app.js`, `desk/css/desk.css`, `desk/index.html` | The page, phone first (Ex Uno archive theme over the screen kit) |
+| `tools/bundle.mjs --page desk` (`npm run build:desk`) | One file: `.build/noah-protocol-desk/index.html`, opens from disk or on a phone |
+| `tests/unit/desk_core.test.js` | Rules: seats from delta-v, finality, line order, expiry, checks, cards, overrun, a whole run, save/load |
+| `tests/e2e/desk.mjs` | Browser check, phone and desktop (`PW=<node_modules with playwright> node scenarios/noah-protocol/tests/e2e/desk.mjs`) |
+
+## Where the physics is
+
+Seat counts are not scripted. Each lift is planned in a real window from Kourou to a fleet ship's orbit, using the
+rendezvous contract in `core/rendezvous.js` (today the stub provider: rotating Earth and J2; the n-body provider can
+replace it without desk changes). The window needs a delta-v; whatever the craft has spare buys review seats, one per
+110 m/s, at most 6 (`seatsFor`). Lifts must dock before the ship's last safe day, so as ships leave in July and August
+there are fewer and poorer windows. A Lark joins on 1 July because it can reach ships a Bulwark cannot.
+
+Story choice Jerry accepted with the turn: the fleet stays in low orbit; the Interloper caused the Great Freeze and so
+the deadline; by 2097 it is far away and moves no ship. Debris, storms and the Apex War are what wreck plans.
+
+## Controls
+
+Tap a choice to decide. Check the record costs six hours of the clock. Space holds the clock, 1 and 2 set the rate,
+Left/Right or mouse back/forward step through the cases. Phone: Desk, Lifts and Log tabs at the bottom.
+
+## What is fiction
+
+Every person, case, consequence, number and event is a demo default, not Ex Uno canon; Jon Hill may replace any of it.
+Names are built from the screen kit's lists of common names. Tuning numbers are in `DESK_RULES` and `DESK_NEEDS`.

@@ -1,0 +1,349 @@
+// The Noah Protocol (private demo): the dossier desk page. Phone first: one column, the case on top, the choices
+// under it, a tab bar for the desk, the line of approved people and the log. On a wide screen the line and the log
+// sit beside the desk.
+//
+//   startDesk(host) -> api (also window.__desk, the test hook)
+//   api: desk(), state(), setSpeed(i), skip(minutes), open(dossierId), choose(optionId), check(), newRun(seed)
+//
+// Address: ?seed=N for a given run (default: a new random seed each run). The run is saved to localStorage every
+// few seconds and after each decision; the briefing offers Continue when a save exists.
+// Keys (ignored while a dialog is open): Space hold/resume, 1 and 2 clock rate, Left/Right or mouse back/forward
+// (MX buttons) step through the cases on the desk, C checks the record.
+import { el, clear } from '../../../../kit/js/dom.js';
+import { registerTheme, applyTheme } from '../../../../kit/js/theme.js';
+import archiveTheme from '../../../../kit/exuno/theme/archive.js';
+import { personBadge } from '../../../../kit/js/personcard.js';
+import { createStubProvider } from '../../core/rendezvous.js';
+import { GAME_END, MIN_PER_DAY, fmtDate, fmtDateTime, fmtDur } from '../../core/time.js';
+import { CRAFT_CLASSES } from '../../core/vessels.js';
+import { newDesk, advance, decide, checkRecord, answerCard, pending, nextDeparture, seatsOf, deskReport, loadDesk, fullName, DESK_RULES } from '../core/desk.js';
+import { DESK_TAGS } from '../core/dossiers.js';
+
+const DK_SAVE_KEY = 'noah-protocol:desk:v1';
+const DK_SPEEDS = [0, 120, 240];          // game minutes per real second: hold, 1x (a day in 12 s), 2x
+const DK_SPEED_NAMES = ['Hold', '1×', '2×'];
+const DK_FICTION = 'Private demo, not an official Ex Uno release. Every person, case, number and event at this desk is invented for the demo and is not Ex Uno canon. Seat counts come from real orbital windows (rotating Earth, J2) to an invented fleet.';
+
+const dkFmtInt = n => Math.round(n).toLocaleString('en-GB');
+
+export function startDesk(host) {
+  registerTheme(archiveTheme);
+  const q = new URLSearchParams(location.search);
+  const provider = createStubProvider();
+  const ui = { d: null, speed: 1, resume: 1, open: null, sig: '', last: 0, lastSave: 0, acc: 0, dialog: null, stamp: null };
+
+  const root = el('div', { class: 'k-root dk-root', data: { tab: 'desk', screen: 'noah-desk' } });
+  clear(host).appendChild(root);
+  applyTheme(root, 'exuno-archive');
+
+  // ---------------------------------------------------------------- frame
+  const classbar = el('div', { class: 'x-classbar dk-classbar', attrs: { role: 'note' } },
+    el('span', { text: 'EYES ONLY // EX-NP // PRIVATE DEMO, NOT AN OFFICIAL EX UNO RELEASE' }));
+  const clock = el('span', { class: 'k-value dk-clock' });
+  const days = el('span', { class: 'k-value dk-days' });
+  const speedBtns = DK_SPEEDS.map((s, i) => el('button', { class: 'k-btn dk-speed', type: 'button', data: { action: 'speed', speed: i },
+    attrs: { 'aria-pressed': 'false', 'aria-label': i ? `Clock ${DK_SPEED_NAMES[i]}` : 'Hold the clock' }, on: { click: () => setSpeed(i) } }, DK_SPEED_NAMES[i]));
+  const tally = el('span', { class: 'k-value dk-tally' });
+  const head = el('header', { class: 'dk-head' },
+    el('div', { class: 'dk-head-row' },
+      el('span', { class: 'x-ring dk-ring', attrs: { 'aria-hidden': 'true' } }),
+      el('div', { class: 'dk-title' }, el('h1', { text: 'Review desk' }), el('span', { class: 'k-label', text: 'Noah Protocol // Lift Site 01 · Kourou' })),
+      el('div', { class: 'dk-clockbox' }, clock, days)),
+    el('div', { class: 'dk-head-row dk-head-row2' }, el('div', { class: 'dk-speeds' }, ...speedBtns), tally));
+
+  const stripLift = el('div', { class: 'dk-strip-lift' });
+  const expoBar = el('span', { class: 'dk-meter-fill' });
+  const expoText = el('span', { class: 'k-value dk-meter-num' });
+  const strip = el('section', { class: 'dk-strip', attrs: { 'aria-label': 'Next lift' } }, stripLift,
+    el('div', { class: 'dk-meter', attrs: { title: 'Exposure: how much the town knows. At 100 the site is overrun.' } },
+      el('span', { class: 'k-label', text: 'Exposure' }), el('span', { class: 'dk-meter-track' }, expoBar), expoText));
+
+  const tray = el('div', { class: 'dk-tray', attrs: { role: 'tablist', 'aria-label': 'Cases on the desk' } });
+  const card = el('div', { class: 'dk-card-slot' });
+  const deskP = el('section', { class: 'k-panel dk-panel dk-desk', data: { panel: 'desk' } },
+    el('div', { class: 'k-panel-head' }, el('h2', { text: 'On the desk' }), el('span', { class: 'dk-spacer' }), el('span', { class: 'k-value k-dim dk-count' })), tray, card);
+  const lineBody = el('div', { class: 'dk-scroll' });
+  const lineP = el('section', { class: 'k-panel dk-panel dk-line', data: { panel: 'line' } },
+    el('div', { class: 'k-panel-head' }, el('h2', { text: 'Lifts and the line' })), lineBody);
+  const logBody = el('ol', { class: 'dk-scroll dk-log' });
+  const logP = el('section', { class: 'k-panel dk-panel dk-logp', data: { panel: 'log' } },
+    el('div', { class: 'k-panel-head' }, el('h2', { text: 'Site log' })), logBody);
+  const main = el('main', { class: 'dk-main' }, deskP, el('div', { class: 'dk-side' }, lineP, logP));
+  const tabs = ['desk', 'line', 'log'].map(id => el('button', { class: 'k-btn dk-tab', type: 'button', data: { action: 'tab', tab: id },
+    attrs: { 'aria-pressed': id === 'desk' ? 'true' : 'false' }, on: { click: () => setTab(id) } }, { desk: 'Desk', line: 'Lifts', log: 'Log' }[id]));
+  const tabbar = el('nav', { class: 'dk-tabs', attrs: { 'aria-label': 'Panels' } }, ...tabs);
+  const veil = el('div', { class: 'dk-veil', attrs: { hidden: true } });
+  root.append(classbar, head, strip, main, tabbar, veil);
+
+  function setTab(id) {
+    root.dataset.tab = id;
+    for (const b of tabs) b.setAttribute('aria-pressed', b.dataset.tab === id ? 'true' : 'false');
+    render(true);
+  }
+
+  // ---------------------------------------------------------------- dialogs
+  function openDialog(kind, node) {
+    ui.dialog = kind; clear(veil).appendChild(node); veil.hidden = false; veil.dataset.kind = kind;
+    const b = node.querySelector('button'); if (b) b.focus({ preventScroll: true });
+  }
+  function closeDialog() { ui.dialog = null; veil.hidden = true; clear(veil); delete veil.dataset.kind; }
+
+  function briefing() {
+    const saved = dkReadSave();
+    const actions = [];
+    if (saved) actions.push(el('button', { class: 'k-btn primary', type: 'button', data: { action: 'continue' }, on: { click: () => { ui.d = saved; begin(); } } },
+      `Continue (${fmtDate(saved.t)})`));
+    actions.push(el('button', { class: 'k-btn' + (saved ? '' : ' primary'), type: 'button', data: { action: 'new-run' }, on: { click: () => newRun() } }, 'New run'));
+    openDialog('start', el('div', { class: 'k-panel dk-dialog dk-brief', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Briefing' } },
+      el('div', { class: 'k-panel-head' }, el('h2', { text: 'Briefing // Review officer, Kourou' })),
+      el('div', { class: 'dk-dialog-body' },
+        el('p', { text: 'Kourou, 2 January 2097. The Interloper passed through in 2090 and is gone, but the cold it left behind is not: the Great Freeze will end Earth on 10 August. The Human Remnant fleet waits in low orbit, and the drop-ships of this site lift to it whenever the sky allows.' }),
+        el('p', { text: 'The lists settle most names. The rest come to you: appeals, households, the unlisted, the ones with leverage. Each case is one decision. Approve, and they join the line for a seat. Deny, and they stay. Nothing can be taken back. A case you do not answer in five days is turned away at the gate.' }),
+        el('p', { text: 'You do not choose how many seats there are. Each lift flies in a real window to a fleet ship, and the seats it can spare for your cases are the fuel that window leaves over. Ships leave on their last safe day. In August there will be almost none.' }),
+        el('p', { class: 'k-dim', text: 'Space holds the clock. A record check costs six hours. Watch exposure: if the town learns too much, the site is overrun and the desk closes.' }),
+        el('p', { class: 'k-dim dk-small', text: DK_FICTION })),
+      el('div', { class: 'dk-dialog-actions' }, ...actions)));
+  }
+
+  function cardDialog() {
+    const c = ui.d.card;
+    openDialog('card', el('div', { class: 'k-panel dk-dialog dk-event', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': c.title } },
+      el('div', { class: 'k-panel-head' }, el('h2', { text: c.title })),
+      el('div', { class: 'dk-dialog-body' }, el('p', { text: c.text })),
+      el('div', { class: 'dk-options' }, ...c.options.map(o => el('button', { class: 'k-btn dk-option', type: 'button', data: { action: 'card-option', option: o.id },
+        on: { click: () => { answerCard(ui.d, o.id); closeDialog(); setSpeed(ui.resume || 1); save(); render(true); } } },
+        el('span', { class: 'dk-option-label', text: o.label }), el('span', { class: 'dk-option-note', text: o.note }))))));
+  }
+
+  function endDialog() {
+    const R = deskReport(ui.d);
+    const names = (list, cls) => list.length ? el('p', { class: 'dk-names ' + (cls || '') }, list.map(p => `${fullName(p)} (${p.age})`).join(', ')) : el('p', { class: 'k-dim', text: 'None.' });
+    const left = [...R.denied, ...R.expired, ...R.refused];
+    const needs = el('ul', { class: 'dk-needs' }, ...R.needs.map(n => el('li', { class: 'dk-need', data: { met: n.have >= n.want ? 'yes' : 'no' } },
+      el('span', { class: 'k-label', text: n.name }),
+      el('span', { class: 'dk-need-track' }, el('span', { class: 'dk-need-fill', style: { width: Math.min(100, 100 * n.have / n.want) + '%' } })),
+      el('span', { class: 'k-value', text: `${n.have} / ${n.want}` }))));
+    openDialog('end', el('div', { class: 'k-panel dk-dialog dk-end', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'After the Cataclysm' } },
+      el('div', { class: 'k-panel-head' }, el('h2', { text: R.reason === 'overrun' ? `Kourou overrun // ${fmtDate(R.date)}` : 'The Second Great Cataclysm // 10 Aug 2097' })),
+      el('div', { class: 'dk-dialog-body dk-scroll' },
+        el('p', { class: 'dk-end-big' }, el('span', { class: 'k-value dk-ok', text: String(R.saved.length) }), ' reached the fleet by your hand. ',
+          el('span', { class: 'k-value dk-alert', text: String(left.length + R.stranded.length) }), ' you sent away, never answered, or never flew.'),
+        el('p', { class: 'k-dim', text: `${R.cases} cases crossed the desk. ${R.lifts} lifts flew from Kourou with ${R.seatsFlown} review seats. ${R.split} households were split.` }),
+        el('h3', { class: 'k-label', text: 'What the fleet asked you to find' }), needs,
+        el('h3', { class: 'k-label', text: 'Reached the fleet' }), names(R.saved, 'dk-saved'),
+        R.lost.length || R.died.length ? el('h3', { class: 'k-label', text: 'Lost on the way, or died aboard' }) : null,
+        R.lost.length || R.died.length ? names([...R.lost, ...R.died], 'dk-lost') : null,
+        el('h3', { class: 'k-label', text: 'Approved, but no seat came' }), names(R.stranded),
+        el('h3', { class: 'k-label', text: 'Turned away' }), names(left),
+        R.notes.length ? el('h3', { class: 'k-label', text: 'In the record' }) : null,
+        ...R.notes.map(n => el('p', { class: 'dk-small', text: n })),
+        el('p', { class: 'k-dim dk-small', text: DK_FICTION })),
+      el('div', { class: 'dk-dialog-actions' },
+        el('button', { class: 'k-btn primary', type: 'button', data: { action: 'new-run' }, on: { click: () => newRun() } }, 'Another run'))));
+  }
+
+  // ---------------------------------------------------------------- run control
+  function newRun(seed) {
+    const s = seed != null ? seed : (Number(q.get('seed')) || (Date.now() % 100000));
+    ui.d = newDesk({ seed: s, provider }); ui.open = null;
+    begin();
+  }
+  function begin() { closeDialog(); ui.sig = ''; setSpeed(1); save(); render(true); if (ui.d.ended) endDialog(); else if (ui.d.card) cardDialog(); }
+  function setSpeed(i) {
+    ui.speed = i; if (i) ui.resume = i;
+    head.dataset.speed = i;
+    for (const b of speedBtns) b.setAttribute('aria-pressed', Number(b.dataset.speed) === i ? 'true' : 'false');
+  }
+  function save() { try { localStorage.setItem(DK_SAVE_KEY, JSON.stringify(ui.d)); ui.lastSave = performance.now(); } catch (e) { /* private mode */ } }
+  function afterAdvance(r) {
+    if (r.stopped === 'card') { ui.resume = ui.speed || ui.resume; setSpeed(0); cardDialog(); }
+    if (r.stopped === 'end') { setSpeed(0); try { localStorage.removeItem(DK_SAVE_KEY); } catch (e) { /* ignore */ } endDialog(); }
+  }
+  function skip(minutes) { const r = advance(ui.d, provider, minutes); afterAdvance(r); render(true); return r; }
+
+  function choose(optionId) {
+    const dos = currentCase(); if (!dos) return;
+    decide(ui.d, dos.id, optionId);
+    const opt = dos.options.find(o => o.id === optionId);
+    ui.open = null; save(); render(true);
+    stamp(dos.noSeat ? 'FILED' : opt.take.length ? 'APPROVED' : 'DENIED', dos.noSeat ? 'info' : opt.take.length ? 'ok' : 'alert');
+  }
+  function check() {
+    const dos = currentCase(); if (!dos || dos.checked) return;
+    checkRecord(ui.d, provider, dos.id);
+    const r = { stopped: ui.d.ended ? 'end' : ui.d.card ? 'card' : null };
+    afterAdvance(r); save(); render(true);
+  }
+  function stamp(word, tone) {
+    const s = el('div', { class: 'dk-stamp', data: { tone }, attrs: { 'aria-hidden': 'true' } }, word);
+    deskP.appendChild(s); setTimeout(() => s.remove(), 650);
+  }
+
+  // ---------------------------------------------------------------- rendering
+  function currentCase() {
+    const list = pending(ui.d);
+    let dos = list.find(x => x.id === ui.open);
+    if (!dos) { dos = list[0] || null; ui.open = dos && dos.id; }
+    return dos;
+  }
+  function stepCase(dir) {
+    const list = pending(ui.d); if (!list.length) return;
+    const i = list.findIndex(x => x.id === ui.open);
+    ui.open = list[(i + dir + list.length) % list.length].id; render(true);
+  }
+
+  function render(force) {
+    const d = ui.d; if (!d) return;
+    clock.textContent = fmtDateTime(d.t) + ' UTC';
+    const left = Math.max(0, GAME_END - d.t);
+    days.textContent = `T− ${Math.floor(left / MIN_PER_DAY)} d ${String(Math.floor((left % MIN_PER_DAY) / 60)).padStart(2, '0')} h`;
+    const fates = Object.values(d.people).reduce((m, p) => (m[p.fate] = (m[p.fate] || 0) + 1, m), {});
+    tally.textContent = `Saved ${fates.saved || 0} · In line ${d.queue.length} · Turned away ${(fates.denied || 0) + (fates.expired || 0)}`;
+    const dep = nextDeparture(d);
+    clear(stripLift).append(dep
+      ? el('div', { class: 'dk-lift' },
+        el('span', { class: 'k-label', text: 'Next lift' }),
+        el('span', { class: 'dk-lift-main' }, el('span', { class: 'k-value dk-accent', text: dep.craftId }), ` → ${dkShipName(d, dep.shipId)}`),
+        el('span', { class: 'dk-lift-sub' }, el('span', { class: 'k-value', text: `in ${fmtDur(dep.launch - d.t)}` }), ' · ',
+          el('span', { class: 'k-value dk-seats', data: { seats: seatsOf(dep) }, text: `${seatsOf(dep)} seat${seatsOf(dep) === 1 ? '' : 's'}` }),
+          dep.escort ? '' : el('span', { class: 'k-chip', data: { tone: 'alert' }, text: 'No escort' })))
+      : el('div', { class: 'dk-lift' }, el('span', { class: 'k-label', text: 'Next lift' }),
+        el('span', { class: 'dk-lift-main k-dim', text: dkNoLift(d) })));
+    const ex = Math.min(100, d.exposure);
+    expoBar.style.width = ex + '%'; expoText.textContent = String(Math.round(ex));
+    strip.dataset.exposure = ex >= DESK_RULES.exposureWarn ? 'high' : ex >= 40 ? 'mid' : 'low';
+
+    const sig = [d.dossiers.length, pending(d).map(x => x.id + (x.checked ? 'c' : '')).join(','), ui.open, d.queue.length,
+      d.departures.length, d.departures.filter(x => x.status !== 'scheduled').length, d.log.length, Math.floor(d.t / 120), root.dataset.tab].join('|');
+    if (!force && sig === ui.sig) return;
+    ui.sig = sig;
+    renderDesk(); renderLine(); renderLog();
+  }
+
+  function renderDesk() {
+    const d = ui.d, list = pending(d), dos = currentCase();
+    deskP.querySelector('.dk-count').textContent = `${list.length} open`;
+    clear(tray).append(...list.map(x => {
+      const frac = Math.max(0, Math.min(1, (x.expires - d.t) / DESK_RULES.expireMin));
+      return el('button', { class: 'dk-tray-tab', type: 'button', data: { action: 'open-case', id: x.id, urgent: frac < 0.3 ? 'yes' : 'no' },
+        attrs: { role: 'tab', 'aria-selected': x.id === (dos && dos.id) ? 'true' : 'false' }, on: { click: () => { ui.open = x.id; render(true); } } },
+        el('span', { class: 'dk-tray-name', text: x.people.length ? x.people[0].family : 'Letter' }),
+        el('span', { class: 'dk-tray-time' }, el('span', { class: 'dk-tray-fill', style: { width: (frac * 100) + '%' } })));
+    }));
+    clear(card);
+    if (!dos) {
+      card.append(el('div', { class: 'dk-empty' }, el('p', { text: d.ended ? 'The desk is closed.' : 'The desk is clear. The next case is on its way.' }),
+        d.ended ? null : el('p', { class: 'k-dim', text: `${d.queue.length} approved ${d.queue.length === 1 ? 'person waits' : 'people wait'} for a seat.` })));
+      return;
+    }
+    const people = dos.people.map(p => el('li', { class: 'dk-person', data: { fraud: p.tags.length === 0 && dos.checked && dos.hidden && dos.hidden.kind === 'fraud' && p.principal ? 'yes' : 'no' } },
+      personBadge(p),
+      el('div', { class: 'dk-person-text' },
+        el('span', { class: 'dk-person-name', text: `${p.given} ${p.family}` }),
+        el('span', { class: 'k-dim dk-person-role', text: `${p.age} · ${p.role}` })),
+      el('span', { class: 'dk-tags' }, ...[...new Set(p.tags)].map(tag => el('span', { class: 'k-chip dk-tag', data: { tag }, text: DESK_TAGS.find(x => x.id === tag).name })))));
+    const due = dos.expires - d.t;
+    const options = dos.options.map(o => el('button', { class: 'k-btn dk-option', type: 'button', data: { action: 'choose', option: o.id, kind: dos.noSeat ? 'file' : o.take.length ? 'approve' : 'deny' },
+      on: { click: () => choose(o.id) } },
+      el('span', { class: 'dk-option-label', text: o.label }), el('span', { class: 'dk-option-note', text: o.note })));
+    card.append(el('article', { class: 'k-framed dk-dossier', data: { id: dos.id, arc: dos.arc } },
+      el('header', { class: 'dk-dossier-head' },
+        el('div', null, el('span', { class: 'k-label', text: dos.noSeat ? 'Correspondence' : 'Citizen dossier' }), el('span', { class: 'k-value dk-ref', text: dos.ref })),
+        el('span', { class: 'k-chip', data: { tone: dos.list === 'A' || dos.list === 'B' || dos.list === 'C' ? 'info' : 'warn' }, text: /^[ABC]$/.test(dos.list) ? 'List ' + dos.list : dos.list }),
+        el('span', { class: 'k-value dk-due', data: { urgent: due < 1.5 * MIN_PER_DAY ? 'yes' : 'no' }, text: `answer in ${fmtDur(due)}` })),
+      people.length ? el('ul', { class: 'dk-people' }, ...people) : null,
+      el('p', { class: 'dk-text', text: dos.text }),
+      dos.flags.length ? el('div', { class: 'dk-flags' }, ...dos.flags.map(f => el('span', { class: 'k-chip', data: { tone: 'warn' }, text: f }))) : null,
+      dos.checked
+        ? el('div', { class: 'dk-check', data: { found: dos.hidden ? 'yes' : 'no' } }, el('span', { class: 'k-label', text: 'Record check' }), el('p', { text: dos.checkText }))
+        : (dos.noSeat ? null : el('button', { class: 'k-btn dk-check-btn', type: 'button', data: { action: 'check' }, on: { click: check } }, `Check the record (${DESK_RULES.checkMin / 60} h of the clock)`)),
+      el('div', { class: 'dk-options' }, ...options)));
+  }
+
+  function renderLine() {
+    const d = ui.d;
+    const sched = d.departures.filter(x => x.status === 'scheduled').sort((a, b) => a.launch - b.launch);
+    const recent = d.departures.filter(x => x.status !== 'scheduled' && x.status !== 'scrubbed').slice(-4).reverse();
+    const line = d.queue.map(id => d.people[id]);
+    let k = 0;
+    const assign = sched.map(dep => { const n = seatsOf(dep); const who = line.slice(k, k + n); k += n; return [dep, who]; });
+    clear(lineBody).append(
+      el('h3', { class: 'k-label', text: 'Scheduled' }),
+      ...(sched.length ? assign.map(([dep, who]) => dkLiftRow(d, dep, who)) : [el('p', { class: 'k-dim', text: 'No lift scheduled.' })]),
+      el('h3', { class: 'k-label', text: `Still waiting for a seat (${Math.max(0, line.length - k)})` }),
+      line.length > k ? el('ol', { class: 'dk-waiting' }, ...line.slice(k).map(p => el('li', { text: `${fullName(p)} (${p.age})` }))) : el('p', { class: 'k-dim', text: 'Nobody.' }),
+      el('h3', { class: 'k-label', text: 'Recent lifts' }),
+      ...(recent.length ? recent.map(dep => dkLiftRow(d, dep, dep.aboard.map(id => d.people[id]))) : [el('p', { class: 'k-dim', text: 'None yet.' })]),
+      el('p', { class: 'k-dim dk-small', text: `How seats are worked out: each lift flies in a computed window from Kourou to a fleet ship's orbit. The window needs a certain delta-v; whatever the craft has left over buys review seats, one for every ${DESK_RULES.dvPerSeat} m/s, at most ${DESK_RULES.maxSeats}. ${provider.label}` }));
+  }
+
+  function renderLog() {
+    const d = ui.d;
+    clear(logBody).append(...d.log.slice(-80).reverse().map(e => el('li', { class: 'dk-log-row', data: { tone: e.tone } },
+      el('span', { class: 'k-value k-dim dk-log-t', text: fmtDate(e.t) }), el('span', { text: e.text }))));
+  }
+
+  // ---------------------------------------------------------------- loop and input
+  function frame(now) {
+    const dt = Math.min(0.25, (now - (ui.last || now)) / 1000); ui.last = now;
+    if (ui.d && !ui.dialog && ui.speed && !document.hidden) {
+      ui.acc += dt * DK_SPEEDS[ui.speed];
+      if (ui.acc >= 5) { const m = ui.acc; ui.acc = 0; afterAdvance(advance(ui.d, provider, m)); }
+      if (now - ui.lastSave > 5000) save();
+    }
+    render(false);
+    requestAnimationFrame(frame);
+  }
+  document.addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || !ui.d || ui.dialog) return;
+    if (e.key === ' ') { e.preventDefault(); setSpeed(ui.speed ? 0 : ui.resume || 1); }
+    else if (e.key === '1' || e.key === '2') setSpeed(Number(e.key));
+    else if (e.key === 'ArrowRight') stepCase(1);
+    else if (e.key === 'ArrowLeft') stepCase(-1);
+    else if (e.key === 'c' || e.key === 'C') check();
+  });
+  root.addEventListener('mouseup', e => {
+    if (ui.dialog || !ui.d) return;
+    if (e.button === 3) { e.preventDefault(); stepCase(-1); } else if (e.button === 4) { e.preventDefault(); stepCase(1); }
+  });
+
+  const api = {
+    desk: () => ui.d,
+    state: () => ({ t: ui.d && ui.d.t, speed: ui.speed, dialog: ui.dialog, open: ui.open, pending: ui.d ? pending(ui.d).length : 0,
+      queue: ui.d ? ui.d.queue.length : 0, ended: ui.d && ui.d.ended, card: ui.d && ui.d.card && ui.d.card.kind }),
+    setSpeed, skip, choose, check, newRun, open: id => { ui.open = id; render(true); },
+  };
+  window.__desk = api;
+  briefing();
+  requestAnimationFrame(frame);
+  return api;
+}
+
+function dkNoLift(d) {
+  if (d.ended) return 'No more lifts';
+  if (d.site.closedUntil > d.t) return `Site closed until ${fmtDateTime(d.site.closedUntil)}`;
+  const back = d.craft.filter(c => c.status !== 'lost').map(c => c.status === 'flying' ? Infinity : c.readyAt).sort((a, b) => a - b)[0];
+  if (back > d.t && back < Infinity) return `Lifter on turn-round until ${fmtDateTime(back)}`;
+  if (d.craft.some(c => c.status === 'flying')) return 'Lifter in flight';
+  return d.ships.some(s => !s.gone) ? 'Looking for a window' : 'The fleet has gone';
+}
+
+function dkShipName(d, id) { const s = d.ships.find(x => x.id === id); return s ? s.name : id; }
+
+function dkLiftRow(d, dep, who) {
+  const cls = CRAFT_CLASSES[dep.cls];
+  const ship = d.ships.find(s => s.id === dep.shipId);
+  const extra = [dep.bonus ? `+${dep.bonus} favour` : null, dep.req ? `−${dep.req} Navy` : null].filter(Boolean).join(', ');
+  return el('div', { class: 'dk-liftrow', data: { status: dep.status } },
+    el('div', { class: 'dk-liftrow-head' },
+      el('span', { class: 'k-value dk-accent', text: dep.id }),
+      el('span', { text: `${dep.craftId} → ${ship.name}` }),
+      el('span', { class: 'k-chip', data: { tone: dep.status === 'lost' ? 'alert' : dep.status === 'docked' ? 'ok' : 'info' },
+        text: { scheduled: 'Scheduled', flying: 'Flying', docked: 'Docked', lost: 'Lost' }[dep.status] })),
+    el('div', { class: 'k-dim dk-small' }, `${fmtDateTime(dep.launch)} · ${ship.orbitName} (${ship.orbit.altKm} km, ${ship.orbit.incDeg}°) · needs ${dkFmtInt(dep.dv)} of ${dkFmtInt(cls.dvMax)} m/s → ${dep.seats} seat${dep.seats === 1 ? "" : "s"}` + (extra ? ` (${extra})` : '') + (dep.escort ? '' : ' · no escort')),
+    who.length ? el('div', { class: 'dk-small', text: who.map(p => fullName(p)).join(', ') }) : el('div', { class: 'k-dim dk-small', text: dep.status === 'scheduled' ? 'Nobody in line for these seats yet.' : 'None of your people aboard.' }));
+}
+
+function dkReadSave() {
+  try { const s = localStorage.getItem(DK_SAVE_KEY); if (!s) return null; const d = loadDesk(s); return d.ended ? null : d; } catch (e) { return null; }
+}

@@ -10,6 +10,7 @@
     "verify:engine": "cd engine && node tests/verify/run.mjs",
     "build:preview": "node tools/bundle.mjs",
     "build:noah-protocol": "node scenarios/noah-protocol/tools/bundle.mjs",
+    "build:desk": "node scenarios/noah-protocol/tools/bundle.mjs --page desk",
     "verify:solar": "node solar/tests/verify/run.mjs",
     "bake:solar": "node solar/tools/bake_solar.mjs",
     "report:interloper": "node scenarios/noah-protocol/interloper/tools/interloper_report.mjs"
