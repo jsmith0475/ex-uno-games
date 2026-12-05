@@ -160,3 +160,12 @@ body { background: var(--k-bg); overscroll-behavior: none; }
   .dk-classbar { font-size: calc(var(--k-size) * 0.8); }
 }
 @media (prefers-reduced-motion: reduce) { .dk-dossier, .dk-stamp { animation: none; } .dk-stamp { display: none; } }
+
+/* ---- practice run: the coach strip ---- */
+.dk-coach { flex: none; display: flex; flex-direction: column; gap: 6px; padding: calc(var(--k-pad) * 0.6) var(--k-pad);
+  border-bottom: var(--k-thin) solid var(--k-accent); background: color-mix(in srgb, var(--k-accent) 12%, var(--k-surface)); }
+.dk-coach[hidden] { display: none; }
+.dk-coach-label { color: var(--k-accent); font-size: calc(var(--k-size) * 0.72); }
+.dk-coach-text { line-height: 1.45; font-size: calc(var(--k-size) * 0.92); }
+.dk-coach-btns { display: flex; gap: var(--k-pad); justify-content: flex-end; flex-wrap: wrap; }
+.dk-coach-btns .k-btn { min-height: 38px; padding: 0 14px; }

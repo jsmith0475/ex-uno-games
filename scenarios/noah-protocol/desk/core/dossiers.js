@@ -4,7 +4,8 @@
 // Protocol drew up lists, revised them and kept them secret; it names no candidate and no case. Names are built
 // from the screen kit's lists of common real names (kit/js/people.js) and belong to nobody.
 //
-//   makeDossier(desk, n)     -> dossier  the next case for this desk (uses desk.rng; never the same twice in a row)
+//   makeDossier(desk, n, force) -> dossier  the next case (uses desk.rng; never the same type twice in a row);
+//                            force = { arc, hidden, role, alone } fixes the case, for the tutorial
 //   dossierOptions(dossier)  -> the choices on the card (each { id, label, note, take: [person index], fx })
 //   checkDossier(desk, dos)  -> text     what the record check finds; disarms a hidden problem
 //   DESK_TAGS                the fleet needs a person can fill
@@ -46,6 +47,11 @@ const DK_ROUTINE_NOTES = [
 ];
 
 const dkPick = (d, list) => list[Math.floor(draw(d) * list.length)];
+// Whether a case's hidden problem is real. A forced case (the tutorial) may fix the answer in d.force.hidden.
+function dkRoll(d, p) {
+  const r = draw(d);
+  return d.force && d.force.hidden != null ? !!d.force.hidden : r < p;
+}
 // The kit's given names (kit/js/people.js), split so that a case's words fit the person it describes.
 const DK_GIVEN = {
   f: ['Amara', 'Sofia', 'Aisha', 'Priya', 'Nia', 'Mei', 'Ingrid', 'Fatima', 'Hana', 'Leila', 'Chiara', 'Elif', 'Ana',
@@ -109,7 +115,7 @@ const DK_ARCS = [
     id: 'liar', weight: 3, max: 2,
     make(d) {
       const p = dkPerson(d, { age: int(d, 26, 38), role: 'reactor engineer' });
-      const lie = draw(d) < 0.7;
+      const lie = dkRoll(d, 0.7);
       return { list: 'Appeal', people: [p],
         text: `${dkFull(p)} appeals for a place as a fusion-plant engineer. The form is immaculate: eleven years at the ${dkPick(d, PEOPLE_HOMES)} plant, a supervisor's reference, a list of reactor classes worked on. The fleet's power crews are thin and the engineering board marked the appeal "urgent if genuine".`,
         flags: ['Appeal', 'Skills claim'],
@@ -137,7 +143,7 @@ const DK_ARCS = [
     make(d) {
       const j = dkPerson(d, { age: int(d, 31, 45), role: 'journalist', sex: 'f' });
       const kid = dkPerson(d, { age: int(d, 5, 11), family: j.family, sex: 'f' });
-      const filed = draw(d) < 0.4;
+      const filed = dkRoll(d, 0.4);
       return { list: 'Unlisted', people: [j, kid],
         text: `${dkFull(j)} is a reporter. She has copies of two pages of List B and a photograph of the Kourou pad at night. She asks for two seats, for herself and her daughter ${kid.given}, and says the story will not run if she is on a lift. She does not say who else has the pages.`,
         flags: ['Knows the Protocol', 'Leverage'],
@@ -193,7 +199,7 @@ const DK_ARCS = [
     make(d) {
       const p = dkPerson(d, { age: int(d, 48, 58), role: 'geneticist', sex: 'm' });
       p.tags = ['food', 'food'];
-      const violent = draw(d) < 0.3;
+      const violent = dkRoll(d, 0.3);
       return { list: 'Appeal', people: [p],
         text: `${dkFull(p)}, crop geneticist, is serving eight years for falsifying grant accounts. He designed half the cold-tolerant wheat lines the fleet's farms will grow. The agronomy board has appealed for him in writing. The prison governor attached one sentence: "He is not a dangerous man."`,
         flags: ['Convicted', 'Rare skill'],
@@ -235,7 +241,7 @@ const DK_ARCS = [
     id: 'seeds', weight: 2, max: 1,
     make(d) {
       const p = dkPerson(d, { age: int(d, 63, 70), role: 'farmer', sex: 'm' });
-      const fresh = draw(d) < 0.6;
+      const fresh = dkRoll(d, 0.6);
       return { list: 'C', people: [p],
         text: `${dkFull(p)}, farmer, drawn in the List C ballot. He has brought a case of seed packets: about four hundred old varieties his family kept for a hundred years. The fleet's seed vault already holds most of them. Perhaps not all.`,
         flags: ['Ballot', 'Seed collection'],
@@ -278,7 +284,7 @@ const DK_ARCS = [
     make(d) {
       const p = dkPerson(d, { age: int(d, 30, 45), role: dkPick(d, ['tailor', 'potter', 'accountant', 'cook']), sex: 'f' });
       const husband = dkName(d, 'm', p.family);
-      const fake = draw(d) < 0.5;
+      const fake = dkRoll(d, 0.5);
       return { list: 'B', people: [p],
         text: `${dkFull(p)} says she is the wife of ${husband.given} ${p.family}, a List A electrician who lifted from this site in January. Her marriage papers were lost in the Freeze, she says. She has a photograph of the two of them at a wedding.`,
         flags: ['Papers missing'],
@@ -321,7 +327,7 @@ const DK_ARCS = [
     id: 'cough', weight: 3, max: 2,
     make(d) {
       const p = dkPerson(d, { age: int(d, 30, 55), role: 'hydrologist', sex: 'm' });
-      const sick = draw(d) < 0.6;
+      const sick = dkRoll(d, 0.6);
       return { list: 'A', people: [p],
         text: `${dkFull(p)}, hydrologist, List A. The fleet's recyclers need people like him. The gate medic noted a persistent cough, a low fever and weight loss, and wrote "probably the cold".`,
         flags: ['Gate medic note'],
@@ -333,7 +339,7 @@ const DK_ARCS = [
     id: 'architect', weight: 2, max: 1,
     make(d) {
       const p = dkPerson(d, { age: int(d, 55, 61), role: 'systems architect', sex: 'f' });
-      const ill = draw(d) < 0.6;
+      const ill = dkRoll(d, 0.6);
       return { list: 'A', people: [p],
         text: `${dkFull(p)} designed the control software that runs the fleet's air plants. The engineering board wants her aboard for the first year at least. Her form is in order. Her handwriting on it wanders.`,
         flags: ['Critical systems'],
@@ -439,10 +445,11 @@ function dkYoungest(people, n) {
 
 // ------------------------------------------------------------------ routine cases
 function dkRoutine(d) {
-  const role = dkPick(d, DK_ROUTINE_TRADES);
+  const f = d.force || {};
+  const role = f.role || dkPick(d, DK_ROUTINE_TRADES);
   const p = dkPerson(d, { age: int(d, 24, 62), role });
   const people = [p];
-  const r = draw(d);
+  const r = f.alone ? 0 : draw(d);
   if (r > 0.35) {
     const partner = dkPerson(d, { age: Math.max(20, p.age + int(d, -6, 6)), role: draw(d) < 0.5 ? dkPick(d, DK_ROUTINE_TRADES) : null, family: p.family });
     people.push(partner);
@@ -450,7 +457,7 @@ function dkRoutine(d) {
     for (let i = 0; i < kids; i++) people.push(dkKid(d, p.family));
   }
   const list = DK_TRADE_TAGS[role] ? (draw(d) < 0.7 ? 'A' : 'C') : (draw(d) < 0.5 ? 'B' : 'C');
-  const lie = DK_TRADE_TAGS[role] && draw(d) < d.lieChance;
+  const lie = DK_TRADE_TAGS[role] && dkRoll(d, d.lieChance);
   const others = people.slice(1).map(x => x.age < 16 ? `${x.given} (${x.age})` : `${x.given}, ${x.role === 'no listed trade' ? 'no listed trade' : x.role}`);
   const listWords = { A: 'List A (essential skills)', B: 'List B (households)', C: 'List C (ballot)' }[list];
   return {
@@ -478,7 +485,16 @@ export function dossierOptions(dos) {
   return out;
 }
 
-export function makeDossier(d, n) {
+export function makeDossier(d, n, force) {
+  if (force) {
+    d.force = force;
+    try {
+      const pick = DK_ARCS.find(a => a.id === force.arc);
+      const body = pick ? pick.make(d) : dkRoutine(d);
+      if (pick) d.arcsUsed[pick.id] = (d.arcsUsed[pick.id] || 0) + 1;
+      return dkFinish(d, n, body, pick ? pick.id : 'routine');
+    } finally { d.force = null; }
+  }
   const ready = DK_ARCS.filter(a => (d.arcsUsed[a.id] || 0) < a.max && (!a.when || a.when(d)) && a.id !== d.lastArc);
   const authoredShare = 0.45;
   let body, arc = 'routine';
@@ -490,6 +506,10 @@ export function makeDossier(d, n) {
     d.arcsUsed[arc] = (d.arcsUsed[arc] || 0) + 1;
   } else body = dkRoutine(d);
   d.lastArc = arc;
+  return dkFinish(d, n, body, arc);
+}
+
+function dkFinish(d, n, body, arc) {
   if (body.people.length) body.people[0].principal = true;
   const dos = {
     id: 'D' + String(n).padStart(3, '0'), ref: `EX-NP-97-${String(1000 + int(d, 0, 8999))}`,

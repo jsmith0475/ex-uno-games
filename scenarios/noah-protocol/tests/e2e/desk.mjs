@@ -6,7 +6,7 @@
 // errors; the briefing; a case on the desk with choices; approve stamps and joins the line; a record check costs six
 // hours; the clock runs, holds on Space and changes rate on 1/2; Left/Right and mouse back/forward step cases; a
 // card stops the clock and an answer resumes it; save and Continue; the end report; no sideways overflow on the
-// phone and the tab bar switches panels; the fiction notes are on screen. Pictures go to DESK_SHOTS.
+// phone and the tab bar switches panels; the fiction notes are on screen; the practice run from start to finish. Pictures go to DESK_SHOTS.
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -122,6 +122,57 @@ ok(/reached the fleet/.test(endText) && /Turned away/.test(endText) && /What the
 ok(await p.evaluate(() => document.documentElement.scrollWidth) <= 390, 'phone: report fits without sideways overflow');
 await shot(p, 'phone-6-end');
 await ctx.close();
+
+// ------------------------------------------------------------ practice run (phone)
+{
+  const T = await open({ width: 390, height: 844 });
+  const tp = T.p;
+  ok(await tp.$eval('[data-action="practice"]', n => n.classList.contains('primary')), 'practice: first choice on a fresh browser');
+  await tp.tap('[data-action="practice"]'); await tp.waitForTimeout(200);
+  let ts = await st(tp);
+  ok(ts.tut === 'welcome' && await vis(tp, '.dk-coach') && ts.speed === 0, 'practice: coach strip shows, clock held');
+  await shot(tp, 'practice-1-welcome');
+  await tp.tap('[data-action="coach-next"]'); await tp.waitForTimeout(150);
+  ts = await st(tp);
+  ok(ts.tut === 'approve' && ts.pending === 1 && /nurse/.test(await tp.textContent('.dk-dossier')), 'practice: a nurse case to approve');
+  await shot(tp, 'practice-2-approve');
+  await tp.tap('.dk-option[data-kind="approve"]'); await tp.waitForTimeout(150);
+  ts = await st(tp);
+  ok(ts.tut === 'check' && ts.queue === 1, 'practice: approved, then asked to check a record');
+  await tp.tap('[data-action="check"]'); await tp.waitForTimeout(150);
+  ts = await st(tp);
+  ok(ts.tut === 'judge' && /forged/.test(await tp.textContent('.dk-coach')), 'practice: the check finds the forgery');
+  await shot(tp, 'practice-3-judge');
+  await tp.tap('.dk-option[data-kind="deny"]'); await tp.waitForTimeout(150);
+  ts = await st(tp);
+  ok(ts.tut === 'household' && /Not without him/.test(await tp.textContent('.dk-dossier')), 'practice: a household case');
+  await tp.tap('.dk-option[data-kind="approve"]'); await tp.waitForTimeout(150);
+  ts = await st(tp);
+  ok(ts.tut === 'exposure' && await vis(tp, '.dk-meter'), 'practice: the exposure case');
+  await tp.tap('.dk-option[data-kind="approve"]'); await tp.waitForTimeout(150);
+  ts = await st(tp);
+  ok(ts.tut === 'lifts', 'practice: asked to look at the lifts');
+  await shot(tp, 'practice-4-lifts');
+  await tp.tap('[data-action="tab"][data-tab="line"]'); await tp.waitForTimeout(150);
+  ts = await st(tp);
+  ok(ts.tut === 'run' && ts.speed === 0, 'practice: opening Lifts moves on; clock still held');
+  await tp.tap('[data-action="speed"][data-speed="1"]');
+  for (let i = 0; i < 60; i++) { ts = await st(tp); if (ts.tut !== 'run') break; await tp.waitForTimeout(500); }
+  ok(ts.tut === 'card' && ts.dialog === 'card', 'practice: the clock ran, a lift left, and the Navy card opened');
+  await shot(tp, 'practice-5-card');
+  await tp.tap('[data-action="card-option"][data-option="refuse"]'); await tp.waitForTimeout(150);
+  ts = await st(tp);
+  ok(ts.tut === 'end' && await vis(tp, '[data-action="practice-done"]'), 'practice: the closing note offers a real run');
+  await shot(tp, 'practice-6-end');
+  ok(await tp.evaluate(() => document.documentElement.scrollWidth) <= 390, 'practice: no sideways overflow');
+  ok(await tp.evaluate(k => localStorage.getItem(k), 'noah-protocol:desk:v1') === null, 'practice: nothing saved');
+  await tp.tap('[data-action="practice-done"]'); await tp.waitForTimeout(200);
+  ts = await st(tp);
+  ok(ts.tut === null && !(await vis(tp, '.dk-coach')) && ts.pending >= 2 && !tp.isClosed(), 'practice: Start a real run begins a normal run');
+  await tp.reload(); await tp.waitForTimeout(300);
+  ok(!(await tp.$eval('[data-action="practice"]', n => n.classList.contains('primary'))), 'practice: after finishing, practice is no longer the first choice');
+  await T.ctx.close();
+}
 
 // ------------------------------------------------------------ desktop
 const D = await open({ width: 1440, height: 900 }, 'seed=11');

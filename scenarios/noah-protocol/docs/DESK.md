@@ -13,6 +13,7 @@ and who was left. The Lift Operations console (`ui/`, `core/game.js`) is kept as
 | `desk/core/desk.js` | The rules, pure JS: clock, lifts from real windows, the line, cards, exposure, the end report |
 | `desk/core/dossiers.js` | The people: 23 written case types and a routine generator; record checks |
 | `desk/ui/desk-app.js`, `desk/css/desk.css`, `desk/index.html` | The page, phone first (Ex Uno archive theme over the screen kit) |
+| `desk/ui/tutorial.js` | The practice run: about five minutes, fixed cases, one coach instruction at a time |
 | `tools/bundle.mjs --page desk` (`npm run build:desk`) | One file: `.build/noah-protocol-desk/index.html`, opens from disk or on a phone |
 | `tests/unit/desk_core.test.js` | Rules: seats from delta-v, finality, line order, expiry, checks, cards, overrun, a whole run, save/load |
 | `tests/e2e/desk.mjs` | Browser check, phone and desktop (`PW=<node_modules with playwright> node scenarios/noah-protocol/tests/e2e/desk.mjs`) |
@@ -27,6 +28,13 @@ there are fewer and poorer windows. A Lark joins on 1 July because it can reach 
 
 Story choice Jerry accepted with the turn: the fleet stays in low orbit; the Interloper caused the Great Freeze and so
 the deadline; by 2097 it is far away and moves no ship. Debris, storms and the Apex War are what wreck plans.
+
+## Practice run
+
+The briefing offers a practice run first until one has been finished or skipped on that browser. It walks a new
+player through approving, a record check that finds a forgery, a household, exposure, where seats come from, a lift
+leaving and a Navy card, then offers a real run. Practice cases do not expire, nothing arrives by itself, and nothing
+is saved.
 
 ## Controls
 
