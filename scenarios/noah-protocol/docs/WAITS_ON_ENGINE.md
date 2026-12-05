@@ -14,6 +14,6 @@
 ## The game (game/), 5 Dec 2026
 | Piece | Waits on | Today in the game |
 | --- | --- | --- |
-| Launch windows and rendezvous | An n-body rendezvous provider with the contract in `game/core/rendezvous.js` | Stub provider: two-body + J2 geometry, checked independently in `tests/verify/` |
+| Launch windows and rendezvous | An n-body rendezvous provider with the contract in `scenarios/noah-protocol/core/rendezvous.js` | Stub provider: two-body + J2 geometry, checked independently in `scenarios/noah-protocol/tests/verify/` |
 | The Interloper moving fleet ships | The rogue body in the n-body engine | Scripted, seeded orbit shifts, labelled "scripted, not computed" on screen |
 | Drop-ship and fleet ship designs | Jon Hill, or our proposals | Lark and Bulwark classes, five HRT ships: demo defaults, GEM performance labelled fiction |

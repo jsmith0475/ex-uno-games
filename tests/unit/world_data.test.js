@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { WORLD_TIMELINE } from '../../exuno/world/timeline.js';
-import { ORG_LIST } from '../../exuno/world/organisations.js';
-import { GLOSSARY } from '../../exuno/world/glossary.js';
-import { LIFT_SITES, FLEET_ORBITS, PLACES_FICTION_NOTE } from '../../exuno/world/places.js';
-import { ARCHIVE_RECORDS } from '../../exuno/world/records.js';
+import { WORLD_TIMELINE } from '../../world/timeline.js';
+import { ORG_LIST } from '../../world/organisations.js';
+import { GLOSSARY } from '../../world/glossary.js';
+import { LIFT_SITES, FLEET_ORBITS, PLACES_FICTION_NOTE } from '../../world/places.js';
+import { ARCHIVE_RECORDS } from '../../world/records.js';
 
-const WORLD_DIR = fileURLToPath(new URL('../../exuno/world/', import.meta.url));
+const WORLD_DIR = fileURLToPath(new URL('../../world/', import.meta.url));
 const STATUSES = new Set(['canon', 'default', 'unconfirmed']);
 const SITE = /^https:\/\/www\.ex-uno\.com\//;
 

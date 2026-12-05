@@ -1,14 +1,14 @@
-// The Noah Protocol (private demo): packs exuno/index.html, its modules (exuno/ and the vendored kit/), its style
+// The Noah Protocol (private demo): packs kit/exuno/index.html, its modules (kit/, kit/exuno/ and world/), its style
 // sheets and its fonts into one self-contained HTML file that opens from disk or on a phone, with no server.
 //   node tools/bundle.mjs [out.html]      default .build/exuno-preview/index.html
 // Same rules as the kit's own bundler: named exports (a default export must have exactly one importer), relative
-// imports inside kit/ and exuno/ only, and no top-level name declared in two modules (the build stops if so).
+// imports inside kit/ and world/ only, and no top-level name declared in two modules (the build stops if so).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const ALLOWED = ['kit', 'exuno'].map(d => path.join(ROOT, d) + path.sep);
+const ALLOWED = ['kit', 'world'].map(d => path.join(ROOT, d) + path.sep);
 const IMPORT = /^import\s+(?:\{([^}]*)\}|(\w+))\s+from\s+'(\.[^']+)';\s*$/;
 
 export function bundle() {
@@ -21,7 +21,7 @@ export function bundle() {
       const m = IMPORT.exec(line);
       if (!m) throw new Error(`${path.relative(ROOT, file)}: import the bundler cannot read: ${line}`);
       const dep = path.resolve(path.dirname(file), m[3]);
-      if (!ALLOWED.some(a => dep.startsWith(a))) throw new Error(`${path.relative(ROOT, file)} imports outside kit/ and exuno/: ${m[3]}`);
+      if (!ALLOWED.some(a => dep.startsWith(a))) throw new Error(`${path.relative(ROOT, file)} imports outside kit/ and world/: ${m[3]}`);
       if (m[2]) {
         if (defaults.has(dep) && defaults.get(dep) !== m[2]) throw new Error(`${path.relative(ROOT, dep)} default-imported under two names`);
         defaults.set(dep, m[2]);
@@ -30,7 +30,7 @@ export function bundle() {
     }
     order.push(file);
   }
-  visit(path.join(ROOT, 'exuno/js/gallery.js'));
+  visit(path.join(ROOT, 'kit/exuno/js/gallery.js'));
   const names = new Map();
   const parts = order.map(file => {
     const rel = path.relative(ROOT, file);
@@ -44,7 +44,7 @@ export function bundle() {
     }
     return `// ---- ${rel}\n${src}`;
   });
-  const pageDir = path.join(ROOT, 'exuno');
+  const pageDir = path.join(ROOT, 'kit/exuno');
   const html = fs.readFileSync(path.join(pageDir, 'index.html'), 'utf8');
   const css = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(m => {
     const file = path.resolve(pageDir, m[1]);

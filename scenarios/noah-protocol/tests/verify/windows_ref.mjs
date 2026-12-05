@@ -1,5 +1,5 @@
-// Independent reference for checking game/core/rendezvous.js (the stub window provider).
-// Written from first principles. It imports NOTHING from game/core: the test file does the comparing.
+// Independent reference for checking scenarios/noah-protocol/core/rendezvous.js (the stub window provider).
+// Written from first principles. It imports NOTHING from scenarios/noah-protocol/core: the test file does the comparing.
 // Frame: geocentric, mean equator and equinox of date (the frame GMST refers to). Units: SI inside, game minutes
 // (from 2097-01-01T00:00Z) at the edges. Sites are treated as points on a sphere at the given latitude, which is
 // the convention the stub uses; geodeticOffsetDeg() quantifies what that convention costs.

@@ -1,15 +1,15 @@
 // The Noah Protocol: the evacuation loop (plan, lift, turn round, re-plan, choose), lists, vessels and the clock.
-// Runs against the stub rendezvous provider; the physics of that stub is checked separately in tests/verify/.
+// Runs against the stub rendezvous provider; the physics of that stub is checked separately in scenarios/noah-protocol/tests/verify/.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, step, liftOptions, planLift, cancelLift, setAllStanding, setStanding, choose, pendingCard, summary,
-  loadGame, freeBerths, craftOf, shipOf, siteOf, liftOf, ferry } from '../../game/core/game.js';
-import { createStubProvider } from '../../game/core/rendezvous.js';
-import { GAME_END, isoToMin, fmtDate, fmtDur } from '../../game/core/time.js';
-import { loadPlan, listOutcome, LISTS } from '../../game/core/lists.js';
-import { CRAFT_CLASSES, START_CRAFT, START_SHIPS, VESSEL_FICTION_NOTE } from '../../game/core/vessels.js';
-import { EVENT_FICTION_NOTE } from '../../game/core/events.js';
-import { LIFT_SITES, FLEET_ORBITS } from '../../exuno/world/places.js';
+  loadGame, freeBerths, craftOf, shipOf, siteOf, liftOf, ferry } from '../../core/game.js';
+import { createStubProvider } from '../../core/rendezvous.js';
+import { GAME_END, isoToMin, fmtDate, fmtDur } from '../../core/time.js';
+import { loadPlan, listOutcome, LISTS } from '../../core/lists.js';
+import { CRAFT_CLASSES, START_CRAFT, START_SHIPS, VESSEL_FICTION_NOTE } from '../../core/vessels.js';
+import { EVENT_FICTION_NOTE } from '../../core/events.js';
+import { LIFT_SITES, FLEET_ORBITS } from '../../../../world/places.js';
 
 const P = createStubProvider();
 const fresh = (seed = 1) => newGame({ seed, sites: LIFT_SITES, orbits: FLEET_ORBITS });

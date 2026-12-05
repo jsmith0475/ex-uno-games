@@ -5,10 +5,10 @@
 //
 //   npHeader(ui) npCraftPanel(ui) npMapPanel(ui) npPlanPanel(ui) npManifestPanel(ui) npLogPanel(ui) npListsPanel(ui)
 //   npListbox(list, count, get, set)  arrow keys, Home/End, J/K on a role=listbox <ul> with aria-activedescendant
-import { el, clear } from '../../kit/js/dom.js';
-import { createMap } from '../../kit/js/mapview.js';
-import { gauge } from '../../kit/js/hudlines.js';
-import { wheelStepper } from '../../kit/js/wheel.js';
+import { el, clear } from '../../../kit/js/dom.js';
+import { createMap } from '../../../kit/js/mapview.js';
+import { gauge } from '../../../kit/js/hudlines.js';
+import { wheelStepper } from '../../../kit/js/wheel.js';
 import { liftOptions, freeBerths, siteOf, shipOf, craftOf, craftClass, summary, siteOpenAt } from '../core/game.js';
 import { fmtDate, fmtDateTime, fmtDur, fmtTime, MIN_PER_DAY } from '../core/time.js';
 import { LISTS, POLICIES } from '../core/lists.js';

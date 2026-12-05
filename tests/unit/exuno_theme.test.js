@@ -6,12 +6,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateTheme, contrastPairs, contrastRatio, labDistance, themeVars, WORDING_KEYS } from '../../kit/js/theme.js';
-import theme from '../../exuno/theme/archive.js';
+import theme from '../../kit/exuno/theme/archive.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const stripComments = s => s.replace(/\/\*[\s\S]*?\*\//g, '');
-const ARCHIVE_CSS = stripComments(read('exuno/css/archive.css'));
+const ARCHIVE_CSS = stripComments(read('kit/exuno/css/archive.css'));
 const SCOPE = '[data-kit-theme="exuno-archive"]';
 
 // Split a style sheet into { prelude, body } blocks at the top level of `src`.
@@ -78,7 +78,7 @@ test('the style choices the brief asks for', () => {
 });
 
 test('the theme file imports nothing', () => {
-  const src = stripComments(read('exuno/theme/archive.js')).replace(/^\s*\/\/.*$/gm, '');
+  const src = stripComments(read('kit/exuno/theme/archive.js')).replace(/^\s*\/\/.*$/gm, '');
   assert.ok(!/^\s*import\b|\bimport\s*\(|\brequire\s*\(/m.test(src), 'theme file imports something');
 });
 
@@ -105,7 +105,7 @@ test('every archive.css rule is scoped to the theme root', () => {
   for (const r of parsed.rules) for (const s of r.selectors)
     assert.ok(s.startsWith(SCOPE), 'unscoped selector: ' + s);
   for (const k of parsed.keyframes) assert.match(k.prelude, /^@keyframes\s+x-/, 'keyframes must use the x- prefix');
-  assert.match(read('exuno/css/archive.css'), /prefers-reduced-motion:\s*reduce/);
+  assert.match(read('kit/exuno/css/archive.css'), /prefers-reduced-motion:\s*reduce/);
 });
 
 test('archive.css never changes the layout of kit elements', () => {
@@ -118,12 +118,12 @@ test('archive.css never changes the layout of kit elements', () => {
 });
 
 test('fonts.css references only files that exist, each beside its OFL licence', () => {
-  const css = stripComments(read('exuno/css/fonts.css'));
+  const css = stripComments(read('kit/exuno/css/fonts.css'));
   const urls = [...css.matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)/g)].map(m => m[1]);
   assert.ok(urls.length > 0 || /local\(/.test(css), 'fonts.css has no sources');
   for (const u of urls) {
     assert.ok(!/^[a-z]+:/i.test(u) && u.startsWith('../fonts/'), 'font url must be relative under ../fonts/: ' + u);
-    const file = path.resolve(ROOT, 'exuno/css', u);
+    const file = path.resolve(ROOT, 'kit/exuno/css', u);
     assert.ok(fs.existsSync(file), 'missing font file ' + u);
     assert.equal(fs.readFileSync(file).subarray(0, 4).toString('latin1'), 'wOF2', u + ' is not woff2');
     assert.ok(fs.existsSync(path.join(path.dirname(file), 'OFL.txt')), 'no OFL.txt beside ' + u);
@@ -131,7 +131,7 @@ test('fonts.css references only files that exist, each beside its OFL licence', 
   }
 });
 
-test('no image files anywhere under exuno/', () => {
+test('no image files anywhere under kit/exuno/', () => {
   const found = [];
   const walk = dir => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -140,6 +140,7 @@ test('no image files anywhere under exuno/', () => {
       else if (/\.(png|jpe?g|gif|webp|svg)$/i.test(e.name)) found.push(path.relative(ROOT, p));
     }
   };
-  walk(path.join(ROOT, 'exuno'));
+  walk(path.join(ROOT, 'kit/exuno'));
+  walk(path.join(ROOT, 'world'));
   assert.deepEqual(found, []);
 });
