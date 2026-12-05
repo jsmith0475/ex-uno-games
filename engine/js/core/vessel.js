@@ -4372,7 +4372,7 @@ export class Vessel {
       onRails: this.onRails, orbit: this.onRails && this.orbit ? this.orbit.toJSON() : null,
       ctrl: { ...this.ctrl }, sasTarget: this.sasTarget ? this.sasTarget.toArray() : null, sasDir: j3(this.sasDir), bank: this.bank || undefined,
       sasCoast: this._sasCoast, targetId: this.targetId,
-      nodes: this.nodes.map(n => ({ t: n.t, dv: { ...n.dv }, rem: n.rem ? { ...n.rem } : undefined })),
+      nodes: this.nodes.map(n => ({ t: n.t, dv: { ...n.dv }, rem: n.rem ? { ...n.rem } : undefined, goal: n.goal ? { ...n.goal } : undefined })),
       science: this.science.map(r => ({ ...r })), launched: this.launched, launchUt: this.launchUt,
       situation: this.situation, sunlit: this.sunlit, hot: this._hot,
       heatRec: this.peakTempRatio > 0 ? [Math.round(this.peakHeatFlux), +this.peakTempRatio.toFixed(4), Math.round(this.heatLoad), +this.ablated.toFixed(2)] : undefined,
@@ -4426,7 +4426,7 @@ export class Vessel {
     v.bank = +o.bank || 0;
     v._sasCoast = !!o.sasCoast;
     v.targetId = o.targetId ?? null;
-    v.nodes = (o.nodes || []).map(n => { const r = { t: n.t, dv: { ...n.dv } }; if (n.rem) r.rem = { ...n.rem }; return r; });
+    v.nodes = (o.nodes || []).map(n => { const r = { t: n.t, dv: { ...n.dv } }; if (n.rem) r.rem = { ...n.rem }; if (n.goal) r.goal = { ...n.goal }; return r; });
     v.science = (o.science || []).map(r => ({ ...r }));
     v.launched = !!o.launched; v.launchUt = o.launchUt || 0;
     v.situation = o.situation || 'flying';

@@ -1,8 +1,9 @@
 // Starwright — map paths in n-body gravity (docs/NBODY_FLIGHT.md, B1 to B4). Pure maths on Vector3: no DOM.
 //
 // In n-body mode the map does not draw conics. It draws the vessel's path as the numeric integration gives it,
-// sampled at most MAX_POINTS times, and draws each maneuver node's preview by integrating from the node with the
-// burn applied as an impulse. The samples are turned into "numeric curves" that look to js/ui/mapview.js like its
+// sampled at most MAX_POINTS times, and draws each maneuver node's preview by integrating from the end of the burn
+// as the game flies it (a finite burn that starts before the node: js/core/nbody/targeting.js flownBurn), or from the
+// node with the burn applied as an impulse when that burn cannot be modelled (the preview then says so). The samples are turned into "numeric curves" that look to js/ui/mapview.js like its
 // conic curves, with time standing in for the anomaly:
 //
 //   curve = { num: true, body, patch: { tStart, tEnd, body, endType, nextBody, orbit }, o (osculating orbit at the
@@ -12,6 +13,10 @@
 //   pathHorizon(orbit)                      seconds of path to predict: 1.5 osculating periods, at most 60 days
 //   basePath(world, v, ut)                  → { chain, t0, t1, endType } the vessel's own path (rails cache or propagate)
 //   nodePath(body, r, v, dv, t)             → { chain, ... } the path after an impulse dv = {prograde, normal, radial}
+//   flownNodePath(world, v, node, ut, host) → { chain, ..., flown, note } the path after the node's burn as the game's
+//                                             executor flies it (targeting.js flownBurn: the state at cut-off), so the
+//                                             preview shows what "Refine node" aimed at; the impulse from `host` (the
+//                                             state on the drawn path at node.t) when the burn cannot be modelled
 //   curvesFromSamples(samples, endType)     samples [{ t, body, pos, vel }] → [curve], one per body
 //   numPoint(c, t, out3) / numState(c, t)   Hermite interpolation on a curve (position in the curve body's frame)
 //   numApsides(c, tFrom)                    → { ap: {t, r} | null, pe: {t, r} | null } first extrema of the distance
@@ -23,6 +28,7 @@ import { Vector3 } from '../../lib/three.module.min.js';
 import { Orbit } from '../../core/orbit.js';
 import { maneuverBasis } from '../../core/trajectory.js';
 import * as NBF from '../../core/nbody/flight.js';
+import { flownBurn } from '../../core/nbody/targeting.js';
 
 export const MAX_POINTS = 4000;
 export const MAX_HORIZON = 60 * 86400;
@@ -84,6 +90,36 @@ export function nodePath(body, r, v, dv, t) {
   const t1 = t + pathHorizon(o);
   const res = NBF.propagate(body, r.clone(), vel, t, t1, { samples: PREVIEW_POINTS });
   return { chain: curvesFromSamples(res.samples || [], normEnd(res.endType)), t0: t, t1, endType: normEnd(res.endType), basis: b };
+}
+
+/**
+ * The path after `node`'s burn as the game's executor flies it: targeting.js flownBurn gives the state at cut-off (the
+ * burn starts half its delta-v before node.t; earlier nodes are taken as impulses, as refineNode takes them), and the
+ * coast is propagated from there. When flownBurn cannot model the burn (no engine that can give it, another node inside
+ * it, the vessel does not reach the node, or the burn is already under way) the preview falls back to the impulse at
+ * node.t from `host` ({ body, r, v }: the state on the drawn path there) and `note` says why.
+ * → { chain, t0, t1, endType, basis, flown: true | false, note: null | string, burnStart, burnEnd }
+ */
+export function flownNodePath(world, vessel, node, ut, host) {
+  let fb = null, why = null;
+  if (node.rem) why = 'burn under way';
+  else {
+    try { fb = flownBurn(vessel, node, { world, ut }); } catch (err) { fb = { error: (err && err.message) || 'error' }; }
+    if (!fb) why = 'no answer';
+    else if (fb.error) why = fb.error;
+    else if (fb.burn !== 'finite') why = fb.note || 'burn taken as an impulse';
+  }
+  if (why) {
+    const res = nodePath(host.body, host.r, host.v, node.dv, node.t);
+    return { ...res, flown: false, note: why, burnStart: node.t, burnEnd: node.t };
+  }
+  const pos = v3(fb.pos).clone(), vel = v3(fb.vel).clone();
+  let o = null; try { o = Orbit.fromState(pos, vel, fb.body.gm, fb.t); } catch { o = null; }
+  const t1 = fb.t + pathHorizon(o);
+  const res = NBF.propagate(fb.body, pos, vel, fb.t, t1, { samples: PREVIEW_POINTS });
+  const endType = normEnd(res.endType);
+  return { chain: curvesFromSamples(res.samples || [], endType), t0: fb.t, t1, endType, basis: maneuverBasis(host.r, host.v), flown: true, note: null,
+    burnStart: fb.t0, burnEnd: fb.t };
 }
 
 /**

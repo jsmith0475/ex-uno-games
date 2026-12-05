@@ -8,6 +8,11 @@ import { SYSTEM } from '../../js/core/bodies.js';
 import * as NBF from '../../js/core/nbody/flight.js';
 import * as NUM from '../../js/ui/map/nbody.js';
 import * as S from '../../js/core/scenarios.js';
+import { World } from '../../js/core/world.js';
+import { Craft } from '../../js/core/craft.js';
+import { Vessel } from '../../js/core/vessel.js';
+import * as AP from '../../js/core/autopilot.js';
+import { refineNode, flownBurn } from '../../js/core/nbody/targeting.js';
 
 const B = SYSTEM.byId;
 const T0 = 16950;
@@ -82,6 +87,96 @@ test('nbody map: a maneuver preview is integrated from the node with the burn as
   const aps = NUM.numApsides(c, T0);
   assert.ok(aps.ap && aps.ap.r - B.verda.radius > 200e3, 'a prograde burn raises the far side: Ap ' + ((aps.ap.r - B.verda.radius) / 1e3).toFixed(0) + ' km');
 }));
+
+/** A world in n-body mode with a small rocket in a 120 km circular orbit of Verda and the conic plan to Pell (100 km). */
+function pellPlan(engine = true) {
+  const c = new Craft('Map Preview Test');
+  const [pod] = c.setRoot('pod_acorn');
+  const t = c.attachStack('tank_m400', pod.id, 'bottom')[0];
+  if (engine) c.attachStack('eng_sparrow', t.id, 'bottom');
+  c.autoStage();
+  const w = new World({ ut: 5000 });
+  NBF.setGravityMode(SYSTEM, 'nbody', { world: w });
+  const r1 = B.verda.radius + 120e3, vc = Math.sqrt(B.verda.gm / r1);
+  const v = w.spawn(c, { crew: ['Ada'], body: B.verda, pos: new Vector3(r1, 0, 0), vel: new Vector3(0, 0, -vc) });
+  const plan = AP.planHohmannToMoon(w, v, B.pell, { periapsis: 100e3 });
+  return { w, v, plan };
+}
+/** The state on the vessel's own (rails) path at node.t, as the map's host curve gives it. */
+function hostAt(w, v, node) {
+  const base = NUM.basePath(w, v, w.ut);
+  const c = base.chain.find(cc => node.t >= cc.A0 && node.t <= cc.A1);
+  const st = NUM.numState(c, node.t);
+  return { body: c.body, r: st.r, v: st.v };
+}
+/** First periapsis altitude at `body` on a preview chain (the map's "lows"), or NaN. */
+function previewPe(chain, body) {
+  const c = chain.find(cc => cc.body === body);
+  if (!c) return NaN;
+  const a = NUM.numApsides(c, c.A0);
+  return (a.pe ? a.pe.r : c.rmin) - body.radius;
+}
+
+test('nbody map: the node preview starts where the burn ends as the game flies it, and meets the periapsis a refine promised', () => {
+  const was = NBF.gravityMode(SYSTEM);
+  try {
+    const { w, v, plan } = pellPlan(true);
+    const node = plan.node;
+    const res = refineNode(v, node, B.pell, { world: w, ut: w.ut, periapsis: 100e3 });
+    assert.equal(res.converged, true, res.reason);
+    assert.equal(res.burn, 'finite');
+    const t0 = performance.now();
+    const pv = NUM.flownNodePath(w, v, node, w.ut, hostAt(w, v, node));
+    const ms = performance.now() - t0;
+    assert.equal(pv.flown, true, 'a finite burn: ' + pv.note);
+    assert.equal(pv.note, null);
+    const fb = flownBurn(v, node, { world: w, ut: w.ut });
+    assert.ok(Math.abs(pv.t0 - fb.t) < 1e-9 && pv.burnStart < node.t && pv.burnEnd > node.t, 'the preview starts at cut-off, after the node; ignition before it');
+    const s0 = NUM.numState(pv.chain[0], pv.t0);
+    assert.ok(s0.r.distanceTo(fb.pos) < 1 && s0.v.distanceTo(fb.vel) < 1e-3, 'its first state is flownBurn\'s');
+    const pe = previewPe(pv.chain, B.pell);
+    assert.ok(Math.abs(pe - res.achieved.periapsis) < 1000, `preview periapsis at Pell ${(pe / 1e3).toFixed(2)} km vs promised ${(res.achieved.periapsis / 1e3).toFixed(2)} km`);
+    // the same node as an impulse from the drawn path (what the preview showed before) misses the promise widely
+    const imp = NUM.nodePath(B.verda, hostAt(w, v, node).r, hostAt(w, v, node).v, node.dv, node.t);
+    const peImp = previewPe(imp.chain, B.pell);
+    assert.ok(!(Math.abs(peImp - res.achieved.periapsis) < 1000), `the impulse preview would show ${(peImp / 1e3).toFixed(1)} km`);
+    console.log(`  preview: flown ${(pe / 1e3).toFixed(2)} km, impulse ${(peImp / 1e3).toFixed(2)} km, promised ${(res.achieved.periapsis / 1e3).toFixed(2)} km; ${ms.toFixed(1)} ms`);
+  } finally { NBF.setGravityMode(SYSTEM, was); }
+});
+
+test('nbody map: a burn that cannot be modelled (no engine) is previewed as the impulse at the node, and says so', () => {
+  const was = NBF.gravityMode(SYSTEM);
+  try {
+    const { w, v, plan } = pellPlan(false);
+    const node = plan.node, host = hostAt(w, v, node);
+    const pv = NUM.flownNodePath(w, v, node, w.ut, host);
+    assert.equal(pv.flown, false);
+    assert.match(pv.note, /no engine/);
+    const imp = NUM.nodePath(host.body, host.r, host.v, node.dv, node.t);
+    assert.equal(pv.t0, node.t);
+    assert.deepEqual([...pv.chain[0].ps.slice(0, 6)], [...imp.chain[0].ps.slice(0, 6)], 'the same path as the impulse');
+    // a burn under way (node.rem set by the executor) is not modelled again from the start
+    node.rem = { x: 1, y: 0, z: 0 };
+    assert.match(NUM.flownNodePath(w, v, node, w.ut, host).note, /under way/);
+  } finally { NBF.setGravityMode(SYSTEM, was); }
+});
+
+test('a node\'s goal is saved and restored with the vessel, and a node without one saves as before', () => {
+  const was = NBF.gravityMode(SYSTEM);
+  try {
+    const { v, plan } = pellPlan(true);
+    const plain = JSON.stringify(v.toJSON());
+    assert.ok(!/"goal"/.test(plain), 'no goal key when there is none');
+    plan.node.goal = { kind: 'body', target: 'pell', periapsis: 31400 };
+    const j = JSON.parse(JSON.stringify(v.toJSON()));
+    assert.deepEqual(j.nodes[0].goal, { kind: 'body', target: 'pell', periapsis: 31400 });
+    const back = Vessel.fromJSON(j);
+    assert.deepEqual(back.nodes[0].goal, { kind: 'body', target: 'pell', periapsis: 31400 });
+    assert.notEqual(back.nodes[0].goal, plan.node.goal, 'a copy');
+    delete plan.node.goal;
+    assert.equal(JSON.stringify(v.toJSON()), plain, 'byte-identical without a goal');
+  } finally { NBF.setGravityMode(SYSTEM, was); }
+});
 
 test('Lagrange Point (D1): the probe starts by L4 of the pair, in n-body gravity, stays near it, and conic scenarios put the system back', () => {
   const g = S.buildScenario('lagrange-point');
