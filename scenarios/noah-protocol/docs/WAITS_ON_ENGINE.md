@@ -14,6 +14,7 @@
 ## The game (game/), 5 Dec 2026
 | Piece | Waits on | Today in the game |
 | --- | --- | --- |
-| Launch windows and rendezvous | An n-body rendezvous provider with the contract in `scenarios/noah-protocol/core/rendezvous.js` | Stub provider: two-body + J2 geometry, checked independently in `scenarios/noah-protocol/tests/verify/` |
+| Launch windows and rendezvous | Partly done 5 Dec 2026: `core/rendezvous_nbody.js` (same contract). Still waiting: a flown ascent and transfer in the engine (E3) in place of the stated allowances | Desk: n-body provider. Fleet orbits propagated offline (RK4, Earth J2 + Moon + Sun from an n-body bake of the real Solar System started from JPL Horizons on 1 Jan 2097), stored as a 37 kB table (`core/nbody_table.js`, made by `tools/make_nbody_table.mjs`); the lift uses the stub's allowances. `?provider=stub` and the Lift Operations console keep the stub (the console re-anchors ships on scripted orbits the table does not cover). Checked in `tests/verify/nbody.test.js` |
+| The Interloper's pull on the fleet | Nothing: it is physically negligible in 2097 | Not modelled, and correctly so: about 20 AU away in 2097, its tidal pull on low orbit is ~2e-13 m/s^2, about 2e-7 of the Moon's tide (even at its 2090 closest approach, 0.1 AU, it was ~2e-7 of Earth's pull). The console's orbit shifts stay scripted and labelled as such |
 | The Interloper moving fleet ships | The rogue body in the n-body engine | Scripted, seeded orbit shifts, labelled "scripted, not computed" on screen |
 | Drop-ship and fleet ship designs | Jon Hill, or our proposals | Lark and Bulwark classes, five HRT ships: demo defaults, GEM performance labelled fiction |
