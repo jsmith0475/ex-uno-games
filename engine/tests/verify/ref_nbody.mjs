@@ -10,6 +10,7 @@
 //   refConserved(gms, state)                  G-scaled E, L, P and the barycentre R
 //   cr3bpLagrange, cr3bpJacobi, cr3bpMeanMotion, cr3bpPrimaries, toRotating, fromRotating   (CR3BP helpers)
 //   RADAU_NODES                               the Gauss-Radau spacings used by the integrator
+//   refPowered, rocketAcc                     a rocket (test particle with thrust, rocket equation) in the C1 system
 //
 // Integrator: Everhart's implicit Runge-Kutta-Nystrom method on Gauss-Radau spacings, 15th order, with the
 // predictor-corrector convergence test and compensated summation of IAS15, and the IAS15 step-size criterion of
@@ -122,11 +123,16 @@ function accPos(gms, pos, out) {
  *                    it is called after every accepted step instead.
  *   opts.dt0         first trial step (s); default from the closest-pair free-fall time.
  *   opts.maxSteps    safety limit (default 1e8).
+ *   opts.extraAcc(t, pos, acc)  optional non-gravitational acceleration: called after gravity at every force
+ *                    evaluation with the time, the positions (3N) and the accelerations (3N) to ADD to. Used by
+ *                    refPowered for a rocket's thrust. The force must be smooth inside each step: put every time
+ *                    where it jumps in sampleTimes so that no step straddles a jump.
  * Returns { state: Float64Array(6N) at t1, t: t1, samples: [{ t, state }], steps, rejected, evals, iterations }.
  */
 export function refPropagate(gms, state0, t0, t1, opts = {}) {
   const N = gms.length, M = 3 * N;
   const eps = opts.rtol || 1e-9;
+  const extra = opts.extraAcc || null;
   const maxSteps = opts.maxSteps || 1e8;
   const dir = t1 >= t0 ? 1 : -1;
   const samplesT = (opts.sampleTimes || []).slice().sort((a, b) => dir * (a - b));
@@ -188,7 +194,7 @@ export function refPropagate(gms, state0, t0, t1, opts = {}) {
     // clip onto the target exactly
     let clipped = false, dts = dt;
     if ((t + dts - target.t) * dir >= 0) { dts = target.t - t; clipped = true; }
-    if (!haveA0) { accPos(gms, x, F[0]); evals++; haveA0 = true; }
+    if (!haveA0) { accPos(gms, x, F[0]); if (extra) extra(t, x, F[0]); evals++; haveA0 = true; }
     toNewton();
     let amax = 0;
     for (let i = 0; i < M; i++) amax = Math.max(amax, Math.abs(F[0][i]));
@@ -197,7 +203,7 @@ export function refPropagate(gms, state0, t0, t1, opts = {}) {
     for (; it < 12; it++) {
       for (let n = 1; n < NS; n++) {
         posAt(H[n], dts);
-        accPos(gms, xn, F[n]); evals++;
+        accPos(gms, xn, F[n]); if (extra) extra(t + H[n] * dts, xn, F[n]); evals++;
         const w = DIVW[n], cn = NEWTON[n];
         for (let i = 0; i < M; i++) {
           const a0 = F[0][i];
@@ -499,6 +505,54 @@ export function refParticles(sys, t0, particles, t1, { sampleTimes = [], rtol = 
   const res = refPropagate(gms, state, t0, t1, { rtol, sampleTimes });
   return { ids: base.ids, nb, byId: base.byId, gms, t0, t1, start: state, samples: res.samples, end: res.state, steps: res.steps };
 }
+// --- a rocket: powered flight of a test particle (group 16f, finite burns). Written by the verification agent from the
+// rocket equation alone; nothing about how the game integrates thrust was read (only what its engines report per step).
+/**
+ * Thrust acceleration of entry k for a list of burns, as an extraAcc hook for refPropagate. A burn is
+ *   { t0, t1, F: thrust (N), ve: exhaust speed (m/s), m0: mass at t0 (kg), dir: [3] direction (fixed, inertial) }
+ * and acts on [t0, t1): acceleration F / m(t) along dir, m(t) = m0 - (F / ve)(t - t0) (constant thrust and exhaust
+ * speed, so the constant mass flow F / ve). Burns must be in time order and not overlap.
+ */
+export function rocketAcc(burns, k) {
+  const list = burns.map(b => { const n = Math.hypot(b.dir[0], b.dir[1], b.dir[2]); return { ...b, mdot: b.F / b.ve, u: [b.dir[0] / n, b.dir[1] / n, b.dir[2] / n] }; });
+  for (let i = 0; i < list.length; i++) {
+    const b = list[i];
+    if (!(b.t1 > b.t0) || !(b.F >= 0) || !(b.ve > 0) || !(b.m0 > 0)) throw new Error('rocketAcc: bad burn ' + i);
+    if (i && b.t0 < list[i - 1].t1) throw new Error('rocketAcc: burns overlap or are out of order at ' + i);
+    if (!(b.m0 - b.mdot * (b.t1 - b.t0) > 0)) throw new Error('rocketAcc: burn ' + i + ' burns more than the whole mass');
+  }
+  return (t, pos, acc) => {
+    let lo = 0, hi = list.length - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1, b = list[mid];
+      if (t < b.t0) hi = mid - 1;
+      else if (t >= b.t1) lo = mid + 1;
+      else { const a = b.F / (b.m0 - b.mdot * (t - b.t0)); acc[3 * k] += a * b.u[0]; acc[3 * k + 1] += a * b.u[1]; acc[3 * k + 2] += a * b.u[2]; return; }
+    }
+  };
+}
+/**
+ * A rocket in the whole C1 system: a massless test particle (it pulls on no body) that also feels its thrust
+ * (rocketAcc). start: { body, r, v } at t0, relative to that body's centre (non-rotating); burns as for rocketAcc, inside
+ * [t0, t1]. Every burn start and end is made a step boundary, so no IAS15 step straddles a jump in the thrust; inside a
+ * burn the force is smooth (1 / m(t)). opts: { sampleTimes, rtol (default 1e-12) }. Returns as refParticles (the rocket
+ * is entry nb), with samples only at the sampleTimes asked for.
+ */
+export function refPowered(sys, t0, start, burns, t1, { sampleTimes = [], rtol = 1e-12 } = {}) {
+  if (!(t1 >= t0)) throw new Error('refPowered: forward in time only');
+  const base = refSystemAt(sys, t0, { rtol });
+  const nb = base.ids.length, j = base.byId[start.body];
+  if (j === undefined) throw new Error('refPowered: unknown body ' + start.body);
+  const gms = Float64Array.from([...base.gms, 0]);
+  const state = new Float64Array(6 * (nb + 1));
+  state.set(base.state);
+  for (let c = 0; c < 3; c++) { state[6 * nb + c] = base.state[6 * j + c] + start.r[c]; state[6 * nb + 3 + c] = base.state[6 * j + 3 + c] + start.v[c]; }
+  for (const b of burns) if (b.t0 < t0 || b.t1 > t1) throw new Error('refPowered: burn outside [t0, t1]');
+  const asked = new Set(sampleTimes);
+  const times = [...new Set([...sampleTimes, ...burns.flatMap(b => [b.t0, b.t1])])].filter(t => t >= t0 && t <= t1);
+  const res = refPropagate(gms, state, t0, t1, { rtol, sampleTimes: times, extraAcc: rocketAcc(burns, nb) });
+  return { ids: base.ids, nb, byId: base.byId, gms, t0, t1, start: state, samples: res.samples.filter(s => asked.has(s.t)), end: res.state, steps: res.steps };
+}
 /** Global (barycentric) state [x,y,z,vx,vy,vz] of entry i of a state array. */
 export const refGlobal = (state, i) => Array.from(state.slice(6 * i, 6 * i + 6));
 /** State of entry i relative to body index j (non-rotating): { r, v }. */
@@ -756,6 +810,63 @@ function selftest() {
     const { out } = runCR3BP([...Lp.L4, 0, 0, 0], 50, 200);
     let d = 0; for (const o of out) d = Math.max(d, vnorm(vsub(o.rot.slice(0, 3), Lp.L4)));
     check('particle exactly at L4, 50 periods: max distance from L4', d, 1e-9);
+  }
+  // --- powered flight (rocketAcc through refPropagate), group 16f
+  {
+    // (1) free space, two burns in different directions with a coast between: closed form. During a burn of constant
+    // thrust F and exhaust speed ve from mass m0 (mass flow k = F / ve), after time s: m = m0 - k s,
+    //   v = v0 + ve ln(m0 / m) u,   x = x0 + v0 s + ve (s - (m / k) ln(m0 / m)) u   (the integral of the first).
+    const burns = [
+      { t0: 10, t1: 70, F: 65000, ve: 3100, m0: 3560, dir: [1, 0, 0] },
+      { t0: 100, t1: 130.5, F: 20000, ve: 2900, m0: 2000, dir: [0.3, -0.4, 0.5] },
+    ];
+    let x = [0, 0, 0], v = [5, -7, 1], tc = 0;
+    const coast = tt => { x = x.map((q, c) => q + v[c] * (tt - tc)); tc = tt; };
+    for (const b of burns) {
+      coast(b.t0);
+      const n = Math.hypot(...b.dir), u = b.dir.map(q => q / n), k = b.F / b.ve, s = b.t1 - b.t0, m = b.m0 - k * s, L = Math.log(b.m0 / m);
+      x = x.map((q, c) => q + v[c] * s + b.ve * (s - (m / k) * L) * u[c]);
+      v = v.map((q, c) => q + b.ve * L * u[c]);
+      tc = b.t1;
+    }
+    coast(160);
+    const res = refPropagate([0], Float64Array.from([0, 0, 0, 5, -7, 1]), 0, 160, { rtol: 1e-12, sampleTimes: burns.flatMap(b => [b.t0, b.t1]), extraAcc: rocketAcc(burns, 0) });
+    const xe = st6(res.state, 0);
+    check('rocket in free space, 2 burns + coasts, 160 s: position vs closed form (m)', vnorm(vsub(xe.slice(0, 3), x)), 1e-6, `|x| ${vnorm(x).toExponential(2)} m`);
+    check('  velocity vs closed form (m/s)', vnorm(vsub(xe.slice(3), v)), 1e-9, `|v| ${vnorm(v).toExponential(2)} m/s`);
+    // the same two burns cut into 0.02 s pieces, each with the mass it starts with (as group 16f feeds a burn recorded
+    // frame by frame): every piece is a step boundary, so this exercises thousands of clipped steps
+    const pieces = [];
+    for (const b of burns) {
+      const k = b.F / b.ve, nP = Math.round((b.t1 - b.t0) / 0.02);
+      for (let i = 0; i < nP; i++) { const a = b.t0 + (b.t1 - b.t0) * i / nP, e = b.t0 + (b.t1 - b.t0) * (i + 1) / nP; pieces.push({ ...b, t0: a, t1: e, m0: b.m0 - k * (a - b.t0) }); }
+    }
+    const res2 = refPropagate([0], Float64Array.from([0, 0, 0, 5, -7, 1]), 0, 160, { rtol: 1e-12, sampleTimes: pieces.flatMap(b => [b.t0, b.t1]).filter((t, i, a) => a.indexOf(t) === i), extraAcc: rocketAcc(pieces, 0) });
+    const xp = st6(res2.state, 0);
+    check(`  same burns as ${pieces.length} pieces of 0.02 s: position vs closed form (m)`, vnorm(vsub(xp.slice(0, 3), x)), 1e-6);
+    check('  same, velocity (m/s)', vnorm(vsub(xp.slice(3), v)), 1e-9);
+  }
+  {
+    // (2) a burn in orbit (central mass at rest, particle massless) against ref.mjs's extrapolation integrator, which
+    // integrates the same equations piecewise (coast, burn, coast) with its own method: x'' = -mu x / |x|^3 + a_thrust.
+    const mu = 3.5e14, r0 = 7.0e6, vc = Math.sqrt(mu / r0);
+    const b = { t0: 200, t1: 245.3, F: 65000, ve: 3138.2, m0: 3560, dir: [-0.2, 0.1, -1] };
+    const t1 = 2400;
+    const y = Float64Array.from([r0, 0, 0, 0, 0, -vc]);
+    const n = Math.hypot(...b.dir), u = b.dir.map(q => q / n), k = b.F / b.ve;
+    const der = thrust => (t, s, o) => {
+      const r3 = Math.pow(s[0] * s[0] + s[1] * s[1] + s[2] * s[2], 1.5);
+      const a = thrust ? b.F / (b.m0 - k * (t - b.t0)) : 0;
+      o[0] = s[3]; o[1] = s[4]; o[2] = s[5];
+      for (let c = 0; c < 3; c++) o[3 + c] = -mu * s[c] / r3 + a * u[c];
+    };
+    integrate(der(false), y, 0, b.t0, { rtol: 1e-14 });
+    integrate(der(true), y, b.t0, b.t1, { rtol: 1e-14 });
+    integrate(der(false), y, b.t1, t1, { rtol: 1e-14 });
+    const res = refPropagate([mu, 0], Float64Array.from([0, 0, 0, 0, 0, 0, r0, 0, 0, 0, 0, -vc]), 0, t1, { rtol: 1e-12, sampleTimes: [b.t0, b.t1], extraAcc: rocketAcc([b], 1) });
+    const p = st6(res.state, 1);
+    check('rocket in orbit, 45 s burn then 36 min coast: IAS15 vs ref.mjs extrapolation, position (m)', vnorm(vsub(p.slice(0, 3), Array.from(y.slice(0, 3)))), 1e-3);
+    check('  velocity (m/s)', vnorm(vsub(p.slice(3), Array.from(y.slice(3)))), 1e-6);
   }
   console.log(fails ? `\n${fails} FAILED` : '\nall self-tests passed');
   return fails;

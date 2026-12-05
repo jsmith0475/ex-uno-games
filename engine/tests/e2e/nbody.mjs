@@ -156,13 +156,25 @@ try {
   const panel = await E(() => ({ shown: !document.querySelector('[data-map="node-panel"]').classList.contains('sw-hidden'), refine: !document.querySelector('[data-map="refine-node"]').classList.contains('sw-hidden'), result: document.querySelector('.map-node .map-node-result').textContent }));
   ok(panel.shown && panel.refine, 'the node panel shows a Refine node button');
   ok(/^After burn: /.test(panel.result), 'the panel gives the result of the burn: ' + panel.result);
+  const pv = d.nbody.previews && d.nbody.previews[0];
+  ok(pv && (pv.flown === true ? pv.burnStart < pv.burnEnd && !/instant burn/.test(panel.result) : pv.flown === false && /preview: instant burn/.test(panel.result)),
+    `the preview starts where the burn ends as the autopilot flies it, or says it is an instant burn (${JSON.stringify(pv)}, ${(+d.nbody.previewMs).toFixed(1)} ms)`);
+  { // B2: the preview is kept while nothing changes (not recomputed each frame)
+    const n0 = d.nbody.previewComputes;
+    await page.waitForTimeout(3000);
+    const n1 = (await mapDbg()).nbody.previewComputes;
+    ok(n1 === n0, `the node preview is cached: ${n0} → ${n1} computations over 3 s`);
+  }
   await E(() => window.__sw.app.flight.map.setView({ dist: 6e7, pitch: 1.1 }));
   await page.waitForTimeout(1200);
   await shot('06-map-node-preview');
   const before = await E(() => JSON.stringify(window.__sw.world.active.nodes));
+  const tClick = Date.now();
   await page.click('[data-map="refine-node"]');
+  const tClicked = Date.now();
   await page.waitForFunction(() => { const n = document.querySelector('[data-map="refine-result"]'); return n && n.textContent.length > 0; }, null, { timeout: 600000 });
   const rf = await E(() => ({ msg: document.querySelector('[data-map="refine-result"]').textContent, st: window.__sw.app.flight.map.debug().nbody.refine, nodes: window.__sw.world.active.nodes.map(n => n.dv) }));
+  console.log(`  refine: click ${((tClicked - tClick) / 1000).toFixed(1)} s, then ${((Date.now() - tClicked) / 1000).toFixed(1)} s to the message; the refine itself ${rf.st && rf.st.ms} ms (${rf.st && rf.st.evaluations} propagations, burn ${rf.st && rf.st.burn})`);
   ok(/^(Converged in \d+ iterations?|Did not converge)/.test(rf.msg), 'Refine node reports what happened: "' + rf.msg + '"');
   ok(rf.st && (rf.st.converged ? /^Converged/.test(rf.msg) : /^Did not converge/.test(rf.msg)), 'and never claims a success it did not reach (' + JSON.stringify(rf.st) + ')');
   ok(rf.nodes.length === 1 && Object.values(rf.nodes[0]).every(Number.isFinite), 'the node is still there with a finite burn (before ' + before + ', after ' + JSON.stringify(rf.nodes) + ')');
