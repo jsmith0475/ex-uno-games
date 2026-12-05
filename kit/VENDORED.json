@@ -1,0 +1,33 @@
+{
+  "source": "github.com/jsmith0475/Starwright",
+  "commit": "c553e46",
+  "path": "kit/",
+  "note": "Vendored unchanged. Change the kit in Starwright, then re-vendor; do not edit here.",
+  "files": {
+    "kit/README.md": "57877e57471e430661f3f52ae6ef2ec735dc17cfe6d7024ebcac222aa40dfa81",
+    "kit/css/cards.css": "b6db8f6788294721b8eda03d067d12381b173dc94c61a4ee943c4d910ddf3955",
+    "kit/css/console.css": "44010d4a9dd05ca1aeee7ee9f034b38c683d46fdfce16b9455da07719af2137d",
+    "kit/css/gallery.css": "9c43d3cf88b98825691be1a198d801e8c9f04302cfe7c367e8c3d5b79ad93105",
+    "kit/css/kit.css": "441d5570723b68e744b2d813cb83bc124b44f5a2ef78a223babff77a6b594160",
+    "kit/css/map.css": "e2aa57e00689a5a03d04dbd588b02d3d4bf1c3b0146559c56472dd30a52e834d",
+    "kit/index.html": "b5e4e55c472ea75c5566864b8d89743b0f7fc3cad49bf39b17e16b0e9d493d3b",
+    "kit/js/console.js": "4166012009d503d5a8db220b34e5d857edd3fe5194e2f2b1ec2bcb1983e8c052",
+    "kit/js/dom.js": "fc0a8340ff81da694acc92d3d5b2942caaca6b287c2fe4db94cb88c25d8d69e2",
+    "kit/js/filepanel.js": "5ee8fa24df50ae9aab8608f5fd1ac592faae0b026864a1d6f9680d24664f3303",
+    "kit/js/gallery.js": "5e902d5abb08eb9a6ad1f9d8e2c88a285a53e11328ba2585c546349708fc7c0c",
+    "kit/js/globe.js": "ab50237e4e3e8a701232390e68624a2306840b696dc1120c1f96d4050fe52d17",
+    "kit/js/hudlines.js": "ee9089fcd50339dd2bdefae0fb58b125021fe72f0cca8334e92b3e16ab8d7cc8",
+    "kit/js/mapview.js": "50edf631032cd2aa3aa5d57f63be8dce8c559782f34dbab961fde6087cb7a8be",
+    "kit/js/people.js": "0a0d3f7bf54e4da32e1b62fb1fc35d971a75697f611d1ad3fd4a955f3f3f2602",
+    "kit/js/personcard.js": "3fb217ee7d487c2e74d3cdce6c0d51f947eb6b1f890128716b715cc704e88484",
+    "kit/js/rng.js": "02ed57c5ad23b91f547a8f571bbed843906cab01802036f211d187f0ff739be9",
+    "kit/js/theme.js": "5dd259cfb560cc4ac8041e8f490e7c0de93dd64dfc8b4c7aeb7b76323683afac",
+    "kit/js/wheel.js": "fd4e413e52413d8f3b218dd4dab2b8638d1e4590f18ef70aea4b48b249bf8a04",
+    "kit/themes/daylight.js": "2957909575155b07a853962b56f61877d9097a8539de24e11e17528127ee8353",
+    "kit/themes/plain.js": "be21578e3a7c48d788cdccbf8578798620ac64a89cd0655f38a11515c5663fc1"
+  },
+  "localChanges": [
+    "kit/js/mapview.js: setOrbits/setSites for the game map",
+    "kit/js/console.js: consoleScreen takes opts.mapData, so the console shows the real lift sites"
+  ]
+}

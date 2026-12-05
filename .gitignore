@@ -1,0 +1,15 @@
+# Build output and local tooling
+.build/
+node_modules/
+scratch/
+*.tgz
+*.tgz.part*
+.DS_Store
+
+# Test output (screenshots, reports)
+engine/tests/out/
+tests/out/
+
+# Starwright's marketing media is not used at run or test time; only media/flora/ is
+engine/media/*
+!engine/media/flora/

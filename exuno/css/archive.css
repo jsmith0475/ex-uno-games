@@ -1,0 +1,157 @@
+/* The Noah Protocol: extra paint for the "Ex Uno archive" theme (exuno/theme/archive.js).
+   Load after the kit's style sheets and fonts.css. Every rule is scoped to the theme root
+   [data-kit-theme="exuno-archive"], so other themes are untouched.
+
+   Rules for this file (tests/unit/exuno_theme.test.js checks them):
+   - paint only: no widths, heights, grid, position, offsets, margins, padding or display on kit (.k-*) elements;
+   - colours only through var(--k-*) set by themeVars(), mixed with color-mix() where a tint is needed;
+   - no words in CSS: content is always empty, the page renders any words (e.g. inside .x-classbar);
+   - motion is short and stops under prefers-reduced-motion.
+
+   What it adds:
+   - a sparse starfield and a cold top-light on the page ground (radial gradients);
+   - faint scanlines and film grain over everything (a fixed, click-through overlay on the theme root);
+   - HUD tick rules with a slash group on panel heads; glow on accent lines, brackets and the selected row;
+   - .x-ring       decorative concentric ring motif with ticks (page code sizes the element);
+   - .x-classbar   top classification strip with hazard slashes at both ends (page code writes its words). */
+
+/* ---- ground: starfield and cold top-light ---- */
+[data-kit-theme="exuno-archive"][data-kit-theme] {
+  background-color: var(--k-bg);
+  background-image:
+    radial-gradient(1px 1px at 12% 18%, color-mix(in srgb, var(--k-text) 70%, transparent) 50%, transparent 100%),
+    radial-gradient(1px 1px at 37% 72%, color-mix(in srgb, var(--k-text) 45%, transparent) 50%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 64% 31%, color-mix(in srgb, var(--k-accent) 60%, transparent) 50%, transparent 100%),
+    radial-gradient(1px 1px at 81% 84%, color-mix(in srgb, var(--k-text) 55%, transparent) 50%, transparent 100%),
+    radial-gradient(1px 1px at 23% 53%, color-mix(in srgb, var(--k-text) 35%, transparent) 50%, transparent 100%),
+    radial-gradient(1px 1px at 92% 9%, color-mix(in srgb, var(--k-text) 50%, transparent) 50%, transparent 100%),
+    radial-gradient(1px 1px at 52% 94%, color-mix(in srgb, var(--k-accent) 40%, transparent) 50%, transparent 100%),
+    radial-gradient(ellipse 120% 60% at 50% -10%, color-mix(in srgb, var(--k-line-faint) 55%, transparent), transparent 70%);
+  background-size: 311px 293px, 311px 293px, 311px 293px, 311px 293px, 197px 211px, 197px 211px, 197px 211px, 100% 100%;
+  background-repeat: repeat, repeat, repeat, repeat, repeat, repeat, repeat, no-repeat;
+  background-attachment: fixed;
+  scrollbar-color: var(--k-line) var(--k-surface);
+}
+[data-kit-theme="exuno-archive"] ::selection { background: var(--k-accent); color: var(--k-on-accent); }
+
+/* ---- film: scanlines and grain, a click-through overlay that takes no room in the layout ---- */
+[data-kit-theme="exuno-archive"]::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 100;
+  opacity: 0.55;
+  background-image:
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--k-bg) 22%, transparent) 0 1px, transparent 1px 3px),
+    repeating-radial-gradient(circle at 17% 31%, color-mix(in srgb, var(--k-text) 5%, transparent) 0 1px, transparent 1px 3px),
+    repeating-radial-gradient(circle at 71% 63%, color-mix(in srgb, var(--k-text) 4%, transparent) 0 1px, transparent 1px 5px),
+    repeating-radial-gradient(circle at 43% 87%, color-mix(in srgb, var(--k-bg) 8%, transparent) 0 1px, transparent 1px 7px);
+  background-size: 100% 3px, 7px 7px, 11px 11px, 13px 13px;
+  animation: x-grain 0.5s steps(3) infinite;
+}
+@keyframes x-grain {
+  0% { background-position: 0 0, 0 0, 0 0, 0 0; }
+  33% { background-position: 0 1px, 3px 2px, -4px 5px, 6px -3px; }
+  66% { background-position: 0 2px, -2px 4px, 5px -2px, -3px 6px; }
+  100% { background-position: 0 0, 0 0, 0 0, 0 0; }
+}
+
+/* ---- panels: cyan left rule with a glow, glowing brackets, a cold wash from the top ---- */
+[data-kit-theme="exuno-archive"] .k-panel {
+  border-left-color: var(--k-accent);
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--k-surface-raised) 45%, transparent), transparent 140px);
+  box-shadow: -1px 0 10px -3px color-mix(in srgb, var(--k-accent) 70%, transparent);
+}
+[data-kit-theme="exuno-archive"] .k-panel::before,
+[data-kit-theme="exuno-archive"] .k-panel::after,
+[data-kit-theme="exuno-archive"] .k-framed::before,
+[data-kit-theme="exuno-archive"] .k-framed::after {
+  border-color: var(--k-accent);
+  filter: drop-shadow(0 0 2px color-mix(in srgb, var(--k-accent) 80%, transparent));
+}
+
+/* HUD rule along the foot of each panel head: fine ticks, a long hairline, and a group of slashes at the right */
+[data-kit-theme="exuno-archive"] .k-panel-head {
+  background-image:
+    repeating-linear-gradient(-60deg, var(--k-accent) 0 1.5px, transparent 1.5px 6px),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--k-line) 80%, transparent) 0 1px, transparent 1px 10px),
+    linear-gradient(90deg, var(--k-line-faint), var(--k-line-faint));
+  background-size: 34px 7px, 100% 4px, 100% 1px;
+  background-position: right 6px bottom 3px, left bottom 1px, left bottom;
+  background-repeat: no-repeat;
+}
+[data-kit-theme="exuno-archive"] .k-panel-head h1,
+[data-kit-theme="exuno-archive"] .k-panel-head h2,
+[data-kit-theme="exuno-archive"] .k-panel-head h3,
+[data-kit-theme="exuno-archive"] .k-console-head h1 {
+  text-shadow: 0 0 12px color-mix(in srgb, var(--k-accent) 35%, transparent);
+}
+
+/* ---- accent lines and controls ---- */
+[data-kit-theme="exuno-archive"] .k-accent { text-shadow: 0 0 8px color-mix(in srgb, var(--k-accent) 45%, transparent); }
+[data-kit-theme="exuno-archive"] .k-row[aria-selected="true"] {
+  box-shadow: inset var(--k-bold) 0 0 var(--k-accent), inset 14px 0 14px -12px color-mix(in srgb, var(--k-accent) 55%, transparent);
+}
+[data-kit-theme="exuno-archive"] .k-btn:hover { border-color: var(--k-accent); }
+[data-kit-theme="exuno-archive"] .k-btn.primary,
+[data-kit-theme="exuno-archive"] .k-btn[aria-pressed="true"] {
+  box-shadow: 0 0 10px -2px color-mix(in srgb, var(--k-accent) 70%, transparent);
+}
+[data-kit-theme="exuno-archive"] .k-chip[data-tone="alert"] {
+  box-shadow: 0 0 8px -3px color-mix(in srgb, var(--k-alert) 80%, transparent);
+}
+[data-kit-theme="exuno-archive"] .k-scale-mark polygon,
+[data-kit-theme="exuno-archive"] .k-gauge-fill {
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--k-accent) 60%, transparent));
+}
+[data-kit-theme="exuno-archive"] .k-map-stage {
+  background-image: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--k-line-faint) 45%, transparent), transparent 65%);
+}
+
+/* ---- .x-ring: decorative ring motif (rings, a tick ring and a cut arc). Page code gives it a size. ---- */
+[data-kit-theme="exuno-archive"] .x-ring {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: var(--k-thin) solid color-mix(in srgb, var(--k-accent) 70%, transparent);
+  box-shadow: 0 0 14px -4px color-mix(in srgb, var(--k-accent) 70%, transparent),
+    inset 0 0 14px -6px color-mix(in srgb, var(--k-accent) 60%, transparent);
+  background-image:
+    radial-gradient(circle, transparent 0 61%, color-mix(in srgb, var(--k-accent) 55%, transparent) 61.5% 62.2%, transparent 62.7%),
+    radial-gradient(circle, transparent 0 79%, var(--k-line) 79.4% 80%, transparent 80.4%),
+    repeating-conic-gradient(color-mix(in srgb, var(--k-accent) 75%, transparent) 0 0.6deg, transparent 0.6deg 10deg),
+    conic-gradient(from 210deg, var(--k-alert) 0 24deg, transparent 24deg);
+  -webkit-mask: radial-gradient(circle, transparent 0 40%, var(--k-bg) 40.5%);
+  mask: radial-gradient(circle, transparent 0 40%, var(--k-bg) 40.5%);
+  pointer-events: none;
+}
+
+/* ---- .x-classbar: classification strip across the top; words come from page code ---- */
+[data-kit-theme="exuno-archive"] .x-classbar {
+  display: block;
+  padding: 2px 56px;
+  text-align: center;
+  font-family: var(--k-font-mono);
+  font-size: calc(var(--k-size) * 0.8);
+  letter-spacing: calc(var(--k-label-tracking) * 1.25);
+  text-transform: uppercase;
+  color: var(--k-alert);
+  background-color: var(--k-bg);
+  background-image:
+    repeating-linear-gradient(-45deg, var(--k-alert) 0 3px, transparent 3px 8px),
+    repeating-linear-gradient(-45deg, var(--k-alert) 0 3px, transparent 3px 8px);
+  background-size: 40px 100%, 40px 100%;
+  background-position: left center, right center;
+  background-repeat: no-repeat;
+  border-top: var(--k-hair) solid var(--k-alert);
+  border-bottom: var(--k-hair) solid var(--k-alert);
+  box-shadow: 0 0 12px -4px color-mix(in srgb, var(--k-alert) 70%, transparent);
+}
+
+/* ---- reduced motion: no grain flicker, no transitions ---- */
+@media (prefers-reduced-motion: reduce) {
+  [data-kit-theme="exuno-archive"]::after { animation: none; }
+  [data-kit-theme="exuno-archive"] *, [data-kit-theme="exuno-archive"] *::before, [data-kit-theme="exuno-archive"] *::after {
+    animation: none !important; transition: none !important;
+  }
+}
