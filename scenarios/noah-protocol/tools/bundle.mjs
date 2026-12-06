@@ -14,6 +14,7 @@ const ALLOWED = ['kit', 'world', 'scenarios/noah-protocol'].map(d => path.join(R
 const IMPORT = /^import\s+(?:\{([^}]*)\}|(\w+))\s+from\s+'(\.[^']+)';\s*$/;
 export const PAGES = {
   console: { dir: 'scenarios/noah-protocol', entry: 'ui/app.js', start: 'startNoahGame', mount: 'np', out: '.build/noah-protocol-game/index.html' },
+  lifts: { dir: 'scenarios/noah-protocol/lifts', entry: 'ui/lifts-app.js', start: 'startLifts', mount: 'lifts', out: '.build/noah-protocol-lifts/index.html' },
   desk: { dir: 'scenarios/noah-protocol/desk', entry: 'ui/desk-app.js', start: 'startDesk', mount: 'desk', out: '.build/noah-protocol-desk/index.html' },
 };
 

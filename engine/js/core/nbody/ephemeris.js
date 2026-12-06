@@ -12,7 +12,7 @@
 // differences directly (identical maths, less round-off).
 import { NBody, accelerations, splitMasses, DEFAULT_SCHEME } from './integrator.js';
 
-const FORMAT = 'starwright-nbody-ephemeris';
+const FORMAT = 'exuno-np-nbody-ephemeris';
 
 /**
  * Integrate `sys` ({ ids, parents, gms, state, t? } as returned by systemFromDefs) and sample every body.

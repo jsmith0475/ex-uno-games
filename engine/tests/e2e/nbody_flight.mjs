@@ -53,7 +53,7 @@ console.log(`browser: ${browserKind} ${browserVersion}, deviceScaleFactor 1, 144
 
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
 // fresh profile; the only thing seeded is the What's New "seen" key, so its pop-up stays out of the way (as nbody.mjs does)
-await ctx.addInitScript(id => { if (!sessionStorage.getItem('__seeded')) { localStorage.setItem('starwright.whatsnew.v1', id); sessionStorage.setItem('__seeded', '1'); } }, WHATSNEW_LATEST);
+await ctx.addInitScript(id => { if (!sessionStorage.getItem('__seeded')) { localStorage.setItem('exuno-np.whatsnew.v1', id); sessionStorage.setItem('__seeded', '1'); } }, WHATSNEW_LATEST);
 const page = await ctx.newPage();
 page.setDefaultTimeout(240000);
 await page.addInitScript(() => { window.__toastLog = []; const start = () => new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { const list = n.matches && n.matches('.sw-toast') ? [n] : [...n.querySelectorAll('.sw-toast')]; for (const t of list) window.__toastLog.push(t.textContent); } }).observe(document.documentElement, { childList: true, subtree: true }); if (document.documentElement) start(); else document.addEventListener('DOMContentLoaded', start); });
@@ -172,7 +172,7 @@ try {
   let tStage = Date.now();
   await page.goto(server.url + '?gravity=nbody&fps=1', { timeout: 240000 });
   await page.waitForFunction(() => document.body.dataset.ready === '1' && window.__sw && window.__sw.app && window.__sw.app.currentName === 'title', null, { timeout: 240000 });
-  ok(await E(() => !localStorage.getItem('starwright.save.v1')), 'fresh profile: no saved game');
+  ok(await E(() => !localStorage.getItem('exuno-np.save.v1')), 'fresh profile: no saved game');
   await shot('01-title');
   await page.click('.sw-menu [data-action="new"]');
   await page.waitForSelector('[data-role="gravity"] [data-gravity="nbody"]');
@@ -182,7 +182,7 @@ try {
   await shot('02-new-game-dialog');
   await page.click('.sw-modal-buttons [data-value="start"]');
   await waitScreen('hub');
-  const car = await E(() => ({ g: window.__sw.app.career.gravity, mode: window.__sw.app.career.mode, saved: JSON.parse(localStorage.getItem('starwright.save.v1') || '{}').gravity }));
+  const car = await E(() => ({ g: window.__sw.app.career.gravity, mode: window.__sw.app.career.mode, saved: JSON.parse(localStorage.getItem('exuno-np.save.v1') || '{}').gravity }));
   step('New Game with Gravity = N-body (sandbox)', car.g === 'nbody' && car.saved === 'nbody', 'game control (clicks in the New Game dialog)', `dialog shows ${dlg.on.join()}, "${dlg.note}"; career.gravity=${car.g}, save gravity=${car.saved}, mode=${car.mode}`);
   await fps('hub');
   await shot('03-hub');

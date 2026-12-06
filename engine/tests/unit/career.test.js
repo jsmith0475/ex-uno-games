@@ -98,8 +98,8 @@ test('save/load round trip', () => {
   c.settings.invertPitch = true;
   c.ut = 999;
   assert.equal(c.save(st), true);
-  assert.ok(st._map.has('starwright.save.v1'));
-  assert.equal(SAVE_KEY, 'starwright.save.v1');
+  assert.ok(st._map.has('exuno-np.save.v1'));
+  assert.equal(SAVE_KEY, 'exuno-np.save.v1');
   assert.equal(Career.hasSave(st), true);
 
   const d = Career.load(st);

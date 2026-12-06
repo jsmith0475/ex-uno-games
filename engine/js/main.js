@@ -39,7 +39,7 @@ import { perf } from './perf.js';
 const BG_COLOR = 0x0b0f14;
 // 0.856 of a Verda day (19,800 s): the sun is about 38° up in the east over the space centre and climbing.
 export const NEW_GAME_UT = 16950;
-const SETTINGS_KEY = 'starwright.settings.v1';
+const SETTINGS_KEY = 'exuno-np.settings.v1';
 const DEFAULT_SETTINGS = { musicVolume: 0.5, sfxVolume: 0.8, invertPitch: false, showHints: true,
   realHeat: false,                           // heating at its physical strength (TUNING.HEAT_SCALE = 1, docs/HEATING.md); off = the game's declared scale
   structFail: true,                          // structural failures: overloaded joints break (TUNING.STRUCT_FAIL, docs/STRUCTURE.md); off = loads are shown, nothing breaks
@@ -52,7 +52,7 @@ const NEEDS_CAREER = new Set(['hub', 'builder', 'flight', 'tracking', 'research'
 // Has this browser run Starwright before? Read now, before anything is stored: starting up writes the settings.
 // (What's New, js/ui/whatsnew.js, does not interrupt a first visit.)
 const FIRST_VISIT = (() => {
-  try { for (let i = 0; i < localStorage.length; i++) if ((localStorage.key(i) || '').startsWith('starwright.')) return false; } catch { /* storage switched off */ }
+  try { for (let i = 0; i < localStorage.length; i++) if ((localStorage.key(i) || '').startsWith('exuno-np.')) return false; } catch { /* storage switched off */ }
   return true;
 })();
 
@@ -255,7 +255,7 @@ const app = {
 
   /** `to` (optional): the screen to open instead of the Flight Center, with `params` (the title menu's Missions entry). */
   newGame(mode, { to = null, params = null } = {}) {
-    try { localStorage.removeItem('starwright.quicksave.v1'); } catch { /* private mode */ }   // quicksaves belong to the game they were made in
+    try { localStorage.removeItem('exuno-np.quicksave.v1'); } catch { /* private mode */ }   // quicksaves belong to the game they were made in
     app.career = app.Career.newGame(mode);
     // A new program opens in mid-morning: at ut 0 the sun stands exactly over the pad and nothing casts a shadow.
     // (Saved games keep their own clock; only the first day of a new one is shifted.)
@@ -278,8 +278,8 @@ const app = {
   deleteSave() {
     try {
       if (app.Career.deleteSave) app.Career.deleteSave();
-      else localStorage.removeItem('starwright.save.v1');
-      localStorage.removeItem('starwright.quicksave.v1');
+      else localStorage.removeItem('exuno-np.save.v1');
+      localStorage.removeItem('exuno-np.quicksave.v1');
     } catch (err) { console.warn('[starwright] delete save failed:', err); }
     app.career = null; app.world = null;
   },
@@ -514,8 +514,12 @@ async function boot() {
   try { (await import('./ui/whatsnew.js')).installWhatsNew(app); } catch (err) { console.warn("What's New not available:", err && err.message); }
   // Demo tour (js/ui/demo.js): optional, adds app.demo; ?demo=1 in the address starts it once the title is up.
   try { (await import('./ui/demo.js')).installDemo(app); } catch (err) { console.warn('Demo tour not available:', err && err.message); }
+  // The Noah Protocol (js/np/np.js): optional; ?np=<lift> in the address starts that lift instead of the title menu.
+  try { (await import('./np/np.js')).installNp(app); } catch (err) { console.warn('Noah Protocol layer not available:', err && err.message); }
   await app.goto('title');
+  if (app.np) { try { await app.np.start(); } catch (err) { console.error('[np] could not start the lift:', err); } }
   document.body.dataset.ready = '1';
+  if (app.np) return;
   if (app.perf && app.perf.auto) app.perf.runBenchmark(app.perf.auto);
   else if (app.demo && app.demo.auto) app.demo.start(app.demo.auto);
   else if (app.whatsNew) app.whatsNew.auto();      // a returning player sees what was added since their last visit, once

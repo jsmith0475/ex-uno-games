@@ -162,7 +162,7 @@ export function createBenchmark(app, api, opts = {}) {
   const DEMO_OF = { centre: 'centre', builder: 'build', pad: 'launch', ascent: 'launch / orbit', orbit: 'orbit', map: 'map', pell: 'landing', plane: 'plane', reentry: 'reentry', rover: 'rover', docking: 'docking', tracking: 'tracking' };
 
   // ------------------------------------------------------------------ sandbox
-  const ownKeys = () => { const ks = new Set(); try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('starwright.')) ks.add(k); } } catch { /* no storage */ } return [...ks]; };
+  const ownKeys = () => { const ks = new Set(); try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('exuno-np.')) ks.add(k); } } catch { /* no storage */ } return [...ks]; };
   function snapshot() { const s = {}; for (const k of ownKeys()) { try { s[k] = localStorage.getItem(k); } catch { /* skip */ } } return s; }
   function restore(s) {
     if (!s) return;

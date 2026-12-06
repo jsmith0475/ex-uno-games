@@ -30,7 +30,7 @@ const browser = await chromium.launch({ args: CHROMIUM_ARGS });
 async function newPage(width = 1440, height = 900, storage = null) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
   // a seeded save makes this a returning player: mark What's New as seen, so its pop-up (tests/e2e/whatsnew.mjs) stays out of the way
-  if (storage) storage = { 'starwright.whatsnew.v1': WHATSNEW_LATEST, ...storage };
+  if (storage) storage = { 'exuno-np.whatsnew.v1': WHATSNEW_LATEST, ...storage };
   if (storage) await ctx.addInitScript(s => { if (!sessionStorage.getItem('__seeded')) { for (const k in s) localStorage.setItem(k, s[k]); sessionStorage.setItem('__seeded', '1'); } }, storage);
   const page = await ctx.newPage();
   page.setDefaultTimeout(180000);            // software GL on a busy machine: a single frame can take seconds
@@ -954,7 +954,7 @@ async function tracking() {
   await shot(page, '62-terminate-confirm', 300);
   await page.click('.sw-modal .sw-btn.danger');
   await page.waitForFunction(() => document.querySelectorAll('.trk-item').length === 1);
-  const afterT = await E(page, () => ({ n: window.__sw.career.flightState.vessels.length, assigned: window.__sw.career.roster.filter(r => r.status === 'assigned').length, saved: JSON.parse(localStorage.getItem('starwright.save.v1')).flightState.vessels.length }));
+  const afterT = await E(page, () => ({ n: window.__sw.career.flightState.vessels.length, assigned: window.__sw.career.roster.filter(r => r.status === 'assigned').length, saved: JSON.parse(localStorage.getItem('exuno-np.save.v1')).flightState.vessels.length }));
   ok(afterT.n === 1 && afterT.saved === 1 && afterT.assigned === crewBefore - 1, 'terminating removes the vessel from the saved flight state and frees its crew');
   // fly the other
   ok(await page.locator('.trk-item.active', { hasText: 'Skylark II' }).count() === 1, 'the remaining vessel is selected after the other is terminated');
@@ -1284,10 +1284,10 @@ async function robust() {
   }
   // ---- broken saves must not brick the title screen
   const cases = {
-    'garbage text': { 'starwright.save.v1': 'not json {{{', 'starwright.quicksave.v1': '%%%' },
-    'old/partial save': { 'starwright.save.v1': JSON.stringify({ version: 0, mode: 'career' }) },
-    'save with a broken flight': { 'starwright.save.v1': JSON.stringify({ version: 1, mode: 'sandbox', funds: 0, science: 0, ut: 100, tech: ['start'], roster: [{ name: 'Juno', status: 'assigned' }], flightState: { version: 1, ut: 100, vessels: [{ id: 1, bogus: true }], activeId: 1 } }), 'starwright.quicksave.v1': JSON.stringify({ world: '{"vessels":[{"x":1}]}', career: '{"mode":"career"}', ut: 5 }) },
-    'null save': { 'starwright.save.v1': 'null', 'starwright.settings.v1': '[1,2' },
+    'garbage text': { 'exuno-np.save.v1': 'not json {{{', 'exuno-np.quicksave.v1': '%%%' },
+    'old/partial save': { 'exuno-np.save.v1': JSON.stringify({ version: 0, mode: 'career' }) },
+    'save with a broken flight': { 'exuno-np.save.v1': JSON.stringify({ version: 1, mode: 'sandbox', funds: 0, science: 0, ut: 100, tech: ['start'], roster: [{ name: 'Juno', status: 'assigned' }], flightState: { version: 1, ut: 100, vessels: [{ id: 1, bogus: true }], activeId: 1 } }), 'exuno-np.quicksave.v1': JSON.stringify({ world: '{"vessels":[{"x":1}]}', career: '{"mode":"career"}', ut: 5 }) },
+    'null save': { 'exuno-np.save.v1': 'null', 'exuno-np.settings.v1': '[1,2' },
   };
   for (const [name, storage] of Object.entries(cases)) {
     const { ctx, page } = await newPage(1280, 720, storage);
@@ -1323,7 +1323,7 @@ async function robust() {
     // expected console noise from the deliberately broken data is not a test problem
     const fresh = problems.splice(before).filter(p => !/could not be restored|could not restore|fromJSON|quickload failed|enter failed|Cannot read|is not|undefined|saved flight/i.test(p));
     for (const p of fresh) problems.push(name + ': ' + p);
-    if (ready) { await page.goto(server.url); await page.waitForFunction(() => document.body.dataset.ready === '1' && !!document.querySelector('[data-action="new"]')); await page.click('[data-action="new"]'); await page.click('.sw-mode[data-mode="career"]'); await page.click('.sw-modal .sw-btn.primary'); await page.waitForTimeout(500); if (await page.locator('.sw-modal .sw-btn.danger').count()) await page.click('.sw-modal .sw-btn.danger'); await waitScreen(page, 'hub'); ok(await E(page, () => localStorage.getItem('starwright.quicksave.v1') === null), `${name}: a new game starts clean (old quicksave dropped)`); }
+    if (ready) { await page.goto(server.url); await page.waitForFunction(() => document.body.dataset.ready === '1' && !!document.querySelector('[data-action="new"]')); await page.click('[data-action="new"]'); await page.click('.sw-mode[data-mode="career"]'); await page.click('.sw-modal .sw-btn.primary'); await page.waitForTimeout(500); if (await page.locator('.sw-modal .sw-btn.danger').count()) await page.click('.sw-modal .sw-btn.danger'); await waitScreen(page, 'hub'); ok(await E(page, () => localStorage.getItem('exuno-np.quicksave.v1') === null), `${name}: a new game starts clean (old quicksave dropped)`); }
     await ctx.close();
   }
 }

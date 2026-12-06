@@ -216,7 +216,7 @@ function drawChapter(page, index, ctx, go) {
   page.scrollTop = 0;
 }
 
-const KEY = 'starwright.science.chapter';
+const KEY = 'exuno-np.science.chapter';
 
 /** Open the reader (at `chapterId`, or where the player last was). Resolves when it is closed. */
 export function openScience(app, chapterId) {

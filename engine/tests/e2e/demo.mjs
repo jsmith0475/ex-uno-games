@@ -36,7 +36,7 @@ const OUT = path.join(ROOT, 'tests/out');
 fs.mkdirSync(OUT, { recursive: true });
 const LOG = path.join(OUT, `demo-e2e-${process.pid}.log`);
 const ONLY = (process.argv[2] || '').split(',').map(s => s.trim()).filter(Boolean);
-const KEYS = ['starwright.save.v1', 'starwright.quicksave.v1', 'starwright.settings.v1', 'starwright.save.corrupt'];
+const KEYS = ['exuno-np.save.v1', 'exuno-np.quicksave.v1', 'exuno-np.settings.v1', 'exuno-np.save.corrupt'];
 
 let checks = 0;
 const problems = [], lines = [];
@@ -141,10 +141,10 @@ try {
     const app = window.__sw.app;
     const c = app.Career.newGame('science', { seed: 5 });
     c.science = 123; c.save();
-    localStorage.setItem('starwright.quicksave.v1', localStorage.getItem('starwright.save.v1'));
-    const s = JSON.parse(localStorage.getItem('starwright.settings.v1') || '{}');
+    localStorage.setItem('exuno-np.quicksave.v1', localStorage.getItem('exuno-np.save.v1'));
+    const s = JSON.parse(localStorage.getItem('exuno-np.settings.v1') || '{}');
     s.demoTestMarker = 'keep-me';
-    localStorage.setItem('starwright.settings.v1', JSON.stringify(s));
+    localStorage.setItem('exuno-np.settings.v1', JSON.stringify(s));
   });
   const before = await storage();
   check(!!before[KEYS[0]] && !!before[KEYS[1]] && !!before[KEYS[2]], 'the test could not prepare a saved game');

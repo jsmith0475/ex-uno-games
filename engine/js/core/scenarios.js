@@ -30,7 +30,7 @@ import { Career, SCENARIO_SAVE_KEY } from './career.js';
 import { setGravityMode, gravityMode } from './nbody/flight.js';
 
 export { SCENARIO_SAVE_KEY };
-export const SCENARIO_QUICK_KEY = 'starwright.scenario.quicksave.v1';
+export const SCENARIO_QUICK_KEY = 'exuno-np.scenario.quicksave.v1';
 // Mid-morning at the space centre (the same hour a new program opens at; see NEW_GAME_UT in js/main.js).
 export const SCENARIO_UT = 16950;
 
@@ -378,8 +378,8 @@ function wayfarer({ launcher = true, transfer = true } = {}) {
  * Tern: a one-seat ferry made to dock. Latch Ring S on the nose (the parachutes ride on the capsule's flanks),
  * monopropellant and four thruster blocks. `launcher` adds the Goshawk core with two Ember boosters.
  */
-function tern({ launcher = true } = {}) {
-  const c = new Craft('Tern');
+function tern({ launcher = true, name = 'Tern' } = {}) {
+  const c = new Craft(name);
   const [pod] = c.setRoot('pod_acorn');
   c.attachStack('dock_s', pod.id, 'top');
   c.attachRadial('chute_radial', pod.id, pod.pos.y + 0.1, 0, 2);
@@ -406,8 +406,8 @@ function tern({ launcher = true } = {}) {
 }
 
 /** Hollin Station: an uncrewed core with a Latch Ring S on the nose, a gyro, a fuel store, power and a dish. */
-function hollin() {
-  const c = new Craft('Hollin Station');
+function hollin({ name = 'Hollin Station' } = {}) {
+  const c = new Craft(name);
   const [core] = c.setRoot('probe_wisp');
   const [ad] = c.attachStack('adapter_ms', core.id, 'top');
   c.attachStack('dock_s', ad.id, 'top');
@@ -936,14 +936,95 @@ const DEFS = [
   },
 ];
 
+
+// ---------------------------------------------------------------------------------------------
+// The Noah Protocol: evacuation lifts (js/np/). Not on the scenario picker: SCENARIOS lists DEFS only. The flight
+// page starts one by id (?np=dock | rendezvous | lift). The lifter and the fleet ship are the Tern and the station
+// core under the game's own names; the pilot seat is the only crewed seat the engine models (the people aboard are
+// the campaign's count, kept by the Lift Operations page).
+// ---------------------------------------------------------------------------------------------
+export const NP_SHIP = 'HRT Meridian';
+export const NP_LIFTER = 'Lark L-11';
+const npShip = (w, phase) => {
+  const b = body('verda');
+  const st = orbitState(b, { pe: 150000, phase }, w.ut);
+  const ship = w.spawn(hollin({ name: NP_SHIP }), { body: b, pos: st.pos, vel: st.vel, q: st.q, makeActive: false });
+  readyInSpace(ship, { ignite: false });
+  return { ship, st, b };
+};
+const NP_DEFS = [
+  {
+    id: 'np-dock', name: 'Final approach', world: 'verda', situation: 'In orbit, 120 m from the fleet ship', difficulty: 'Easy', start: 'flight',
+    goal: 'Dock the lifter with HRT Meridian, 120 m ahead.',
+    brief: 'Guidance has flown the lift this far. The last 120 m are yours: bring the docking rings together gently.',
+    tips: ['Thrusters are on. Push forward a little, then let it coast.', 'Keep the closing speed under 1 m/s. The latches pull you in over the last half metre.', 'Docking assist will fly it for you if you ask.'],
+    objectives: [
+      { id: 'close', text: 'Close to within 25 m', test: T.near(NP_SHIP, 25) },
+      { id: 'dock', text: 'Dock with HRT Meridian', test: T.docked() },
+    ],
+    build(ctx) {
+      const w = ctx.world, { ship, st, b } = npShip(w, -0.6);
+      const pro = st.vel.clone().normalize(), out = st.pos.clone().normalize();
+      const pos = st.pos.clone().addScaledVector(pro, 120).addScaledVector(out, 8);
+      const v = w.spawn(tern({ launcher: false, name: NP_LIFTER }), { crew: ['Juno'], body: b, pos, vel: st.vel.clone(), q: attitude(pro.clone().negate(), out) });
+      setFuel(v, 0.6);
+      readyInSpace(v);
+      w.switchTo(v);
+      w.setTarget(v, ship);
+      v.ctrl.rcs = true;
+      return v;
+    },
+  },
+  {
+    id: 'np-rendezvous', name: 'The chase', world: 'verda', situation: 'In low orbit, behind the fleet ship', difficulty: 'Medium', start: 'flight',
+    goal: 'Catch HRT Meridian from a lower orbit and dock.',
+    brief: 'The lifter is in orbit at 100 km. HRT Meridian is ahead of you and 50 km higher. Raise your orbit to meet it, stop alongside, and dock.',
+    tips: ['The ship is already your target. Guidance can plan and fly the meeting.', 'Stop about 100 m away before you close in.', 'Thrusters on for the last metres, under 1 m/s.'],
+    objectives: [
+      { id: 'near', text: 'Come within 1 km of HRT Meridian', test: T.near(NP_SHIP, 1000) },
+      { id: 'dock', text: 'Dock with HRT Meridian', test: T.docked() },
+    ],
+    build(ctx) {
+      const w = ctx.world, { ship, b } = npShip(w, 2.4);
+      const st = orbitState(b, { pe: 100000, phase: 2.15 }, w.ut);
+      const v = w.spawn(tern({ launcher: false, name: NP_LIFTER }), { crew: ['Juno'], body: b, pos: st.pos, vel: st.vel, q: st.q });
+      readyInSpace(v);
+      w.switchTo(v);
+      w.setTarget(v, ship);
+      return v;
+    },
+  },
+  {
+    id: 'np-lift', name: 'The whole lift', world: 'verda', situation: 'On the pad at Kourou', difficulty: 'Hard', start: 'launch',
+    goal: 'Launch, reach orbit, catch HRT Meridian and dock.',
+    brief: 'The lifter is fuelled on the pad. HRT Meridian passes overhead at 150 km. Everything between the pad and its docking ring is yours to fly.',
+    tips: ['Reach a low orbit first. Guidance has an ascent program.', 'Then catch the ship: guidance can plan and fly the meeting.', 'Inside a few hundred metres, thrusters on and creep in under 1 m/s.'],
+    objectives: [
+      { id: 'orbit', text: 'Reach orbit', test: T.orbit('verda') },
+      { id: 'near', text: 'Come within 1 km of HRT Meridian', test: T.near(NP_SHIP, 1000) },
+      { id: 'dock', text: 'Dock with HRT Meridian', test: T.docked() },
+    ],
+    build(ctx) {
+      npShip(ctx.world, 2.4);
+      return ctx.pad(tern({ name: NP_LIFTER }), ['Juno']);
+    },
+  },
+];
+
 const WORLD_NAME = WORLD_NAME_EARLY;
 export const SCENARIOS = Object.freeze(DEFS.map(d => Object.freeze({
   id: d.id, name: d.name, world: d.world, worldName: WORLD_NAME(d.world), situation: d.situation, difficulty: d.difficulty,
   start: d.start, goal: d.goal, brief: d.brief, tips: Object.freeze(d.tips.slice()), gravity: d.gravity === 'nbody' ? 'nbody' : 'conic',
   objectives: Object.freeze(d.objectives.map(o => Object.freeze({ id: o.id, text: o.text }))),
 })));
-const DEF_BY_ID = Object.fromEntries(DEFS.map(d => [d.id, d]));
-const PUBLIC_BY_ID = Object.fromEntries(SCENARIOS.map(s => [s.id, s]));
+const publicDef = d => Object.freeze({
+  id: d.id, name: d.name, world: d.world, worldName: WORLD_NAME(d.world), situation: d.situation, difficulty: d.difficulty,
+  start: d.start, goal: d.goal, brief: d.brief, tips: Object.freeze(d.tips.slice()), gravity: d.gravity === 'nbody' ? 'nbody' : 'conic',
+  objectives: Object.freeze(d.objectives.map(o => Object.freeze({ id: o.id, text: o.text }))),
+});
+export const NP_SCENARIOS = Object.freeze(NP_DEFS.map(publicDef));
+const DEF_BY_ID = Object.fromEntries([...DEFS, ...NP_DEFS].map(d => [d.id, d]));
+const PUBLIC_BY_ID = Object.fromEntries([...SCENARIOS, ...NP_SCENARIOS].map(s => [s.id, s]));
 export function scenarioDef(id) { return PUBLIC_BY_ID[id] || null; }
 
 // ---------------------------------------------------------------------------------------------

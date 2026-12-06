@@ -1,0 +1,123 @@
+/* The Noah Protocol: the Ex Uno archive look over the flight page (loaded by js/np/np.js when ?np= is in the
+   address). Built from the documented style only: black ground, cyan accent, deep teal surfaces, alert red,
+   Oxanium display over Fira Sans, spaced capitals, square corners with a cyan left rule. No image or logo.
+   The fonts are the kit's own (kit/exuno/fonts, SIL OFL); the site build copies them beside this page. */
+@font-face { font-family: 'Oxanium'; font-style: normal; font-weight: 200 800; font-display: swap;
+  src: local('Oxanium'), url('../fonts/Oxanium/Oxanium-Variable-latin.woff2') format('woff2'); }
+@font-face { font-family: 'Fira Sans'; font-style: normal; font-weight: 300; font-display: swap;
+  src: local('Fira Sans Light'), local('FiraSans-Light'), url('../fonts/FiraSans/FiraSans-300-latin.woff2') format('woff2'); }
+@font-face { font-family: 'Fira Sans'; font-style: normal; font-weight: 400; font-display: swap;
+  src: local('Fira Sans'), local('FiraSans-Regular'), url('../fonts/FiraSans/FiraSans-400-latin.woff2') format('woff2'); }
+@font-face { font-family: 'Fira Sans'; font-style: normal; font-weight: 600; font-display: swap;
+  src: local('Fira Sans SemiBold'), local('FiraSans-SemiBold'), url('../fonts/FiraSans/FiraSans-600-latin.woff2') format('woff2'); }
+
+body.np {
+  --sw-bg: #040607; --sw-panel: #0a1a1c; --sw-panel-2: #133034; --sw-panel-3: #193c40; --sw-line: #2c6b6e;
+  --sw-line-soft: rgba(115, 221, 221, 0.12); --sw-text: #e4f1f0; --sw-dim: #9dbcbc; --sw-faint: #5f8687;
+  --sw-teal: #73dddd; --sw-teal-dark: #2f8f92; --sw-amber: #f0c75a; --sw-red: #ff5a46; --sw-green: #7fe0a0;
+  --sw-blue: #a9c4ff; --sw-radius: 0px; --sw-radius-sm: 0px;
+  --sw-font: "Fira Sans", "Helvetica Neue", Arial, sans-serif; --sw-mono: "Fira Mono", ui-monospace, Menlo, monospace;
+  --fl-glass: rgba(6, 16, 17, 0.9); --fl-glass-2: rgba(14, 38, 41, 0.92); --fl-edge: #2c6b6e;
+  --np-display: Oxanium, "Fira Sans", "Helvetica Neue", Arial, sans-serif;
+}
+/* the engine's own scenario card, crew portraits and title furniture step aside for this game's */
+body.np .sw-scn-panel, body.np .fl-crew, body.np .fl-ms, body.np .fl-hint { display: none !important; }
+body.np[data-screen="title"] #ui > * { visibility: hidden; }
+body.np .sw-panel, body.np .sw-btn, body.np .sw-modal, body.np .sw-toast, body.np .fl-root [class*="fl-"] { border-radius: 0 !important; }
+body.np .sw-btn, body.np .sw-title, body.np .fl-stage-big .w { font-family: var(--np-display); letter-spacing: 0.08em; }
+body.np .sw-toast { border-left: 2px solid var(--sw-teal); }
+
+.np-root { position: fixed; inset: 0; z-index: 60; pointer-events: none; font-family: var(--sw-font); color: var(--sw-text); font-weight: 300; }
+.np-root [hidden] { display: none !important; }
+.np-root button, .np-root .np-sheet, .np-card { pointer-events: auto; }
+.np-tag { font-family: var(--np-display); font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--sw-teal); font-weight: 600; }
+.np-bar { position: absolute; left: 0; right: 0; top: 0; height: 30px; display: flex; align-items: center; gap: 12px; padding: 0 4px 0 12px;
+  background: rgba(4, 6, 7, 0.92); border-bottom: 1px solid var(--sw-line); border-left: 2px solid var(--sw-teal); white-space: nowrap; }
+.np-bar .np-title { flex: 1; }
+body.np .fl-root { top: 30px; height: calc(100% - 30px); }
+.np-title { font-family: var(--np-display); font-weight: 600; font-size: 13px; letter-spacing: 0.06em; overflow: hidden; text-overflow: ellipsis; }
+.np-btn { font-family: var(--np-display); font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; font-size: 13px; color: var(--sw-text);
+  background: #133034; border: 1px solid #4fa9ab; padding: 9px 16px; cursor: pointer; border-radius: 0; min-height: 40px; }
+.np-btn:hover { background: #193c40; } .np-btn:focus-visible, .np-key:focus-visible { outline: 2px solid #e8fbfb; outline-offset: 2px; }
+.np-btn.np-primary { background: #73dddd; color: #041012; border-color: #73dddd; }
+.np-btn.np-primary:hover { background: #9aeaea; }
+.np-btn.np-primary.on { background: #f0c75a; border-color: #f0c75a; }
+.np-btn.np-alert { background: #2a0d09; border-color: #ff5a46; color: #ffd9d3; }
+.np-btn.np-quiet { min-height: 28px; padding: 3px 10px; font-size: 11px; background: transparent; }
+
+
+.np-col { position: absolute; left: 8px; top: 162px; width: 250px; display: flex; flex-direction: column; gap: 5px; }
+.np-card { padding: 9px 11px 10px; background: rgba(6, 16, 17, 0.9); border: 1px solid var(--sw-line); border-left: 2px solid var(--sw-teal); }
+.np-objs { list-style: none; margin: 0 0 7px; padding: 0; font-size: 13px; }
+.np-objs li { position: relative; padding: 2px 0 2px 20px; color: var(--sw-dim); }
+.np-objs li::before { content: ''; position: absolute; left: 2px; top: 7px; width: 9px; height: 9px; border: 1px solid var(--sw-faint); }
+.np-objs li.next { color: var(--sw-text); } .np-objs li.next::before { border-color: var(--sw-teal); }
+.np-objs li.done { color: var(--sw-green); } .np-objs li.done::before { background: var(--sw-green); border-color: var(--sw-green); }
+.np-hint { margin: 0 0 8px; font-size: 13.5px; line-height: 1.4; color: var(--sw-text); min-height: 2.8em; }
+.np-read { display: grid; grid-template-columns: repeat(5, auto); gap: 4px 10px; font-variant-numeric: tabular-nums; }
+.np-read span { display: flex; flex-direction: column; }
+.np-read i { font-style: normal; font-family: var(--np-display); font-size: 8.5px; letter-spacing: 0.16em; color: var(--sw-dim); }
+.np-read b { font-weight: 400; font-size: 13px; white-space: nowrap; }
+
+.np-guide { display: flex; flex-direction: column; gap: 3px; }
+.np-guide .np-btn { width: 100%; }
+.np-note { font-size: 11.5px; color: var(--sw-dim); background: rgba(4, 6, 7, 0.7); padding: 2px 6px; }
+.np-foot { position: absolute; right: 60px; bottom: 2px; font-size: 10px; color: var(--sw-faint); max-width: 300px; text-align: right; }
+.np-pads, .np-strip { display: none; }
+
+.np-modal { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(2, 4, 5, 0.62); pointer-events: auto; padding: 12px; z-index: 5; }
+.np-sheet { width: min(480px, 100%); max-height: 100%; overflow: auto; padding: 16px 18px 16px; background: #0a1a1c; border: 1px solid #4fa9ab; border-left: 3px solid #73dddd; box-shadow: 0 16px 50px rgba(0, 0, 0, 0.6); }
+.np-end.bad .np-sheet { border-left-color: #ff5a46; } .np-end.bad .np-tag { color: #ff5a46; }
+.np-sheet h2 { margin: 4px 0 6px; font-family: var(--np-display); font-weight: 600; font-size: 22px; letter-spacing: 0.03em; line-height: 1.2; }
+.np-sheet p { margin: 0 0 9px; font-size: 14.5px; line-height: 1.5; }
+.np-where { font-family: var(--np-display); font-size: 10.5px !important; letter-spacing: 0.14em; text-transform: uppercase; color: var(--sw-dim); }
+.np-tips { margin: 0 0 9px; padding-left: 20px; font-size: 13.5px; line-height: 1.45; color: var(--sw-dim); }
+.np-small { font-size: 12.5px !important; color: var(--sw-dim); }
+.np-row { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 6px; }
+
+/* ---------------------------------------------------------------- touch screens: the engine's desk of dials is
+   replaced by this game's card, one guidance button, a strip of keys and two pads for steering by hand */
+body.np-touch .fl-root > *:not(.fl-console):not(.fl-center):not(.fl-above) { display: none !important; }
+body.np-touch .fl-root { --fl-ball: 112px; --fl-console-h: 150px; }
+body.np-touch .fl-console .fl-rp { display: none !important; }
+body.np-touch .fl-console { bottom: 146px; transform: translateX(-50%) scale(0.8); transform-origin: 50% 100%; }
+body.np-touch .fl-console .fl-sas, body.np-touch .fl-console .fl-gmeter, body.np-touch .fl-console .fl-att, body.np-touch .fl-console .fl-lights { display: none !important; }
+body.np-touch .fl-above { bottom: 300px; }
+body.np-touch .np-col { display: contents; }
+body.np-touch .np-card { position: absolute; left: 6px; right: 6px; top: 36px; width: auto; padding: 7px 9px 8px; }
+body.np-touch .np-objs { display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 12px; margin-bottom: 4px; }
+body.np-touch .np-hint { font-size: 13px; min-height: 0; margin-bottom: 6px; }
+body.np-touch .np-read { grid-template-columns: repeat(5, 1fr); }
+body.np-touch .np-guide { position: absolute; left: 6px; right: 6px; top: auto !important; bottom: calc(95px + env(safe-area-inset-bottom, 0px)); width: auto; flex-direction: column-reverse; }
+body.np-touch .np-guide .np-btn { min-height: 44px; }
+body.np-touch .np-foot { display: none; }
+body.np-touch .np-strip { position: absolute; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px)); background: rgba(4, 6, 7, 0.9); border-top: 1px solid var(--sw-line); pointer-events: auto; align-items: center; }
+body.np-touch .np-strip .np-key { min-width: 0; padding: 0; width: 100%; }
+body.np-touch .np-strip .np-stage { grid-column: span 2; }
+body.np-touch .np-note { display: none; }
+body.np-pads-open .fl-console .fl-hub-top, body.np-pads-open .fl-console .fl-throttle, body.np-pads-open .fl-console .fl-hub-bg { display: none !important; }
+.np-key { flex: none; min-width: 40px; height: 40px; padding: 0 7px; font-family: var(--np-display); font-weight: 600; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sw-text);
+  background: #0a1a1c; border: 1px solid #2c6b6e; border-radius: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
+.np-key.wide { padding: 0 11px; } .np-key.on { background: #73dddd; color: #041012; } .np-key.lit { border-color: #73dddd; color: #73dddd; }
+.np-key.np-stage { background: #f0c75a; color: #1b1203; border-color: #f0c75a; }
+.np-warp { flex: none; min-width: 30px; text-align: center; font-size: 12px; color: var(--sw-dim); font-variant-numeric: tabular-nums; }
+body.np-touch .np-pads { position: absolute; left: 0; right: 0; bottom: 152px; display: flex; justify-content: space-between; padding: 0 6px; pointer-events: none; }
+.np-pad { display: grid; grid-template-columns: repeat(3, 46px); grid-template-rows: 14px repeat(3, 46px); gap: 3px; pointer-events: auto; }
+.np-pad i { grid-column: 1 / 4; font-style: normal; font-family: var(--np-display); font-size: 9px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--sw-dim); text-shadow: 0 0 4px #000; }
+.np-pad .np-key { width: 46px; height: 46px; min-width: 0; padding: 0; background: rgba(10, 26, 28, 0.82); font-size: 13px; }
+.np-pad .u { grid-column: 2; grid-row: 2; } .np-pad .l { grid-column: 1; grid-row: 3; } .np-pad .r { grid-column: 3; grid-row: 3; }
+.np-pad .d { grid-column: 2; grid-row: 4; } .np-pad .q { grid-column: 1; grid-row: 2; font-size: 11px; } .np-pad .e { grid-column: 3; grid-row: 2; font-size: 11px; }
+/* sideways phone: the card narrows to the left, the ball sits lower */
+@media (max-height: 520px) {
+  body.np-touch .np-card { right: auto; width: 250px; }
+  body.np-touch .np-card { width: 300px; padding: 5px 8px 6px; }
+  body.np-touch .np-objs li:not(.next) { display: none; }
+  body.np-touch .np-hint { font-size: 12px; margin-bottom: 3px; }
+  body.np-touch .fl-console { transform: translateX(-50%) scale(0.62); bottom: 66px; }
+  body.np-touch .np-strip { grid-template-columns: repeat(14, 1fr); }
+  body.np-touch .np-guide { left: auto; right: 6px; width: 250px; bottom: auto; top: 36px !important; flex-direction: column; }
+  body.np-touch .np-pads { bottom: 54px; }
+  .np-pad { grid-template-columns: repeat(3, 40px); grid-template-rows: 12px repeat(3, 40px); } .np-pad .np-key { width: 40px; height: 40px; }
+  .np-sheet { padding: 10px 14px; } .np-sheet h2 { font-size: 18px; } .np-tips { display: none; }
+}
+body.np-auto .np-card { border-left-color: #f0c75a; }

@@ -1,0 +1,67 @@
+/* The Noah Protocol, Lift Operations page. The Ex Uno archive look from the documented style only: black ground,
+   cyan accent, deep teal surfaces, alert red, Oxanium display over Fira Sans, spaced capitals, square corners and a
+   cyan left rule on panels. No image or logo. */
+:root { --lf-bg: #040607; --lf-surface: #0a1a1c; --lf-raised: #133034; --lf-line: #4fa9ab; --lf-faint: #193c40; --lf-text: #e4f1f0; --lf-dim: #9dbcbc;
+  --lf-accent: #73dddd; --lf-ok: #7fe0a0; --lf-warn: #f0c75a; --lf-alert: #ff5a46;
+  --lf-display: Oxanium, "Fira Sans", "Helvetica Neue", Arial, sans-serif; --lf-body: "Fira Sans", "Helvetica Neue", Arial, sans-serif; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--lf-bg); color: var(--lf-text); }
+body { font-family: var(--lf-body); font-weight: 300; font-size: 16px; line-height: 1.5; min-height: 100vh; min-height: 100dvh;
+  background-image: radial-gradient(1px 1px at 12% 18%, rgba(228, 241, 240, 0.7) 50%, transparent 51%), radial-gradient(1px 1px at 71% 9%, rgba(228, 241, 240, 0.5) 50%, transparent 51%),
+    radial-gradient(1px 1px at 38% 62%, rgba(228, 241, 240, 0.45) 50%, transparent 51%), radial-gradient(1px 1px at 88% 44%, rgba(228, 241, 240, 0.6) 50%, transparent 51%),
+    radial-gradient(1px 1px at 55% 86%, rgba(228, 241, 240, 0.4) 50%, transparent 51%), radial-gradient(1px 1px at 23% 91%, rgba(228, 241, 240, 0.5) 50%, transparent 51%),
+    radial-gradient(ellipse at 50% 120%, rgba(19, 48, 52, 0.9), transparent 60%); background-attachment: fixed; }
+.lf-root h1, .lf-root h2, .lf-root p, .lf-root ul { margin: 0; }
+.lf-classbar { font-family: var(--lf-display); font-size: 10px; letter-spacing: 0.18em; text-align: center; padding: 3px 8px; color: var(--lf-bg); background: var(--lf-accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lf-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid var(--lf-faint); }
+.lf-title { font-family: var(--lf-display); font-weight: 600; font-size: 19px; letter-spacing: 0.08em; }
+.lf-tag { font-family: var(--lf-display); font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--lf-accent); font-weight: 600; }
+.lf-nav { display: flex; gap: 6px; flex-wrap: wrap; }
+.lf-main { max-width: 980px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.lf-btn { display: inline-flex; align-items: center; justify-content: center; font-family: var(--lf-display); font-weight: 600; font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; text-decoration: none;
+  color: var(--lf-text); background: var(--lf-raised); border: 1px solid var(--lf-line); border-radius: 0; padding: 8px 14px; min-height: 40px; cursor: pointer; }
+.lf-btn:hover { background: var(--lf-faint); } .lf-btn:focus-visible, .lf-link:focus-visible { outline: 2px solid #e8fbfb; outline-offset: 2px; }
+.lf-btn.primary { background: var(--lf-accent); border-color: var(--lf-accent); color: #041012; } .lf-btn.primary:hover { background: #9aeaea; }
+.lf-btn.alert { background: #2a0d09; border-color: var(--lf-alert); color: #ffd9d3; }
+.lf-btn[disabled] { background: transparent; border-color: var(--lf-faint); color: var(--lf-dim); cursor: default; text-transform: none; letter-spacing: 0.02em; font-family: var(--lf-body); font-weight: 300; }
+.lf-link { background: none; border: 0; padding: 4px 0; color: var(--lf-accent); font: inherit; text-decoration: underline; cursor: pointer; align-self: flex-start; min-height: 32px; }
+.lf-dim { color: var(--lf-dim); }
+.lf-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-top: 10px; } .lf-row.left { justify-content: flex-start; }
+.lf-intro, .lf-pad, .lf-over, .lf-banner, .lf-logbox { background: rgba(10, 26, 28, 0.92); border: 1px solid var(--lf-faint); border-left: 2px solid var(--lf-accent); padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; }
+.lf-intro h1, .lf-pad h1, .lf-over h1 { font-family: var(--lf-display); font-weight: 600; font-size: 28px; line-height: 1.15; letter-spacing: 0.02em; }
+.lf-intro p { max-width: 62ch; font-size: 17px; }
+.lf-pad h2, .lf-logbox h2 { font-family: var(--lf-display); font-weight: 600; font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--lf-dim); margin-top: 8px; }
+.lf-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.lf-tile { background: rgba(10, 26, 28, 0.92); border: 1px solid var(--lf-faint); padding: 9px 12px; display: flex; flex-direction: column; min-width: 0; }
+.lf-tile i { font-style: normal; font-family: var(--lf-display); font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--lf-dim); }
+.lf-tile b { font-family: var(--lf-display); font-weight: 600; font-size: 22px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.lf-tile small { color: var(--lf-dim); font-size: 12px; }
+.lf-banner.docked { border-left-color: var(--lf-ok); } .lf-banner.docked .lf-tag { color: var(--lf-ok); }
+.lf-banner.lost { border-left-color: var(--lf-alert); } .lf-banner.lost .lf-tag { color: var(--lf-alert); }
+.lf-banner.aborted { border-left-color: var(--lf-warn); } .lf-banner.aborted .lf-tag { color: var(--lf-warn); }
+.lf-banner b { font-family: var(--lf-display); font-weight: 600; font-size: 20px; }
+.lf-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.lf-option { border: 1px solid var(--lf-faint); background: rgba(19, 48, 52, 0.45); padding: 11px 12px; display: flex; flex-direction: column; gap: 4px; }
+.lf-option b { font-family: var(--lf-display); font-weight: 600; font-size: 17px; letter-spacing: 0.03em; }
+.lf-option small { color: var(--lf-dim); font-size: 12px; } .lf-option p { flex: 1; font-size: 14.5px; margin-bottom: 6px; }
+.lf-option.locked b, .lf-option.locked p { color: var(--lf-dim); }
+.lf-manifest { list-style: none; padding: 8px 0 0; columns: 3 180px; column-gap: 18px; font-size: 13.5px; border-top: 1px solid var(--lf-faint); }
+.lf-manifest li { break-inside: avoid; padding: 1px 0; } .lf-manifest b { font-weight: 400; } .lf-manifest span { color: var(--lf-dim); margin-left: 6px; }
+.lf-log { list-style: none; padding: 0; font-size: 14.5px; }
+.lf-log li { display: grid; grid-template-columns: 62px 96px 1fr; gap: 8px; padding: 5px 0; border-top: 1px solid var(--lf-faint); }
+.lf-log-n { font-family: var(--lf-display); font-weight: 600; letter-spacing: 0.06em; } .lf-log-d { color: var(--lf-dim); }
+.lf-log-lost .lf-log-n { color: var(--lf-alert); } .lf-log-docked .lf-log-n { color: var(--lf-ok); } .lf-log-aborted .lf-log-n { color: var(--lf-warn); }
+.lf-over.grave { border-left-color: var(--lf-alert); } .lf-over.bright { border-left-color: var(--lf-ok); }
+.lf-foot { display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; color: var(--lf-dim); padding: 4px 2px 24px; }
+.lf-modal { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(2, 4, 5, 0.7); }
+.lf-sheet { width: min(520px, 100%); max-height: 100%; overflow: auto; background: var(--lf-surface); border: 1px solid var(--lf-line); border-left: 3px solid var(--lf-accent); padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; }
+.lf-sheet h2 { font-family: var(--lf-display); font-weight: 600; font-size: 21px; }
+.lf-scroll { max-height: 55vh; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
+.lf-wn { display: flex; flex-direction: column; } .lf-wn small { color: var(--lf-dim); font-size: 12px; } .lf-wn b { font-family: var(--lf-display); font-weight: 600; }
+@media (max-width: 700px) {
+  .lf-head { padding: 10px 12px; } .lf-title { font-size: 15px; } .lf-main { padding: 10px; }
+  .lf-tiles { grid-template-columns: repeat(2, 1fr); } .lf-options { grid-template-columns: 1fr; }
+  .lf-intro h1, .lf-pad h1, .lf-over h1 { font-size: 23px; } .lf-nav .lf-btn { padding: 6px 10px; font-size: 12px; min-height: 36px; }
+  .lf-log li { grid-template-columns: 58px 1fr; } .lf-log-t { grid-column: 1 / 3; }
+  .lf-classbar { font-size: 8.5px; letter-spacing: 0.1em; }
+}
