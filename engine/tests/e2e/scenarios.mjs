@@ -39,7 +39,7 @@ async function waitScreen(name) {
   await page.waitForFunction(n => window.__sw && window.__sw.app.currentName === n && window.__sw.app.current, name, { timeout: 900000 });
   await page.waitForTimeout(250);
 }
-const MAIN_KEY = 'starwright.save.v1', SLOT_KEY = 'starwright.scenario.v1';
+const MAIN_KEY = 'exuno-np.save.v1', SLOT_KEY = 'exuno-np.scenario.v1';
 const store = key => E(k => localStorage.getItem(k), key);
 async function toTitle() {
   await E(async () => { const app = window.__sw.app; if (app.currentName !== 'title') await app.exitToTitle(); });
@@ -64,7 +64,7 @@ await E(async () => {
   c.funds = 12345; c.ut = 40000;
   c.save();
   // a saved game makes this a returning player: mark What's New as seen, so its pop-up (tests/e2e/whatsnew.mjs) stays off the menu
-  localStorage.setItem('starwright.whatsnew.v1', (await import('/js/ui/whatsnew.js')).RELEASES[0].id);
+  localStorage.setItem('exuno-np.whatsnew.v1', (await import('/js/ui/whatsnew.js')).RELEASES[0].id);
 });
 const mainSave = await store(MAIN_KEY);
 ok(!!mainSave && JSON.parse(mainSave).funds === 12345, 'a program of the player\'s own is saved (12,345 funds)');
@@ -206,7 +206,7 @@ for (const id of order) {
     const { PARTS } = await import('/js/core/parts.js');
     const c = window.__sw.career;
     return { mode: c.mode, scenario: c.scenario && c.scenario.id, usesFunds: c.usesFunds, locked: Object.values(PARTS).filter(p => !p.hidden && !c.isPartUnlocked(p.id)).length,
-      slot: JSON.parse(localStorage.getItem('starwright.scenario.v1') || 'null'), crafts: Object.keys(c.crafts || {}) };
+      slot: JSON.parse(localStorage.getItem('exuno-np.scenario.v1') || 'null'), crafts: Object.keys(c.crafts || {}) };
   });
   ok(game.scenario === id && game.mode === 'sandbox' && !game.usesFunds && game.locked === 0, 'the game is this scenario: sandbox rules, every part unlocked, no funds');
   ok(game.slot && game.slot.scenario && game.slot.scenario.id === id, 'it is saved in the scenario slot');
@@ -348,7 +348,7 @@ if (order.length) {
     expectDone = 1;
   }
   // quicksave goes to the scenario's own key
-  const qs = await E(() => { const ok = window.__sw.app.flight.actions.quicksave(); return { ok, scn: !!localStorage.getItem('starwright.scenario.quicksave.v1'), main: !!localStorage.getItem('starwright.quicksave.v1') }; });
+  const qs = await E(() => { const ok = window.__sw.app.flight.actions.quicksave(); return { ok, scn: !!localStorage.getItem('exuno-np.scenario.quicksave.v1'), main: !!localStorage.getItem('exuno-np.quicksave.v1') }; });
   ok(qs.ok && qs.scn && !qs.main, 'a quicksave in a scenario is kept apart from the player\'s own quicksave');
   const ut = await E(() => window.__sw.world.ut);
   await toTitle();
@@ -415,7 +415,7 @@ if (order.length) {
   await waitScreen('hub');
   await page.waitForFunction(() => window.__sw.career && !window.__sw.career.scenario, null, { timeout: 30000 });
   await page.waitForTimeout(800);
-  const after = await E(() => ({ mode: window.__sw.career.mode, science: window.__sw.career.science, scenario: window.__sw.career.scenario, own: JSON.parse(localStorage.getItem('starwright.save.v1')), slot: JSON.parse(localStorage.getItem('starwright.scenario.v1')) }));
+  const after = await E(() => ({ mode: window.__sw.career.mode, science: window.__sw.career.science, scenario: window.__sw.career.scenario, own: JSON.parse(localStorage.getItem('exuno-np.save.v1')), slot: JSON.parse(localStorage.getItem('exuno-np.scenario.v1')) }));
   ok(after.mode === 'science' && after.science === 77 && !after.scenario, 'Load the file: the imported program is now the player\'s own (science mode, 77 science)');
   ok(after.own.mode === 'science' && after.own.science === 77, 'it is what the main save now holds');
   ok(after.slot && after.slot.scenario && after.slot.scenario.id === slotBefore, 'and the scenario is still in its slot, untouched');

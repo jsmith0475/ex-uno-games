@@ -58,7 +58,7 @@ try {
   console.log('\n=== n-body flight: screens and map ===');
   await page.goto(server.url + '?gravity=nbody', { timeout: 240000 });
   await page.waitForFunction(() => document.body.dataset.ready === '1' && window.__sw && window.__sw.app, null, { timeout: 240000 });
-  await E(async () => { localStorage.clear(); localStorage.setItem('starwright.whatsnew.v1', (await import('/js/ui/whatsnew.js')).RELEASES[0].id); });
+  await E(async () => { localStorage.clear(); localStorage.setItem('exuno-np.whatsnew.v1', (await import('/js/ui/whatsnew.js')).RELEASES[0].id); });
   await page.reload({ timeout: 240000 });
   await page.waitForFunction(() => document.body.dataset.ready === '1' && window.__sw && window.__sw.app && window.__sw.app.currentName === 'title', null, { timeout: 240000 });
 
@@ -79,7 +79,7 @@ try {
     await shot('01-new-game');
     await page.click('.sw-modal-buttons [data-value="start"]');
     await waitScreen('hub');
-    const c = await E(() => ({ g: window.__sw.app.career.gravity, mode: window.__sw.app.career.mode, saved: JSON.parse(localStorage.getItem('starwright.save.v1') || '{}').gravity }));
+    const c = await E(() => ({ g: window.__sw.app.career.gravity, mode: window.__sw.app.career.mode, saved: JSON.parse(localStorage.getItem('exuno-np.save.v1') || '{}').gravity }));
     ok(c.g === 'nbody' && c.mode === 'sandbox' && c.saved === 'nbody', `the new sandbox game is in n-body gravity and its save says so (${c.g}, saved ${c.saved})`);
     // its first flight: a fresh world in n-body gravity
     await E(async () => {

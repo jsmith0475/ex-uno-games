@@ -31,9 +31,9 @@ import { createNavball } from './navball.js';
 import { createHud, injectFlightCss } from './hud.js';
 import { stressCause, breakMessage } from './stress.js';
 
-const QUICK_KEY = 'starwright.quicksave.v1';
+const QUICK_KEY = 'exuno-np.quicksave.v1';
 // a scenario game (js/core/scenarios.js) keeps its quicksave apart from the player's own program
-const quickKey = app => (app.career && app.career.scenario ? 'starwright.scenario.quicksave.v1' : QUICK_KEY);
+const quickKey = app => (app.career && app.career.scenario ? 'exuno-np.scenario.quicksave.v1' : QUICK_KEY);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const REASONS = {
   crash: 'It hit the ground too hard.', impact: 'It struck the surface.', atmosphere: 'It burned up in the atmosphere.',
@@ -46,7 +46,7 @@ const RES_UNIT = { lox: 'kg', ch4: 'kg', fuel: 'kg', mono: 'kg', elec: 'EC', xen
 const DOCK_ASSIST_RANGE = 1500;   // m: the docking assist takes over from here
 /** Guidance programs (the Autopilot panel): what the alert line and the toasts call them. */
 const PROGRAM_NAME = { ascent: 'Ascent assist', dock: 'Docking assist', takeoff: 'Take-off', hold: 'Heading and altitude hold', land: 'Runway landing',
-  drive: 'Cruise control', node: 'Maneuver autopilot', landhere: 'Landing autopilot', deorbit: 'Deorbit burn', recovery: 'Booster return', shipreturn: 'Return to the tower' };
+  drive: 'Cruise control', node: 'Maneuver autopilot', rendezvous: 'Rendezvous autopilot', landhere: 'Landing autopilot', deorbit: 'Deorbit burn', recovery: 'Booster return', shipreturn: 'Return to the tower' };
 const WARP_REASON = {
   atmosphere: 'entering the atmosphere', impact: 'close to the surface', soi: 'entering a new sphere of influence', node: 'maneuver coming up',
   thrust: 'engines are running', altitude: 'too low for that rate', warpTo: 'arrived', stage: 'staging', eva: 'spacewalk', switch: 'switched vessel',
@@ -1076,6 +1076,10 @@ export function createFlightScreen(app) {
           add('circ', 'Plan: circularise at the high point', 'a burn at the apoapsis (' + fmt.dist(v.apoapsis) + ')', true, '', true);
           if (closed && v.apoapsis - v.periapsis > 2000) add('circlow', 'Plan: circularise at the low point', 'a burn at the periapsis (' + fmt.dist(v.periapsis) + ')', true, '', true);
         }
+        if (tgt && tgt.parts && !tgt.dead && tgt.body === body && !tgt.landed && closed) {
+          const far = !v.targetInfo || v.targetInfo.distance > 250;
+          add('rendezvous', 'Fly to ' + tgt.name, 'phasing and transfer burns, then braking to a stop about 100 m away', far && ((v.deltaV || 0) > 20), far ? 'No propellant' : 'Already alongside');
+        }
         const isBody = tgt && !tgt.parts && tgt.radius;
         if (isBody && tgt.parent === body) {
           add('transfer', 'Plan: transfer to ' + tgt.name, 'a burn that meets the moon', closed, 'Needs a closed orbit first', true);
@@ -1120,6 +1124,7 @@ export function createFlightScreen(app) {
         else if (id === 'recovery') ctl = returnProgram(v);
         else if (id === 'shipreturn') ctl = autopilot.shipReturn(world, v, { target: SYSTEM.sites.tower.dir, floor: TOWER.hang - 0.5, sets: { deorbit: 2, burn: 0, final: 0 }, useWarp: true });
         else if (id === 'recoverybarge') { ctl = autopilot.boosterRecovery(world, v, { target: SYSTEM.sites.barge.dir, targetName: 'the barge' }); id = 'recovery'; }
+        else if (id === 'rendezvous') ctl = autopilot.rendezvous(world, v, tgt, { useWarp: true, distance: 100 });
         else if (id === 'deorbit') ctl = autopilot.deorbit(world, v, { periapsis: Math.min(atmoH * 0.45, 35000) });
         if (!ctl) return false;
         assist = ctl; assistKind = id;
@@ -1838,7 +1843,7 @@ export function createFlightScreen(app) {
           toast('Take-off complete: holding ' + fmt.num(v.altitude, 0) + ' m. Press any steering key to take over.', 'good');
         } else {
           releaseControls(v);
-          if (kind === 'node' || kind === 'landhere' || kind === 'deorbit' || kind === 'land' || kind === 'drive' || kind === 'recovery') v.ctrl.throttle = 0;
+          if (kind === 'node' || kind === 'rendezvous' || kind === 'landhere' || kind === 'deorbit' || kind === 'land' || kind === 'drive' || kind === 'recovery') v.ctrl.throttle = 0;
           if (kind === 'land' || kind === 'drive') { if (typeof v.setBrakes === 'function') v.setBrakes(true); brakeLock = true; }
           if (kind === 'node' && !failed) toast('Maneuver flown. You have control.', 'good');
           else toast(name + (failed ? ' stopped' : ' complete') + (last ? ': ' + last : ''), failed ? 'warn' : 'good');

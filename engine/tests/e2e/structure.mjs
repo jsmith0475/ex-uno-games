@@ -87,7 +87,7 @@ try {
       const app = window.__sw.app, { TUNING } = await import('/js/core/vessel.js');
       const out = { def: app.settings.structFail, tuned: TUNING.STRUCT_FAIL };
       app.settings.structFail = false; app.applySettings(); await new Promise(r => setTimeout(r, 50));
-      out.off = TUNING.STRUCT_FAIL; out.saved = JSON.parse(localStorage.getItem('starwright.settings.v1')).structFail;
+      out.off = TUNING.STRUCT_FAIL; out.saved = JSON.parse(localStorage.getItem('exuno-np.settings.v1')).structFail;
       app.settings.structFail = true; app.applySettings(); await new Promise(r => setTimeout(r, 50));
       out.on = TUNING.STRUCT_FAIL;
       return out;

@@ -718,7 +718,7 @@ async function runScale(width, height, dsf, tag, { expectAuto, pickSize }) {
   await page.waitForTimeout(150);
   const nowText = await page.locator('[data-role="ui-scale-now"]').innerText();
   ok(/now 80\s*%/i.test(nowText), 'the row says what is in effect: "' + nowText + '"');
-  ok((await E(() => JSON.parse(localStorage.getItem('starwright.settings.v1')).uiScale)) === 0.8, 'and it is remembered');
+  ok((await E(() => JSON.parse(localStorage.getItem('exuno-np.settings.v1')).uiScale)) === 0.8, 'and it is remembered');
   await page.click('[data-setting="uiScale"][data-v="1.75"]');
   k = await scale();
   const room = Math.max(1, Math.min(1.75, Math.floor(Math.min(width / 1280, height / 720) * 20) / 20));

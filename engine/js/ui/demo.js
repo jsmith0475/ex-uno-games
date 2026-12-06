@@ -43,7 +43,7 @@ import { CHAPTERS } from './demo/chapters.js';
 
 const FAST = 8;                        // &fast=1: how much quicker waits, camera moves and flights run
 const ABORT = Symbol('demo-abort');
-const KEYS = ['starwright.save.v1', 'starwright.quicksave.v1', 'starwright.settings.v1', 'starwright.save.corrupt'];
+const KEYS = ['exuno-np.save.v1', 'exuno-np.quicksave.v1', 'exuno-np.settings.v1', 'exuno-np.save.corrupt'];
 const PHYS_WARP_MAX = 3;
 const FRAME_MAX = 0.1;                   // the longest frame the tour clock follows (the game's main loop uses the same)
 
@@ -597,7 +597,7 @@ export function installDemo(app) {
 
   // ------------------------------------------------------------------ sandbox
   // every key the game owns (save, quicksave, settings, HUD layout…) is recorded at the start and put back at the end
-  const ownKeys = () => { const ks = new Set(KEYS); try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('starwright.')) ks.add(k); } } catch { /* storage unavailable */ } return [...ks]; };
+  const ownKeys = () => { const ks = new Set(KEYS); try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('exuno-np.')) ks.add(k); } } catch { /* storage unavailable */ } return [...ks]; };
   function snapshotStorage() {
     const s = {};
     for (const k of ownKeys()) { try { s[k] = localStorage.getItem(k); } catch { s[k] = undefined; } }

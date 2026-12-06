@@ -276,7 +276,7 @@ async function mainFlight() {
   // ---- quicksave / quickload
   const before = await tel(page);
   await key(page, 'F5');
-  ok(await page.evaluate(() => !!localStorage.getItem('starwright.quicksave.v1')), 'F5 writes a quicksave');
+  ok(await page.evaluate(() => !!localStorage.getItem('exuno-np.quicksave.v1')), 'F5 writes a quicksave');
   await ff(page, 30);
   await page.evaluate(() => { window.__sw.world.active.ctrl.sas = false; });
   await page.keyboard.down('ShiftLeft'); await key(page, 'KeyL'); await page.keyboard.up('ShiftLeft');

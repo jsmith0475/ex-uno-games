@@ -51,7 +51,7 @@ const values = () => E(() => window.__sw.app.flight.hud.values.entry);
 console.log('\n=== Entry instruments ===');
 await page.goto(server.url, { timeout: 240000 });
 await page.waitForFunction(() => document.body.dataset.ready === '1' && window.__sw && window.__sw.app, null, { timeout: 240000 });
-await E(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('starwright.')) localStorage.removeItem(k); });
+await E(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('exuno-np.')) localStorage.removeItem(k); });
 await page.reload();
 await page.waitForFunction(() => document.body.dataset.ready === '1' && window.__sw && window.__sw.app, null, { timeout: 240000 });
 await page.waitForSelector('.sw-menu [data-action="scenarios"]');

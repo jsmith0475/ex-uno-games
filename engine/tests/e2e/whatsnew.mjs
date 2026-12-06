@@ -74,7 +74,7 @@ try {
 
   console.log('\n=== Returning player who has never seen the list ===');
   {
-    const { ctx, page } = await open({ 'starwright.settings.v1': '{}' });
+    const { ctx, page } = await open({ 'exuno-np.settings.v1': '{}' });
     await page.waitForSelector('.sw-whatsnew [data-entry]');
     ok((await shown(page)).join() === all.join(), 'the pop-up comes up by itself with everything');
     ok((await marked(page)).length === all.length && await page.locator('.wn-count').count() === 0, 'all of it is marked New, with no count line');
@@ -109,11 +109,11 @@ try {
 
   console.log('\n=== Up to date, and the address switches ===');
   {
-    const a = await open({ [SEEN_KEY]: latest, 'starwright.settings.v1': '{}' });
+    const a = await open({ [SEEN_KEY]: latest, 'exuno-np.settings.v1': '{}' });
     await a.page.waitForTimeout(400);
     ok((await shown(a.page)).length === 0, 'a player who is up to date sees nothing');
     await a.ctx.close();
-    const b = await open({ 'starwright.settings.v1': '{}' }, '?whatsnew=0');
+    const b = await open({ 'exuno-np.settings.v1': '{}' }, '?whatsnew=0');
     await b.page.waitForTimeout(400);
     ok((await shown(b.page)).length === 0, '?whatsnew=0 keeps it away');
     await b.ctx.close();

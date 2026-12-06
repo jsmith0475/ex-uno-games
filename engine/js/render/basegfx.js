@@ -1168,7 +1168,7 @@ export function createBase({ quality = 'high', interactive = false, planetRadius
   MAT = MAT || buildMaterials();
   const M = MAT, L = BASE_LAYOUT, low = quality === 'low';
   if (M.grime) M.grime.value = low ? 0 : 1;      // weathering in the shader: not at low quality
-  const group = new THREE.Group(); group.name = 'starwrightBase';
+  const group = new THREE.Group(); group.name = 'exunoNpBase';
   const drop = (x, z) => (planetRadius > 0 ? -(x * x + z * z) / (2 * planetRadius) : 0);
   const bend = planetRadius > 0 ? (geo, off) => { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + drop(p.getX(i) + off.x, p.getZ(i) + off.z) - drop(off.x, off.z)); geo.computeBoundingSphere(); geo.computeBoundingBox(); } : null;
   const movers = [], flags = [], glows = [], owned = [];

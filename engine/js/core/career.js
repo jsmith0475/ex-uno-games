@@ -10,9 +10,9 @@ import { PARTS, PART_LIST } from './parts.js';
 import { ContractBoard } from './contracts.js';
 import { SYSTEM } from './bodies.js';
 
-export const SAVE_KEY = 'starwright.save.v1';
-export const SCENARIO_SAVE_KEY = 'starwright.scenario.v1';   // a scenario game (js/core/scenarios.js) has a slot of its own
-export const BACKUP_KEY = 'starwright.save.corrupt';   // a save that could not be read is parked here, never deleted
+export const SAVE_KEY = 'exuno-np.save.v1';
+export const SCENARIO_SAVE_KEY = 'exuno-np.scenario.v1';   // a scenario game (js/core/scenarios.js) has a slot of its own
+export const BACKUP_KEY = 'exuno-np.save.corrupt';   // a save that could not be read is parked here, never deleted
 export const SAVE_VERSION = 3;                          // 1: original · 2: contracts, Pip experience, grants · 3: facilities, biomes, lab bonus
 export const HOME_BODY = 'verda';
 export const START_FUNDS = 25000;

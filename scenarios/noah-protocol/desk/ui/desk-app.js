@@ -217,6 +217,9 @@ export function startDesk(host) {
         dkPastRuns(history, seed => startRun(seed)),
         group('watch', 'Watch',
           item('demo', 'Demo tour', 'the desk plays itself, about a minute', false, () => demoStart())),
+        // on the web site the desk sits beside the flight game (tools/build-site.mjs serves it at desk/)
+        /\/desk\/(index\.html)?$/.test(location.pathname) && location.protocol !== 'file:' ? group('fly', 'Fly',
+          item('lifts', 'Lift Operations', 'pilot the lifter: launch, chase, dock', false, () => { location.href = '../'; })) : null,
         group('learn', 'Learn',
           el('div', { class: 'dk-menu-row' },
             item('how', 'How to play', null, false, () => howTo()),

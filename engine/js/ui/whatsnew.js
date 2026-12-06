@@ -29,7 +29,7 @@
 // marked New), .wn-count (the "3 new since your last visit" line).
 import { el, showModal } from './dom.js';
 
-export const SEEN_KEY = 'starwright.whatsnew.v1';
+export const SEEN_KEY = 'exuno-np.whatsnew.v1';
 const REPO_URL = 'https://github.com/jsmith0475/Starwright';
 /** How many days of releases the pop-up lists (a day is a day on which something shipped). */
 export const RECENT_DAYS = 6;

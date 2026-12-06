@@ -305,7 +305,7 @@ export function createHud(app, act) {
   let lastWorld = null, lastVessel = null, lastState = null;
   let panelLive = null;                    // refreshes the open panel's numbers in place (no rebuild, so clicks land)
   const xfer = { res: '', from: null, to: null };
-  const store = (k, v) => { try { if (v === undefined) return localStorage.getItem('starwright.hud.' + k); localStorage.setItem('starwright.hud.' + k, v); } catch { /* private mode */ } return null; };
+  const store = (k, v) => { try { if (v === undefined) return localStorage.getItem('exuno-np.hud.' + k); localStorage.setItem('exuno-np.hud.' + k, v); } catch { /* private mode */ } return null; };
   const blurClick = fn => e => { e.currentTarget.blur(); fn(e); };
 
   // ---------------------------------------------------------------- top-left: clock + warp, vessel, target

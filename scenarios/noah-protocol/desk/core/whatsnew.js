@@ -20,6 +20,8 @@
 export const WN_KEY = 'noah-protocol:whatsnew:v1';
 
 export const WN_RELEASES = [
+  { id: 'fly-the-lifts', date: '2026-12-06', title: 'Fly the lifts yourself',
+    text: 'The game is now built around real space flight. You pilot the Kourou lifter in 3D: launch, reach orbit, chase the fleet ship and dock, with people aboard. Start with the last 120 metres. A guidance button will fly any step for you, and a phone gets on-screen controls. The review desk is still here, one tap away.' },
   { id: 'demo-tour', date: '2026-12-06', title: 'A demo tour',
     text: 'New on the title menu: Demo tour. The desk plays itself for about a minute, from the first case to an ending, so you can see what the game is before you start. Nothing is saved while it runs.' },
   { id: 'steady-desk', date: '2026-12-06', title: 'A steadier desk, and a tidier phone screen',

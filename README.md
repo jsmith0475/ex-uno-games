@@ -1,12 +1,12 @@
 <h1 align="center">The Noah Protocol</h1>
 
-<p align="center"><b>Two hundred and nineteen days. Not enough seats. You decide who goes.</b></p>
+<p align="center"><b>Two hundred and twenty days. One lifter. You fly it.</b></p>
 
 <h3 align="center">A fan-made game set in the <a href="https://www.ex-uno.com">Ex Uno</a> universe.</h3>
 
 <h2 align="center"><a href="https://jsmith0475.github.io/ex-uno-games/">▶ Play The Noah Protocol now</a></h2>
 
-<p align="center">In your browser, on a computer or a phone. Nothing to install. Start with the five-minute practice run.</p>
+<p align="center">In your browser, on a computer or a phone. Nothing to install. The first flight starts 120 metres from the ship.</p>
 
 <p align="center">
   <img src="media/desk-case.jpg" width="100%" alt="The review desk: a citizen dossier for a nurse on List A, with Approve and Deny, the next lift to the fleet ship HRT Meridian, and the countdown to 10 August 2097">
@@ -31,21 +31,28 @@ Ex Uno, its names, story and look belong to Jon Hill, all rights reserved. Find 
 
 ## The game
 
-The Noah Protocol was the programme that decided who would be saved. This game puts you inside it.
+The Noah Protocol was the programme that decided who would be saved, and then had to get them off the ground.
+This game puts you in the pilot's seat.
 
-It is January 2097, at Lift Site 01 on the coast at Kourou. The fleet waits in low orbit. Lifts climb to it in real
-launch windows, worked out from real orbital mechanics, and every window has room for only a few people. You are the
-review officer. The lists handle most names. The rest come to your desk as cases: a nurse with a cough the gate medic
-waved through, an engineer whose papers look a little too perfect, a shipowner who leaves four kilos of gold on
-your desk and asks for three seats.
+It is January 2097, at Lift Site 01 on the coast at Kourou. The fleet waits in low orbit and leaves on 10 August.
+You fly the site's light lifter. Every three weeks it can go once, with people from the list in the cabin.
 
-- **Approve or deny.** Every decision is final. A case left unanswered for five days is turned away.
-- **Check the record** when something feels wrong, but it costs six hours of a clock that never gives time back.
-- **Watch the exposure.** If the town learns too much, the site is overrun and the run is over.
-- **Live with it.** People you turned away, and people you let through, come back later in the run.
+- **Fly it for real.** A full 3D flight with real orbital mechanics: launch, gravity turn, orbit, the chase around
+  the planet, and a docking at walking pace.
+- **Learn it backwards.** The first flight is an empty proving flight that starts 120 metres from the ship. Then the
+  chase from orbit. Then the whole lift from the pad.
+- **Ask guidance.** One button flies the step you are on: the ascent, the chase or the docking. Take the controls
+  back whenever you like.
+- **Earn the cabin.** Every step you fly by hand raises the load the lifter is cleared to carry. A lost lifter costs
+  the people aboard and six weeks.
+- **On a phone too.** On-screen controls for throttle, staging, steering and thrusters.
 
-A full run lasts 30 to 45 minutes, from 2 January to the last lift before 10 August. Sometimes you are offered the
-controls of a lift for its final approach to the fleet.
+The flights are at reduced scale: the Earth you fly around is about one tenth the true size, so a launch takes
+minutes. A campaign is up to eleven lifts.
+
+**The review desk**, the first game built here, is one tap away at
+[desk/](https://jsmith0475.github.io/ex-uno-games/desk/): you are the review officer deciding who joins the line
+for a seat. A full run lasts 30 to 45 minutes.
 
 <p align="center">
   <img src="media/desk-briefing.jpg" width="62%" alt="The opening briefing at the Kourou review desk">
@@ -56,12 +63,13 @@ controls of a lift for its final approach to the fleet.
 
 Directed by Jerry Smith and written with Claude AI agents. It reuses the physics of
 [Starwright](https://github.com/jsmith0475/Starwright), his browser spaceflight game, with n-body gravity added and
-checked against independent references, so the launch windows behind every seat are computed, not made up.
+checked against independent references. The flight page is that engine, dressed in the Ex Uno look, with this
+game's lifts, guidance buttons and touch controls on top.
 
 Everything that comes from Ex Uno is marked in the code with the ex-uno.com page it came from. Everything invented for
 the game is marked as a demo default, for the Ex Uno team to keep, change or replace. No Ex Uno images or logos are
-copied here; the insignia are empty slots waiting for official art. See `world/WORLD.md` and
-`scenarios/noah-protocol/docs/DESK.md`.
+copied here; the insignia are empty slots waiting for official art. See `world/WORLD.md`,
+`scenarios/noah-protocol/docs/LIFTS.md` and `scenarios/noah-protocol/docs/DESK.md`.
 
 Feedback from the Ex Uno community is welcome: open an issue.
 
@@ -78,7 +86,7 @@ shared engine, screen kit and world.
 | `kit/` | The themable screen kit, first copied from Starwright c553e46 (`kit/VENDORED.json` records the original hashes and the local changes since). |
 | `kit/exuno/` | The Ex Uno look: archive theme (`theme/archive.js`), fonts (Oxanium, Fira Sans, SIL OFL), CSS paint (no images), and the preview page with two Ex Uno screens. |
 | `world/` | Shared timeline, organisations, glossary, lift sites and orbits, archive records. Each entry is marked canon (with its ex-uno.com page), unconfirmed, or demo default. See `world/WORLD.md`. |
-| `scenarios/noah-protocol/` | The first game. The dossier desk (`desk/`, `docs/DESK.md`) is the game; the older Lift Operations console and its docs (`docs/GAME.md`) sit beside it. |
+| `scenarios/noah-protocol/` | The first game. Lift Operations (`lifts/`, `docs/LIFTS.md`) is the campaign page the game opens on, and it sends each lift to the flight page (`engine/js/np/`). The review desk (`desk/`, `docs/DESK.md`) and the older schedule console (`docs/GAME.md`) sit beside it. |
 | `tests/` | Tests of the shared Ex Uno layer (theme, page, world data) and its browser check. |
 | `tools/bundle.mjs` | One-file build of the Ex Uno look preview. |
 | `docs/` | `ASSETS_WANTED.md`: official art that would replace text slots. |
@@ -95,13 +103,15 @@ Node 22, no installs needed for the unit tests.
 npm test                     # Ex Uno layer + every scenario's unit and verify tests
 npm run test:engine          # engine unit tests (about 2 minutes)
 npm run verify:engine        # engine physics verification against independent references (10 to 15 minutes)
-npm run build:desk           # .build/noah-protocol-desk/index.html, the game as one file that opens from disk or on a phone
-node tools/build-site.mjs    # .build/site/, what GitHub Pages serves (rebuilt from main by .github/workflows/pages.yml)
+node tools/build-site.mjs    # .build/site/, what GitHub Pages serves: Lift Operations, flight/ and desk/ (rebuilt from main by .github/workflows/pages.yml)
+npm run build:lifts          # .build/noah-protocol-lifts/index.html, the Lift Operations page alone
+npm run build:desk           # .build/noah-protocol-desk/index.html, the review desk as one file that opens from disk or on a phone
 npm run build:noah-protocol  # .build/noah-protocol-game/index.html, the older Lift Operations console
 npm run build:preview        # .build/exuno-preview/index.html
 ```
 
-Browser checks need Playwright: `PW=<node_modules holding playwright> node scenarios/noah-protocol/tests/e2e/game.mjs`
+Browser checks need Playwright: `PW=<node_modules holding playwright> node scenarios/noah-protocol/tests/e2e/lifts.mjs`
+(the whole site: Lift Operations, a flight, the desk), `.../tests/e2e/desk.mjs`, `.../tests/e2e/game.mjs`
 and `node tests/e2e/exuno.mjs <preview.html>`. The engine runs as a page: `cd engine && python3 serve.py 8650`.
 
 ## Working here

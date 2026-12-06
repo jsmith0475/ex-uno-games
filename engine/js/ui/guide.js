@@ -653,7 +653,7 @@ export function createGuideScreen(app) {
         el('button', { class: 'sw-btn ghost', attrs: { type: 'button', 'data-action': 'next-lesson' }, on: { click: () => show(next.id) } }, 'Next: ' + next.title + ' →')));
     }
     frame.setSubtitle(lesson ? lesson.goal : 'Keep this page handy');
-    try { sessionStorage.setItem('starwright.guide.page', id); } catch { /* private mode */ }
+    try { sessionStorage.setItem('exuno-np.guide.page', id); } catch { /* private mode */ }
   }
 
   return {
@@ -671,7 +671,7 @@ export function createGuideScreen(app) {
       frame.page.appendChild(el('div', { class: 'sw-guide' }, nav, body));
       app.uiRoot.appendChild(frame.root);
       let start = params.lesson;
-      if (!start) { try { start = sessionStorage.getItem('starwright.guide.page'); } catch { start = null; } }
+      if (!start) { try { start = sessionStorage.getItem('exuno-np.guide.page'); } catch { start = null; } }
       show(GUIDE_PAGES.includes(start) ? start : LESSONS[0].id);
     },
     exit() { token++; if (frame) frame.dispose(); frame = nav = body = null; },
