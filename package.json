@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "PRIVATE. Ex Uno scenario games (private demo; Ex Uno belongs to Jon Hill).",
+  "description": "Unofficial, fan-made Ex Uno scenario games, work in progress. Ex Uno belongs to Jon Hill; placeholders are not canon.",
   "scripts": {
     "test": "node --test 'tests/unit/*.test.js' 'solar/tests/unit/*.test.js' 'scenarios/*/tests/unit/*.test.js' 'scenarios/*/tests/verify/*.test.js' 'scenarios/noah-protocol/interloper/tests/unit/*.test.js'",
     "test:engine": "cd engine && node --test tests/unit/*.test.js",
