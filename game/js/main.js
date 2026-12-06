@@ -117,8 +117,8 @@ function prologue() {
   state = 'briefing';
   show('', `<div class="card">
     <div class="eyebrow">2089</div><h2>Before</h2>
-    <p class="lead">The Apex War is nine years over and nobody won it. What is left of the fleets calls itself the Human Remnant and keeps the stations turning.</p>
-    <p>You have been given HRV Windward: four hundred metres of carrier-transport, a hangar of small craft, and a crew that served another captain for nine years.</p>
+    <p class="lead">It is 2089, and humanity is spread across System 1 — Earth, the Moon, Mars and the colonies out to the edge of the planets. You hold a captain's commission in the Royal Space Navy.</p>
+    <p>You have been given RSN Windward: four hundred metres of carrier-transport, a hangar of small craft, and a crew that served another captain for nine years.</p>
     <p>Out past the Moon, an astronomer has found a patch of sky where the stars are in the wrong place.</p>
     <div class="btns"><button class="go" id="s-go">GO ABOARD</button></div></div>`);
   $('#s-go').onclick = () => { sound.click(); deck(); };

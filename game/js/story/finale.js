@@ -27,8 +27,8 @@ export const FINALE = [
     where: 'The Ark Yard · 10 August 2097',
     intro: s => [
       [XO, 'The tenth of August, Captain. Eight years and a few months since Dr. Rao asked you to look at a patch of sky. The fleet burns at noon.'],
-      [SCI, 'The numbers have not changed. The transfer window is forty minutes wide and the arks have fuel for one attempt. After noon the Moon is in the wrong place for nineteen years.', 'radio'],
-      s.haleDeal === 'hull' ? [VARGA, warm(s) ? 'The thirteenth hull is out of the cradle and holding air. My riggers named her Kestrel. Nobody asked the council. Hale\'s people have been boarding her since Thursday.' : 'The thirteenth hull is out of the cradle. The riggers named her Kestrel. You do not get a say in that. Hale\'s people are aboard.', 'radio']
+      [SCI, 'The numbers have not changed. The fleet burns at noon and the arks have fuel for one attempt, no more. Whatever is coming for the Earth arrives today; there is no second window, because after today there is nothing to leave from.', 'radio'],
+      s.haleDeal === 'hull' ? [VARGA, warm(s) ? 'The thirteenth hull is out of the cradle and holding air. My riggers named her Kestrel. Nobody asked the UNJSC. Hale\'s people have been boarding her since Thursday.' : 'The thirteenth hull is out of the cradle. The riggers named her Kestrel. You do not get a say in that. Hale\'s people are aboard.', 'radio']
         : s.haleDeal === 'carry' ? [HALE, 'Windward, Long Winter. I am holding off Ark One with every one of them in four pods. You gave your word. I am here to see what it weighs.', 'raider']
           : [TAC, 'The Long Winter is holding fifteen kilometres out, Captain. Hale and two ships. They are not closing. They are just there. I think they came to watch us leave.'],
       s.cruiserAlly ? [SORENSEN, 'Halcyon is on the flank. I intend to be the last ship out, Captain, behind you. It is a navy habit. Indulge me.', 'radio']
@@ -36,7 +36,7 @@ export const FINALE = [
     ],
     brief: ['It is the last morning. The arks are in line outside the yard and the fleet burns for the transfer orbit at noon.',
       'Bring the Windward to her station beside Ark One. There is unfinished business on the way, and it depends on what you have promised.',
-      'Then Director Marsh will ask one last thing of you, and the fleet will go.'],
+      'Then Administrator Marsh will ask one last thing of you, and the fleet will go.'],
     setup(m) {
       const s = m.story;
       m.station.stage = s.haleDeal === 'hull' ? 0 : 2;
@@ -80,7 +80,7 @@ export const FINALE = [
       { when: m => m.fleetGo, after: 3, say: ['Ark One', 'All arks, Ark One. Main drives in three, two, one.', 'radio'] },
       { when: m => m.tender.length && m.tender[0].delivered, say: ['Kourou tender', 'Windward, we are aboard. Two hundred and twelve. We turned the lights off down there, Captain. We did not think anyone would leave one on for us.', 'radio'] },
       { when: m => m.tender.length && m.tender[0].lostToTime, say: [XO, 'The tender\'s drive has gone, Captain. She is falling back toward the Moon. We cannot reach her and make the fleet.', 'alert'] },
-      { when: m => m.si === 9, after: 1, say: [DIR, 'All ships, this is Marsh. The fleet is under way. We built for two million. We are carrying fewer than that, and more than anyone on the council believed we would in 2090.', 'radio'] },
+      { when: m => m.si === 9, after: 1, say: [DIR, 'All ships, this is Marsh. The fleet is under way. We built for two million at this yard, one of many across System 1, and we carry more than anyone on the UNJSC believed we would in 2090.', 'radio'] },
       { when: m => m.si === 9, after: 9, say: [SCI, 'The Interloper is forty times the Sun\'s distance out and still leaving. It never knew we were here. I have decided to stop taking that personally.', 'radio'] },
       { when: m => m.si === 9, after: 17, say: m => m.story.haleDeal === 'hull' ? [HALE, 'Windward, Kestrel. Hale. We are in the line, astern of Ark Seven, three thousand one hundred. Nobody has told us to leave it. I was a harbour pilot, Captain. I know a ship that was brought in when I see one.', 'raider']
         : m.story.haleDeal === 'carry' ? [HALE, 'Windward, Long Winter. I am turning back for the ice; there are some who would not come. Look after mine. You said you would, and you did.', 'raider']

@@ -7,15 +7,15 @@ import { FINALE } from './finale.js';
 
 export const ACTS = [
   { n: 1, title: 'The Interloper', years: '2089 to 2090', line: 'A dark world passes inside the Moon\'s orbit, and nothing is the same after.' },
-  { n: 2, title: 'The Freeze', years: '2091 to 2094', line: 'The ice comes down. The Human Remnant builds its arks behind the Moon.' },
-  { n: 3, title: 'The Lifts', years: '2095 to 2097', line: 'Whoever can be lifted is lifted. Whoever is left behind does not forgive it.' },
-  { n: 4, title: 'Departure', years: '10 August 2097', line: 'The fleet leaves with whoever is aboard.' },
+  { n: 2, title: 'The Freeze', years: '2091 to 2094', line: 'The ice comes down. Behind the Moon, the Ark Yard takes shape.' },
+  { n: 3, title: 'The Lifts', years: '2095 to 2097', line: 'The lifts begin, and the Apex War with them. Whoever can be lifted is lifted; whoever is left behind does not forgive it.' },
+  { n: 4, title: 'Departure', years: '10 August 2097', line: 'The Second Great Cataclysm takes the Earth. The fleet leaves with whoever is aboard.' },
 ];
 export const MISSIONS = [...ACT1, ...ACT2, ...ACT3, ...FINALE];
 export const DEPARTURE = '2097-08-10';
 export const SAVE_KEY = 'exuno-noah.campaign.v1';
 
-export function newCampaign() { return { v: 1, at: 0, ship: 'HRV Windward', flags: {}, saved: 0, lost: 0, done: {}, log: [] }; }
+export function newCampaign() { return { v: 1, at: 0, ship: 'RSN Windward', flags: {}, saved: 0, lost: 0, done: {}, log: [] }; }
 
 /** What a mission is told about the story so far. */
 export function storyFor(c) { return { ...c.flags, ship: c.ship, saved: c.saved, lost: c.lost }; }
@@ -40,7 +40,7 @@ export function nextMission(c) { return MISSIONS[c.at] || null; }
 export function daysLeft(dateStr) { return Math.round((Date.parse(DEPARTURE + 'T00:00:00Z') - Date.parse(dateStr.slice(0, 10) + 'T00:00:00Z')) / 86400000); }
 
 export function load(storage) {
-  try { const c = JSON.parse(storage.getItem(SAVE_KEY) || 'null'); if (c && c.v === 1 && typeof c.at === 'number') return { ...newCampaign(), ...c }; } catch { /* a damaged save starts again */ }
+  try { const c = JSON.parse(storage.getItem(SAVE_KEY) || 'null'); if (c && c.v === 1 && typeof c.at === 'number') { const m = { ...newCampaign(), ...c }; if (typeof m.ship === 'string') m.ship = m.ship.replace(/^HRV\b/, 'RSN'); return m; } } catch { /* a damaged save starts again */ }
   return null;
 }
 export function save(storage, c) { try { storage.setItem(SAVE_KEY, JSON.stringify(c)); } catch { /* private mode: play on without saving */ } }

@@ -1,5 +1,5 @@
 // The craft of the game, built in code. All original designs for this fan project: a carrier-transport with a lit
-// hangar gallery and twin ring drives, a four-pod interceptor, a disc lifter with a glowing gravity drive and no
+// hangar gallery and twin ring drives, a four-pod interceptor, a disc drop-ship with a glowing gravity drive and no
 // flames, a raider welded from scrap, and a wheel station. Ships run along Z with the nose at -Z and +Y up.
 import * as THREE from 'three';
 import { Builder, hullMaterial, glowMaterial, plainMaterial, windowBand, glowTexture, flare, rand, plume, nameplate } from './build.js';
@@ -104,7 +104,7 @@ export function buildCarrier(e) {
   const g = b.build('carrier');
   g.add(fx);
   for (const s of [-1, 1]) {
-    const np = nameplate(e && e.name ? e.name.toUpperCase() : 'HRV WINDWARD', 46); np.position.set(s * 39.05, 14.5, -20); np.rotation.y = s * Math.PI / 2; g.add(np);
+    const np = nameplate(e && e.name ? e.name.toUpperCase() : 'RSN WINDWARD', 46); np.position.set(s * 39.05, 14.5, -20); np.rotation.y = s * Math.PI / 2; g.add(np);
   }
   g.userData.update = (e, dt, t) => {
         for (const c of fx.children) { if (c.isSprite) { c.material.opacity = 0.10 + 0.30 * e.throttle; c.scale.setScalar(90 + 60 * e.throttle); } else if (c.material.uniforms) { c.material.uniforms.uPower.value = 0.28 * e.throttle; c.material.uniforms.uTime.value = t; c.scale.z = 0.15 + 0.85 * e.throttle; c.visible = e.throttle > 0.02; } else c.material.opacity = 0.08 + 0.22 * e.throttle; }
@@ -144,7 +144,7 @@ export function buildInterceptor() {
   return g;
 }
 
-// ------------------------------------------------------------------------------------------ GEM lifter (120 m disc)
+// ------------------------------------------------------------------------------------------ GEM drop-ship (120 m disc)
 const LATTICE_VERT = `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`;
 const LATTICE_FRAG = `
 varying vec3 vP; uniform float uTime; uniform float uPower;

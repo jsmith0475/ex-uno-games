@@ -1,4 +1,4 @@
-// GEM lifters climbing from the ice to a terminal in orbit. They ride their gravity drives along a set path: off
+// GEM drop-ships climbing from the ice to a terminal in orbit. They ride their gravity drives along a set path: off
 // the pad, swinging up under the terminal, then the slow climb to the docking arms. (Story fiction, not physics.)
 import { add, sub, scale, addScaled, len, norm, clamp, qLook, slerpDir } from '../physics/vec.js';
 import { R_EARTH, siteDir } from '../physics/earth.js';
@@ -6,8 +6,8 @@ import { R_EARTH, siteDir } from '../physics/earth.js';
 const smoother = x => { x = clamp(x, 0, 1); return x * x * x * (x * (x * 6 - 15) + 10); };
 
 /**
- * Put a convoy of lifters into a mission. `climb` is seconds from lift-off to docking; they lifted off `preroll`
- * seconds before the mission starts. Returns { lifters, tau() seconds until docking }.
+ * Put a convoy of drop-ships into a mission. `climb` is seconds from lift-off to docking; they lifted off `preroll`
+ * seconds before the mission starts. Returns { drop-ships, tau() seconds until docking }.
  */
 export function liftConvoy(m, { names, site, climb = 750, preroll = 270, blend = 430, seats = 800 }) {
   const alt = m.sc.place.alt, tau = () => climb - preroll - m.time;
@@ -33,15 +33,15 @@ export function liftConvoy(m, { names, site, climb = 750, preroll = 270, blend =
     e.pos = p.pos; e.q = qLook(p.along, p.up);
     if (t <= 0 && !e.docked) { e.docked = true; e.noHit = true; mm.world.emit('dock', { id: e.id }); }
   };
-  const lifters = names.map((name, i) => {
-    const e = m.spawn('lifter', { name: 'Lifter ' + name, short: name, kinematic: true, slot: i, docked: false, people: seats, prey: true });
+  const ships = names.map((name, i) => {
+    const e = m.spawn('lifter', { name: 'Drop-ship ' + name, short: name, kinematic: true, slot: i, docked: false, people: seats, prey: true });
     m.movers.push({ e, place }); place(m, e, 0);
     return e;
   });
-  return { lifters, tau, seats,
-    flying: () => lifters.filter(l => l.alive && !l.docked),
+  return { lifters: ships, tau, seats,
+    flying: () => ships.filter(l => l.alive && !l.docked),
     tauOf: l => tau() + (l.delay || 0),
-    safe: () => lifters.filter(l => l.alive && l.docked).reduce((n, l) => n + l.people, 0),
-    panel: () => ({ head: 'LIFTERS', right: tau() > 0 ? 'dock in ' + Math.floor(Math.max(0, tau()) / 60) + ':' + String(Math.round(Math.max(0, tau())) % 60).padStart(2, '0') : 'docked',
-      rows: lifters.map(l => ({ name: l.short.toUpperCase(), frac: l.hull / l.spec.hull, text: l.alive ? (l.docked ? 'aboard' : String(l.people)) : 'lost', lost: !l.alive, bad: l.hull < l.spec.hull * 0.35 })) }) };
+    safe: () => ships.filter(l => l.alive && l.docked).reduce((n, l) => n + l.people, 0),
+    panel: () => ({ head: 'DROP-SHIPS', right: tau() > 0 ? 'dock in ' + Math.floor(Math.max(0, tau()) / 60) + ':' + String(Math.round(Math.max(0, tau())) % 60).padStart(2, '0') : 'docked',
+      rows: ships.map(l => ({ name: l.short.toUpperCase(), frac: l.hull / l.spec.hull, text: l.alive ? (l.docked ? 'aboard' : String(l.people)) : 'lost', lost: !l.alive, bad: l.hull < l.spec.hull * 0.35 })) }) };
 }
