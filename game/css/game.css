@@ -149,3 +149,33 @@ button:hover { border-color: var(--teal); background: rgba(53, 245, 208, .12); }
 @media (max-width: 900px) { .live div { grid-template-columns: 1fr 1fr; } .live i { display: none; } .read .actrow { grid-template-columns: 1fr; gap: 2px; } }
 #sitmap { width: 100%; height: 300px; display: block; margin: 6px 0 12px; }
 @media (max-height: 760px) { #sitmap { height: 240px; } }
+
+/* grouped title menu: play / learn and tour / more */
+.title .card.menu { width: min(560px, 92vw); margin-bottom: 4vh; }
+.card.menu .lead { font-size: 17px; margin: 8px 0 2px; max-width: 46ch; }
+.card.menu .grade { margin: 8px 0 0; }
+.mgroup { margin-top: 20px; }
+.glabel { display: flex; align-items: center; gap: 14px; font-family: var(--mono); font-size: 10.5px; letter-spacing: .22em; color: var(--ink); opacity: .5; margin-bottom: 8px; }
+.glabel::after { content: ""; flex: 1; height: 1px; background: rgba(53, 245, 208, .18); }
+.card .menu-row { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 13px 18px; margin: 7px 0; border-radius: 10px; letter-spacing: .04em; background: rgba(6, 20, 22, .6); border: 1px solid var(--teal-dim); transition: border-color .15s, background .15s, transform .05s; }
+.card .menu-row:hover { border-color: var(--teal); background: rgba(53, 245, 208, .1); }
+.card .menu-row:active { transform: translateY(1px); }
+.mr-ic { width: 20px; height: 20px; flex: 0 0 20px; color: var(--teal); }
+.mr-label { font-family: var(--sans); font-weight: 700; font-size: 16px; letter-spacing: .05em; color: #fff; }
+.mr-desc { margin-left: auto; font-family: var(--mono); font-size: 11.5px; letter-spacing: .03em; color: var(--ink); opacity: .55; text-align: right; }
+.card .menu-row.primary { background: var(--teal); border-color: var(--teal); padding: 16px 18px; }
+.card .menu-row.primary .mr-ic, .card .menu-row.primary .mr-label { color: #02080a; }
+.card .menu-row.primary .mr-desc { color: #02080a; opacity: .72; }
+.card .menu-row.primary:hover { background: #7dffe6; border-color: #7dffe6; }
+.mpair { display: flex; gap: 12px; }
+.card .menu-row.half { flex: 1; }
+.card .menu-row.half .mr-label { font-size: 14.5px; }
+@media (max-width: 560px) { .mpair { flex-direction: column; gap: 0; } .mr-desc { display: none; } }
+
+/* the About Ex Uno page */
+.about-art { margin: 16px 0; border: 1px solid var(--teal-dim); background: rgba(2, 10, 12, .5); padding: 10px 10px 8px; }
+.about-art .plate { display: block; width: 100%; height: auto; max-height: 180px; }
+.about-art figcaption { font-family: var(--mono); font-size: 10.5px; letter-spacing: .03em; color: var(--ink); opacity: .55; margin-top: 8px; line-height: 1.5; }
+.links { display: flex; flex-wrap: wrap; gap: 8px 10px; margin: 8px 0 6px; }
+.links a { font-family: var(--mono); font-size: 12.5px; letter-spacing: .03em; color: var(--teal); text-decoration: none; padding: 7px 13px; border: 1px solid var(--teal-dim); border-radius: 8px; }
+.links a:hover { border-color: var(--teal); background: rgba(53, 245, 208, .1); }

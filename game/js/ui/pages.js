@@ -94,7 +94,53 @@ export function scienceHtml() {
     <p>A lower orbit is smaller, so it is faster and laps a higher one. To catch a station ahead of you, you slow down, drop lower, and overtake it from below. Speeding up lifts you into a bigger, slower orbit and you fall behind. The orbit line on the map is drawn from this maths, using your position and velocity at that instant.</p>
     <h3>6. WHAT IS FICTION</h3>
     <p>The drives. A real ship has to throw mass out the back and can change its speed by only a few kilometres per second in total. The Windward's drive pushes at 5 m/s² for as long as you like, and a drop-ship climbs on a gravity drive with no flame at all. That is the one large liberty this game takes: the orbits are real and the engines are from the story.</p>
-    <p>The Interloper is story too. The game shows it and tells its pass, but it is not yet a body in the gravity model. The Earth is treated as a perfect sphere, and ships pass through each other rather than colliding.</p>
+    <p>The Interloper is story too. The game shows it and tells its pass, but it is not yet a body in the gravity model. The Earth is treated as a perfect sphere.</p>
     <p class="small">Sources: JPL Horizons and DE440 for positions and masses; H. Yoshida, "Construction of higher order symplectic integrators", Physics Letters A 150 (1990). The code for all of this is in the game's physics folder and is open to read.</p>
   </div>`;
+}
+
+/** The About Ex Uno page: what the universe is, where this fan game sits in it, and links out to the official site.
+ * The art is our own original line work (no Ex Uno artwork is copied), and the links open the real Ex Uno pages. */
+export function aboutHtml() {
+  const a = (href, text) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+  const iceWorld = `<svg viewBox="0 0 420 160" class="plate" role="img" aria-label="A frozen world and a dark visitor">
+    <circle cx="70" cy="22" r="1" fill="#fff" opacity=".6"/><circle cx="150" cy="14" r="1.1" fill="#fff" opacity=".5"/><circle cx="250" cy="20" r="1" fill="#fff" opacity=".5"/><circle cx="380" cy="30" r="1.2" fill="#fff" opacity=".6"/><circle cx="40" cy="120" r="1" fill="#fff" opacity=".4"/><circle cx="395" cy="120" r="1" fill="#fff" opacity=".5"/>
+    <circle cx="140" cy="85" r="58" fill="rgba(53,245,208,.05)" stroke="var(--teal)" stroke-width="1.5"/>
+    <path d="M112 44 A58 58 0 0 1 168 44" fill="none" stroke="#e8fffb" stroke-width="3" opacity=".85"/>
+    <path d="M112 126 A58 58 0 0 0 168 126" fill="none" stroke="#e8fffb" stroke-width="3" opacity=".85"/>
+    <path d="M140 27 A42 58 0 0 0 140 143" fill="none" stroke="#fff" stroke-width="1" opacity=".25"/>
+    <path d="M86 70 Q140 62 194 70 M84 100 Q140 108 196 100" fill="none" stroke="var(--teal)" stroke-width="1" opacity=".35"/>
+    <circle cx="334" cy="52" r="34" fill="none" stroke="var(--warm)" stroke-width="1" opacity=".25"/>
+    <circle cx="334" cy="52" r="24" fill="#070d10" stroke="var(--warm)" stroke-width="1.5"/>
+    <path d="M300 66 L206 92" stroke="var(--warm)" stroke-width="1.2" stroke-dasharray="2 6" opacity=".6"/>
+  </svg>`;
+  const dropShip = `<svg viewBox="0 0 420 150" class="plate" role="img" aria-label="A drop-ship on its gravity drive">
+    <circle cx="60" cy="24" r="1" fill="#fff" opacity=".5"/><circle cx="360" cy="18" r="1.1" fill="#fff" opacity=".6"/><circle cx="300" cy="34" r="1" fill="#fff" opacity=".4"/><circle cx="110" cy="30" r="1" fill="#fff" opacity=".45"/>
+    <ellipse cx="210" cy="112" rx="78" ry="9" fill="var(--teal)" opacity=".14"/>
+    <ellipse cx="210" cy="112" rx="44" ry="5" fill="var(--teal)" opacity=".22"/>
+    <path d="M118 72 Q180 50 262 60 Q306 64 316 80 Q306 96 262 100 Q180 108 118 86 Z" fill="rgba(53,245,208,.06)" stroke="var(--teal)" stroke-width="1.5"/>
+    <path d="M150 70 Q210 62 262 68 M150 88 Q210 96 262 90" fill="none" stroke="var(--teal)" stroke-width="1" opacity=".4"/>
+    <circle cx="290" cy="79" r="6" fill="none" stroke="var(--teal)" stroke-width="1.3"/>
+    <path d="M118 72 L104 66 M118 86 L104 92" stroke="var(--teal)" stroke-width="1.3"/>
+  </svg>`;
+  return `<div class="eyebrow">THE UNIVERSE</div><h2>Ex Uno</h2>
+    <p class="lead">Ex Uno is an open, fan-driven cinematic universe &mdash; a shared future history that a whole community helps tell. In its own words, "the future of sci-fi starts here."</p>
+    <figure class="about-art">${iceWorld}<figcaption>Our own picture of the Noah Protocol's sky: a freezing Earth and the dark world drawing near. Original fan art drawn for this game, not Ex Uno artwork.</figcaption></figure>
+    <p>The idea is a universe that belongs to the people who build it. A fixed spine of events runs through the century, and storytellers add their own pieces around it &mdash; films, comics, games &mdash; while keeping what they make. <b>The Noah Protocol</b> is one of those pieces: an interactive story set in the years when the Earth is lost, built to sit alongside that spine. Where the published story does not yet settle a detail, we mark our version a placeholder rather than invent canon.</p>
+    <figure class="about-art">${dropShip}<figcaption>A drop-ship riding its gravity drive, no flame beneath it. Our own design, in the spirit of the setting.</figcaption></figure>
+    <div class="eyebrow">FIND EX UNO</div>
+    <div class="links">
+      ${a('https://www.ex-uno.com', 'The official Ex Uno site')}
+      ${a('https://www.ex-uno.com/universe', 'The Universe')}
+      ${a('https://www.ex-uno.com/movement', 'How the shared story works')}
+      ${a('https://www.ex-uno.com/mythmakers', 'Become a Myth Maker')}
+    </div>
+    <div class="eyebrow">THE COMMUNITY</div>
+    <div class="links">
+      ${a('https://discord.gg/Qxt8FfESYv', 'Discord')}
+      ${a('https://www.youtube.com/@ex-uno', 'YouTube')}
+      ${a('https://www.instagram.com/exunocommunitas/', 'Instagram')}
+      ${a('https://www.facebook.com/exunocommunitas', 'Facebook')}
+    </div>
+    <p class="small">This game is unofficial and fan-made, and is not endorsed by Ex Uno's creators. Ex Uno, its names and its story belong to Jon Hill. Every ship, person, place and number here is a placeholder invented for this game, not Ex Uno canon.</p>`;
 }
