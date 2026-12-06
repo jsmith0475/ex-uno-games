@@ -54,3 +54,13 @@ test('the live numbers on the science page agree with the physics', () => {
   if (n.period) assert.ok(n.period > 85 && n.period < 2000, 'period ' + n.period);
   assert.match(liveHtml(n), /minutes|not a closed orbit/);
 });
+
+test('the ice comes down year by year and reaches each lift site by the day it is used', async () => {
+  const { iceLat, lightsAt } = await import('../../js/story/freeze.js');
+  assert.equal(iceLat('2089-04-02'), 66); assert.equal(lightsAt('2089-04-02'), 1);
+  let last = 90, lastL = 2;
+  for (const m of MISSIONS) { const i = iceLat(m.date), l = lightsAt(m.date); assert.ok(i <= last + 1e-9 && l <= lastL + 1e-9, m.id); last = i; lastL = l; }
+  assert.ok(iceLat('2097-08-10') < 30 && lightsAt('2097-08-10') < 0.3);
+  // sites named for ice (shelf, front) are at the ice edge on their day, within the ragged margin the picture uses
+  for (const m of MISSIONS) { const s = m.place && m.place.site; if (s && /Ice/.test(s.name)) assert.ok(Math.abs(s.lat - iceLat(m.date)) < 6, `${s.name}: ${s.lat} vs ${iceLat(m.date).toFixed(1)}`); }
+});

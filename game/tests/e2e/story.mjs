@@ -89,6 +89,10 @@ await page.waitForSelector('#s-cont'); await shot('6-log');
 await page.click('#s-cont'); await page.waitForSelector('#s-orders');
 const deck2 = await page.textContent('#screen');
 check(/SHIP'S LOG/.test(deck2) && /Something in the Dark/i.test(deck2), 'back on the deck: the log is written and mission two is next');
+await page.click('#s-sit'); await page.waitForSelector('#sitmap');
+check(await page.evaluate(() => { const c = document.querySelector('#sitmap'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let ice = 0, sea = 0; for (let k = 0; k < d.length; k += 4 * 97) { if (d[k] > 150 && d[k + 2] > 180) ice++; else if (d[k + 3] && d[k] < 10) sea++; } return ice > 20 && sea > 20; }), 'the situation map draws the world with its ice');
+check(/ICE LINE/.test(await page.textContent('.card')), 'and says where the ice line is');
+await page.click('#s-back'); await page.waitForSelector('#s-orders');
 
 // --- mission two, watched: the captain's decision stops the clock and is remembered
 await page.click('#s-orders'); await page.click('#s-watch'); await state('flight');

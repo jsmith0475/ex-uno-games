@@ -323,6 +323,15 @@ export class View {
       const look = _v2.set(cam.look[0], cam.look[1], cam.look[2]).multiplyScalar(Math.abs(u.yaw) > 0.5 || o.title || leaving ? 0 : 1).applyQuaternion(this.camQ);
       const upv = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camQ);
       if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt * 2.5); const k = this.shake * cam.back * 0.012; off.x += (this.rng() - 0.5) * k; off.y += (this.rng() - 0.5) * k; }
+      // the first moments of a launch are seen from inside the hangar gallery, looking down its length as the
+      // craft slides out through the open side
+      const L = !o.title && mission.flags.launching, car = mission.carrier;
+      if (L && L.t < 1.45 && car && car.spec.hangarMouth) {
+        const hm = car.spec.hangarMouth, cq = _q.set(car.q[0], car.q[1], car.q[2], car.q[3]);
+        off.set(hm[0] + 14, hm[1] - 6.5, hm[2] + 36 - L.t * 5).applyQuaternion(cq);
+        off.x += car.pos[0] - origin[0]; off.y += car.pos[1] - origin[1]; off.z += car.pos[2] - origin[2];
+        look.set(0, 0, 0); upv.set(0, 1, 0).applyQuaternion(cq);
+      }
       c.position.copy(off);
       _m.lookAt(off, look, upv);
       c.quaternion.setFromRotationMatrix(_m);
