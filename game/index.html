@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#02080a">
+<title>The Noah Protocol (unofficial fan-made game)</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/game.css">
+<script type="importmap">{ "imports": { "three": "./lib/three/three.module.js" } }</script>
+</head>
+<body>
+<canvas id="gl" tabindex="0"></canvas>
+<canvas id="hud"></canvas>
+
+<div id="flight" hidden>
+  <div id="fan">UNOFFICIAL FAN-MADE GAME</div>
+  <div class="panel tl">
+    <div class="eyebrow">THE NOAH PROTOCOL · FIRST LIFT</div>
+    <div id="clock"></div>
+    <ul id="objectives"></ul>
+  </div>
+  <div id="comm"><div id="comm-who"></div><div id="comm-text"></div></div>
+  <div class="panel tr"><div id="convoy"></div><div id="warp"></div></div>
+  <div class="panel br"><div id="status"></div></div>
+  <div id="where"></div>
+  <div id="banner"></div>
+  <div id="hint"></div>
+  <div id="corner"><button id="b-map" title="Orbital map (M)">MAP</button><button id="b-help" title="Keys (P)">KEYS</button><button id="b-mute" title="Sound (N)">SOUND</button></div>
+</div>
+
+<div id="screen" class="screen"></div>
+<noscript><p style="padding:24px;font-family:system-ui;color:#d8f4ee">The game needs JavaScript.</p></noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

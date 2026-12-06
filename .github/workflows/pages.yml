@@ -1,7 +1,6 @@
-# Puts the game on GitHub Pages and updates it whenever main changes: Lift Operations at the root, the flight page
-# under flight/, the review desk under desk/. Only built game files go up (tools/build-site.mjs): no tests or docs.
-# Every page is unlisted
-# (noindex tag and robots.txt), but anyone who has the address can open it.
+# Puts the game on GitHub Pages and updates it whenever main changes. Only the new game goes up (tools/build-site.mjs):
+# no tests, notes or archived games. The page is unlisted (noindex tag and robots.txt), but anyone who has the
+# address can open it.
 name: Pages
 
 on:

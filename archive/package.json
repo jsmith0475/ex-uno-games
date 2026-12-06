@@ -1,0 +1,19 @@
+{
+  "name": "ex-uno-games",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Unofficial, fan-made Ex Uno scenario games, work in progress. Ex Uno belongs to Jon Hill; placeholders are not canon.",
+  "scripts": {
+    "test": "node --test 'tests/unit/*.test.js' 'solar/tests/unit/*.test.js' 'scenarios/*/tests/unit/*.test.js' 'scenarios/*/tests/verify/*.test.js' 'scenarios/noah-protocol/interloper/tests/unit/*.test.js' 'engine/tests/unit/np_*.test.js'",
+    "test:engine": "cd engine && node --test tests/unit/*.test.js",
+    "verify:engine": "cd engine && node tests/verify/run.mjs",
+    "build:preview": "node tools/bundle.mjs",
+    "build:noah-protocol": "node scenarios/noah-protocol/tools/bundle.mjs",
+    "build:desk": "node scenarios/noah-protocol/tools/bundle.mjs --page desk",
+    "verify:solar": "node solar/tests/verify/run.mjs",
+    "bake:solar": "node solar/tools/bake_solar.mjs",
+    "report:interloper": "node scenarios/noah-protocol/interloper/tools/interloper_report.mjs",
+    "build:lifts": "node scenarios/noah-protocol/tools/bundle.mjs --page lifts"
+  }
+}

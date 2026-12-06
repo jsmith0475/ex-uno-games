@@ -1,0 +1,337 @@
+// Draws the mission: the far scene (Earth, Sun, Moon, stars; kilometres) and, over it, the near scene (ships,
+// station, shots; metres, centred on the craft you are flying so numbers stay small and exact).
+import * as THREE from 'three';
+import { EffectComposer } from '../../lib/three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from '../../lib/three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from '../../lib/three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from '../../lib/three/addons/postprocessing/OutputPass.js';
+import { Space, KM } from './space.js';
+import { BUILDERS } from './ships.js';
+import { glowTexture, flare, rand } from './build.js';
+import { earthQuat, R_EARTH } from '../physics/earth.js';
+import { elements, orbitPoints } from '../physics/orbit.js';
+
+const TEAL = new THREE.Color(0x35f5d0), ORANGE = new THREE.Color(0xff7a2a);
+const CAM = {
+  carrier: { back: 400, up: 135, look: [0, 12, -120], follow: 2.2, min: 0.45, max: 3.5, near: 4 },
+  interceptor: { back: 30, up: 6.5, look: [0, 2.2, -40], follow: 9, min: 0.6, max: 5, near: 0.4 },
+};
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _c = new THREE.Color();
+
+export class View {
+  constructor(canvas, { quality = 'high' } = {}) {
+    this.quality = quality;
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: quality !== 'low', powerPreference: 'high-performance' });
+    r.setPixelRatio(quality === 'low' ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.toneMappingExposure = 1.0;
+    r.autoClear = false;
+    this.space = new Space(quality);
+    const s = this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(55, 1, 1, 6e5);
+    this.sunLight = new THREE.DirectionalLight(0xfff4e2, 2.3);
+    this.earthLight = new THREE.DirectionalLight(0x86b4ff, 0.7);
+    s.add(this.sunLight, this.sunLight.target, this.earthLight, this.earthLight.target, new THREE.AmbientLight(0x8899aa, 0.06));
+    this._environment();
+    this.objs = new Map();
+    this.markers = new Map();
+    this.glow = glowTexture(0, 2.2);
+    this._fx();
+    this._orbitLines();
+    // passes: far scene, then near scene over it with a fresh depth buffer, then glow, then tone mapping
+    const size = r.getDrawingBufferSize(new THREE.Vector2());
+    const comp = this.composer = new EffectComposer(r);
+    const far = new RenderPass(this.space.scene, this.space.camera);
+    const near = new RenderPass(this.scene, this.camera);
+    near.clear = false; near.clearDepth = true;
+    comp.addPass(far); comp.addPass(near);
+    if (quality !== 'low') { this.bloom = new UnrealBloomPass(size.clone().multiplyScalar(0.5), 0.32, 0.4, 1.05); comp.addPass(this.bloom); }
+    comp.addPass(new OutputPass());
+    this.camQ = new THREE.Quaternion();
+    this.user = { yaw: 0, pitch: 0, zoom: 1 };
+    this.mode = 'chase';
+    this.map = { yaw: 0.4, pitch: 1.05, dist: 1.9 };
+    this.eye = [0, 0, 0];
+    this.focusId = null;
+    this.shake = 0;
+    this.resize();
+  }
+
+  _environment() {
+    // a tiny painted sky for reflections: bright Earth below, dark space above, one hot spot for the Sun
+    const g = new THREE.SphereGeometry(10, 32, 16), col = new Float32Array(g.attributes.position.count * 3);
+    for (let i = 0; i < g.attributes.position.count; i++) {
+      const y = g.attributes.position.getY(i) / 10, x = g.attributes.position.getX(i) / 10;
+      const e = THREE.MathUtils.smoothstep(-y, -0.05, 0.5);
+      const sun = Math.pow(Math.max(0, x * 0.8 + y * 0.6), 40) * 30;
+      col.set([0.02 + e * 0.5 + sun, 0.025 + e * 0.7 + sun, 0.04 + e * 1.0 + sun * 0.9], i * 3);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const es = new THREE.Scene();
+    es.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+    const pm = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pm.fromScene(es, 0.02).texture;
+    this.scene.environmentIntensity = 0.9;
+    pm.dispose();
+  }
+
+  _fx() {
+    // shots: bright streaks
+    const N = 400;
+    this.shotMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), N);
+    this.shotMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.shotMesh.setColorAt(0, _c.set(1, 1, 1));
+    this.shotMesh.frustumCulled = false;
+    this.shotMesh.count = 0;
+    this.scene.add(this.shotMesh);
+    // sparks
+    const P = this.P = 1500;
+    this.sp = { n: 0, pos: new Float64Array(P * 3), vel: new Float32Array(P * 3), life: new Float32Array(P), max: new Float32Array(P), col: new Float32Array(P * 3) };
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P * 3), 3));
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(P * 3), 3));
+    this.sparks = new THREE.Points(g, new THREE.PointsMaterial({ size: 3, sizeAttenuation: false, vertexColors: true, blending: THREE.AdditiveBlending,
+      depthWrite: false, transparent: true, toneMapped: false }));
+    this.sparks.frustumCulled = false;
+    this.scene.add(this.sparks);
+    // flashes
+    this.flashes = [];
+    for (let i = 0; i < 24; i++) { const f = flare(this.glow, 0xffffff, 1); f.visible = false; this.scene.add(f); this.flashes.push({ s: f, life: 0, max: 1, size: 1, pos: [0, 0, 0], vel: [0, 0, 0] }); }
+    this.rng = rand(5);
+  }
+
+  _orbitLines() {
+    const mk = (colour, opacity) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(361 * 3), 3));
+      const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: colour, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+      l.frustumCulled = false;
+      this.space.scene.add(l);
+      return l;
+    };
+    this.orbitMine = mk(new THREE.Color(0x35f5d0).multiplyScalar(1.3), 0.85);
+    this.orbitTheirs = mk(new THREE.Color(0xffc98a), 0.45);
+    this.orbitT = -1;
+  }
+
+  resize() {
+    const c = this.renderer.domElement, w = c.clientWidth || window.innerWidth, h = c.clientHeight || window.innerHeight;
+    if (this._shifted) { this.camera.clearViewOffset(); this._shifted = false; }
+    this.renderer.setSize(w, h, false);
+    this.composer.setSize(w, h);
+    this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    this.w = w; this.h = h;
+  }
+
+  reset() {
+    for (const o of this.objs.values()) this.scene.remove(o);
+    for (const o of this.markers.values()) this.scene.remove(o);
+    this.objs.clear(); this.markers.clear();
+    this.sp.n = 0; this.sp.life.fill(0);
+    for (const f of this.flashes) { f.life = 0; f.s.visible = false; }
+    this.focusId = null; this.orbitT = -1;
+    this.user.yaw = this.user.pitch = 0; this.user.zoom = 1;
+  }
+
+  // ---------------------------------------------------------------------------------------- effects
+  spark(pos, vel, n, colour, speed, life) {
+    const s = this.sp, r = this.rng;
+    for (let i = 0; i < n; i++) {
+      const k = s.n; s.n = (s.n + 1) % this.P;
+      const a = r() * 6.283, z = r() * 2 - 1, q = Math.sqrt(1 - z * z), sp = speed * (0.2 + r());
+      s.pos[k * 3] = pos[0]; s.pos[k * 3 + 1] = pos[1]; s.pos[k * 3 + 2] = pos[2];
+      s.vel[k * 3] = Math.cos(a) * q * sp; s.vel[k * 3 + 1] = Math.sin(a) * q * sp; s.vel[k * 3 + 2] = z * sp;
+      s.max[k] = s.life[k] = life * (0.4 + r() * 0.8);
+      s.col[k * 3] = colour.r; s.col[k * 3 + 1] = colour.g; s.col[k * 3 + 2] = colour.b;
+      s.base = vel;
+    }
+  }
+  flash(pos, vel, size, life, colour) {
+    const f = this.flashes.find(x => x.life <= 0) || this.flashes[0];
+    f.life = f.max = life; f.size = size; f.pos = pos.slice(); f.vel = vel.slice();
+    f.s.material.color.copy(colour).multiplyScalar(3); f.s.visible = true;
+  }
+  /** React to what happened in the simulation this frame. */
+  events(list, mission) {
+    for (const ev of list) {
+      if (ev.type === 'hit') {
+        const e = mission.world.byId(ev.id);
+        const c = ev.by === 'raider' ? ORANGE : TEAL;
+        this.spark(ev.pos, e ? e.vel : [0, 0, 0], 10, c, e && e.kind === 'lifter' ? 60 : 30, 0.7);
+        this.flash(ev.pos, e ? e.vel : [0, 0, 0], e && e.kind === 'lifter' ? 40 : 14, 0.18, c);
+        if (e && e === mission.player) this.shake = 0.5;
+      } else if (ev.type === 'destroyed') {
+        const e = mission.world.byId(ev.id), v = e ? e.vel : [0, 0, 0], big = ev.kind === 'lifter';
+        this.flash(ev.pos, v, big ? 900 : 120, big ? 1.6 : 0.8, new THREE.Color(1, 0.85, 0.6));
+        this.flash(ev.pos, v, big ? 400 : 60, big ? 3 : 1.2, new THREE.Color(0.3, 1, 0.9));
+        this.spark(ev.pos, v, big ? 500 : 120, new THREE.Color(1, 0.7, 0.35), big ? 140 : 60, big ? 5 : 2.5);
+        if (big) this.spark(ev.pos, v, 200, new THREE.Color(0.3, 1, 0.9), 60, 6);
+        this.shake = big ? 0.6 : 1;
+      } else if (ev.type === 'breakoff') {
+        const e = mission.world.byId(ev.id);
+        if (e) { this.flash(e.pos, e.vel, 90, 0.7, ORANGE); this.spark(e.pos, e.vel, 120, new THREE.Color(1, 0.6, 0.2), 50, 2.5); }
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------- one frame
+  /**
+   * @param {object} mission the running mission (world, entities, player)
+   * @param {number} dt real seconds since the last frame
+   * @param {object} [o] { title: true } for the slow title-screen camera
+   */
+  frame(mission, dt, o = {}) {
+    const w = mission.world, focus = mission.player, kind = focus.kind === 'carrier' ? 'carrier' : 'interceptor';
+    const cam = CAM[kind];
+    const origin = focus.pos;
+    // --- entities
+    for (const e of w.entities) {
+      let obj = this.objs.get(e.id);
+      const show = (e.alive || e.kind === 'carrier') && !e.hidden;
+      if (!obj) {
+        if (!show) continue;
+        obj = BUILDERS[e.kind](); this.objs.set(e.id, obj); this.scene.add(obj);
+        const m = flare(this.glow, e.team === 'raider' ? 0xff7a2a : (e.kind === 'lifter' ? 0x35f5d0 : 0xbfe8ff), 1);
+        m.material.sizeAttenuation = false; m.material.depthTest = true;
+        this.markers.set(e.id, m); this.scene.add(m);
+      }
+      obj.visible = show;
+      const mk = this.markers.get(e.id);
+      if (!show) { mk.visible = false; continue; }
+      obj.position.set(e.pos[0] - origin[0], e.pos[1] - origin[1], e.pos[2] - origin[2]);
+      obj.quaternion.set(e.q[0], e.q[1], e.q[2], e.q[3]);
+      if (obj.userData.update) obj.userData.update(e, dt, w.time);
+      // a point of light for craft too far to see as a shape
+      const d = obj.position.length();
+      mk.position.copy(obj.position);
+      const px = e.spec.radius / Math.max(d, 1) * this.h;        // rough size on screen
+      mk.visible = px < 5 && e !== focus;
+      if (mk.visible) { const s = 0.012 * (e.kind === 'lifter' ? 1.5 : 1); mk.scale.set(s, s, 1); mk.material.opacity = THREE.MathUtils.clamp(1.3 - px / 5, 0.3, 1); }
+      // raiders that are breaking off trail sparks
+      if (e.kind === 'raider' && e.state === 'flee' && this.rng() < 0.5) this.spark(e.pos, e.vel, 2, _c.set(1, 0.5, 0.15).clone(), 12, 1.2);
+    }
+    // --- camera
+    _q.set(focus.q[0], focus.q[1], focus.q[2], focus.q[3]);
+    if (this.focusId !== focus.id) { this.focusId = focus.id; this.camQ.copy(_q); this.user.yaw = this.user.pitch = 0; this.user.zoom = 1; }
+    this.camQ.slerp(_q, 1 - Math.exp(-dt * cam.follow));
+    const c = this.camera;
+    if (this.mode === 'map') {
+      // high above the Earth, looking down at the whole of the action
+      const R = Math.hypot(origin[0], origin[1], origin[2]);
+      const up = _v.set(origin[0] / R, origin[1] / R, origin[2] / R);
+      const m = this.map;
+      const east = _v2.set(focus.vel[0], focus.vel[1], focus.vel[2]).normalize();
+      const north = new THREE.Vector3().crossVectors(up, east).normalize();
+      const dir = new THREE.Vector3().copy(up).multiplyScalar(Math.sin(m.pitch)).addScaledVector(east, -Math.cos(m.pitch) * Math.cos(m.yaw)).addScaledVector(north, Math.cos(m.pitch) * Math.sin(m.yaw));
+      const D = R_EARTH * m.dist;
+      this.eye = [dir.x * D, dir.y * D, dir.z * D];
+      _m.lookAt(new THREE.Vector3(...this.eye), new THREE.Vector3(origin[0] * 0.55, origin[1] * 0.55, origin[2] * 0.55), up);
+      c.quaternion.setFromRotationMatrix(_m);
+      c.position.set(this.eye[0] - origin[0], this.eye[1] - origin[1], this.eye[2] - origin[2]);
+    } else {
+      const u = this.user;
+      if (o.title) { u.yaw += dt * 0.04; u.pitch = -0.12; u.zoom = 1.5; }
+      const back = cam.back * u.zoom, upd = cam.up * u.zoom;
+      // offset behind the craft, swung round by the player's look-around
+      const off = _v.set(0, upd, back);
+      off.applyAxisAngle(_v2.set(1, 0, 0), -u.pitch).applyAxisAngle(_v2.set(0, 1, 0), u.yaw);
+      off.applyQuaternion(this.camQ);
+      const look = _v2.set(cam.look[0], cam.look[1], cam.look[2]).multiplyScalar(Math.abs(u.yaw) > 0.5 || o.title ? 0 : 1).applyQuaternion(this.camQ);
+      const upv = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camQ);
+      if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt * 2.5); const k = this.shake * cam.back * 0.012; off.x += (this.rng() - 0.5) * k; off.y += (this.rng() - 0.5) * k; }
+      c.position.copy(off);
+      _m.lookAt(off, look, upv);
+      c.quaternion.setFromRotationMatrix(_m);
+      this.eye = [origin[0] + off.x, origin[1] + off.y, origin[2] + off.z];
+    }
+    const near = this.mode === 'map' ? 1000 : cam.near;
+    if (c.near !== near) { c.near = near; c.far = this.mode === 'map' ? 4e7 : 6e5; c.updateProjectionMatrix(); }
+    // --- lights follow the real Sun and the Earth below
+    const sun = w.sun, sl = Math.hypot(sun[0], sun[1], sun[2]);
+    this.sunLight.position.set(sun[0] / sl, sun[1] / sl, sun[2] / sl).multiplyScalar(1000);
+    const R = Math.hypot(origin[0], origin[1], origin[2]);
+    const down = _v.set(-origin[0] / R, -origin[1] / R, -origin[2] / R);
+    const lit = THREE.MathUtils.clamp(-(down.x * sun[0] + down.y * sun[1] + down.z * sun[2]) / sl * 1.5 + 0.35, 0.05, 1);
+    this.earthLight.position.copy(down).multiplyScalar(1000);
+    this.earthLight.intensity = 0.9 * lit;
+    this.scene.environmentIntensity = 0.35 + 0.75 * lit;
+    _q.setFromUnitVectors(_v2.set(0, -1, 0), down);
+    this.scene.environmentRotation.setFromQuaternion(_q);
+    // --- shots
+    let n = 0;
+    const sm = this.shotMesh;
+    for (const s of w.shots) {
+      if (n >= 400) break;
+      const rel = _v.set(s.pos[0] - origin[0], s.pos[1] - origin[1], s.pos[2] - origin[2]);
+      const dir = _v2.set(s.vel[0] - focus.vel[0], s.vel[1] - focus.vel[1], s.vel[2] - focus.vel[2]);
+      const sp = dir.length(); dir.multiplyScalar(1 / (sp || 1));
+      _q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
+      const dist = rel.distanceTo(c.position), th = Math.max(s.kind === 'raider' ? 0.9 : 0.35, dist * 0.0016);
+      _m.compose(rel, _q, new THREE.Vector3(th, th, s.kind === 'raider' ? 46 : 60));
+      sm.setMatrixAt(n, _m);
+      sm.setColorAt(n, s.kind === 'raider' ? _c.setRGB(4, 1.4, 0.3) : _c.setRGB(0.9, 4, 3.4));
+      n++;
+    }
+    sm.count = n; sm.instanceMatrix.needsUpdate = true; if (sm.instanceColor) sm.instanceColor.needsUpdate = true;
+    // --- sparks and flashes drift with the craft they came from
+    const s = this.sp, pa = this.sparks.geometry.attributes.position, ca = this.sparks.geometry.attributes.color;
+    const fv = focus.vel;
+    for (let k = 0; k < this.P; k++) {
+      if (s.life[k] <= 0) { pa.setXYZ(k, 0, 0, 1e9); continue; }
+      s.life[k] -= dt;
+      // sparks are kept relative to the craft you fly, which is good enough for a few seconds
+      s.pos[k * 3] += (s.vel[k * 3]) * dt + (s.base ? (s.base[0] - fv[0]) * dt : 0) + fv[0] * dt;
+      s.pos[k * 3 + 1] += (s.vel[k * 3 + 1]) * dt + (s.base ? (s.base[1] - fv[1]) * dt : 0) + fv[1] * dt;
+      s.pos[k * 3 + 2] += (s.vel[k * 3 + 2]) * dt + (s.base ? (s.base[2] - fv[2]) * dt : 0) + fv[2] * dt;
+      const a = Math.max(0, s.life[k] / s.max[k]);
+      pa.setXYZ(k, s.pos[k * 3] - origin[0], s.pos[k * 3 + 1] - origin[1], s.pos[k * 3 + 2] - origin[2]);
+      ca.setXYZ(k, s.col[k * 3] * a * 2, s.col[k * 3 + 1] * a * 2, s.col[k * 3 + 2] * a * 2);
+    }
+    pa.needsUpdate = true; ca.needsUpdate = true;
+    for (const f of this.flashes) {
+      if (f.life <= 0) continue;
+      f.life -= dt;
+      for (let k = 0; k < 3; k++) f.pos[k] += f.vel[k] * dt;
+      const a = Math.max(0, f.life / f.max);
+      f.s.visible = a > 0;
+      f.s.position.set(f.pos[0] - origin[0], f.pos[1] - origin[1], f.pos[2] - origin[2]);
+      f.s.scale.setScalar(f.size * (1.4 - a * 0.6));
+      f.s.material.opacity = a;
+    }
+    // --- orbit lines, far scene
+    if (w.time - this.orbitT > 0.5 || w.time < this.orbitT) {
+      this.orbitT = w.time;
+      this._orbit(this.orbitMine, focus);
+      this._orbit(this.orbitTheirs, mission.station);
+    }
+    this.orbitTheirs.visible = !o.title && (this.mode === 'map' || focus.kind === 'carrier');
+    this.orbitMine.visible = !o.title;
+    // on the title the ship sits to the right of the words
+    if (o.title && !this._shifted) { c.setViewOffset(this.w, this.h, -this.w * 0.2, -this.h * 0.04, this.w, this.h); this._shifted = true; }
+    else if (!o.title && this._shifted) { c.clearViewOffset(); this._shifted = false; }
+    // --- draw
+    this.space.update(this.eye, c.quaternion, c.fov, c.aspect, earthQuat(w.t), w.sun, w.moon, w.time);
+    this.composer.render();
+  }
+
+  _orbit(line, e) {
+    const el = elements(e.pos, e.vel);
+    if (!(el.e < 1) || !(el.a > 0)) { line.visible = false; return; }
+    line.visible = true;
+    const pts = orbitPoints(el, 360), a = line.geometry.attributes.position;
+    for (let i = 0; i <= 360; i++) a.setXYZ(i, pts[i][0] * KM, pts[i][1] * KM, pts[i][2] * KM);
+    a.needsUpdate = true;
+  }
+
+  /** Where a geocentric point lands on screen: { x, y, front } in pixels. */
+  project(pos) {
+    const o = this.objs.get(this.focusId), c = this.camera;
+    _v.set(pos[0] - this._ox, pos[1] - this._oy, pos[2] - this._oz);
+    _v.applyMatrix4(c.matrixWorldInverse);
+    const front = _v.z < 0;
+    _v.applyMatrix4(c.projectionMatrix);
+    return { x: (_v.x * 0.5 + 0.5) * this.w, y: (-_v.y * 0.5 + 0.5) * this.h, front };
+  }
+  /** Call once per frame after frame(): fixes the origin used by project(). */
+  setOrigin(p) { this._ox = p[0]; this._oy = p[1]; this._oz = p[2]; this.camera.updateMatrixWorld(); this.camera.matrixWorldInverse.copy(this.camera.matrixWorld).invert(); }
+}
