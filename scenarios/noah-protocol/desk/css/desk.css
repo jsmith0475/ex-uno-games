@@ -171,3 +171,27 @@ body { background: var(--k-bg); overscroll-behavior: none; }
 .dk-coach-text { line-height: 1.45; font-size: calc(var(--k-size) * 0.92); }
 .dk-coach-btns { display: flex; gap: var(--k-pad); justify-content: flex-end; flex-wrap: wrap; }
 .dk-coach-btns .k-btn { min-height: 38px; padding: 0 14px; }
+
+/* ---- the optional flying moment (desk/ui/flight-view.js) ---- */
+.dk-flight { width: min(560px, 100%); }
+.dk-fl-body { gap: calc(var(--k-pad) * 0.6); padding: calc(var(--k-pad) * 0.75); }
+.dk-fl-canvas { display: block; width: 100%; height: clamp(170px, 30vh, 320px); border: var(--k-hair) solid var(--k-line-faint); touch-action: none; }
+.dk-fl-reads { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.dk-fl-read { display: flex; flex-direction: column; min-width: 0; }
+.dk-fl-read .k-label { font-size: calc(var(--k-size) * 0.68); }
+.dk-fl-read .k-value { white-space: nowrap; font-size: calc(var(--k-size) * 0.95); }
+.dk-fl-read .k-value[data-tone="alert"] { color: var(--k-alert); }
+.dk-fl-read .k-value[data-tone="warn"] { color: var(--k-warn); }
+.dk-fl-fuel { display: block; height: 4px; margin-top: 3px; background: var(--k-surface-raised); }
+.dk-fl-fuel-fill { display: block; height: 100%; background: var(--k-ok); }
+.dk-fl-fuel-fill[data-low="yes"] { background: var(--k-alert); }
+.dk-fl-status { min-height: 1.4em; font-size: calc(var(--k-size) * 0.88); }
+.dk-fl-status[data-tone="ok"] { color: var(--k-ok); } .dk-fl-status[data-tone="alert"] { color: var(--k-alert); }
+.dk-fl-pad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: ". out ." "retro . pro" ". in ."; gap: 4px;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.dk-fl-thrust { min-height: 46px; padding: 0 4px; font-size: calc(var(--k-size) * 0.85); touch-action: none; }
+.dk-fl-thrust[data-axis="x"][data-dir="1"] { grid-area: out; } .dk-fl-thrust[data-axis="x"][data-dir="-1"] { grid-area: in; }
+.dk-fl-thrust[data-axis="y"][data-dir="-1"] { grid-area: retro; } .dk-fl-thrust[data-axis="y"][data-dir="1"] { grid-area: pro; }
+.dk-fl-thrust[data-firing="yes"] { background: var(--k-accent); border-color: var(--k-accent); color: var(--k-on-accent); }
+.dk-fl-note { line-height: 1.4; }
+@media (max-height: 760px) { .dk-fl-body > p:first-child { display: none; } }

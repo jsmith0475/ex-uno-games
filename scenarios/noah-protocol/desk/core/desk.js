@@ -14,6 +14,7 @@
 //   checkRecord(desk, provider, dossierId) -> text     costs DESK_RULES.checkMin of the clock
 //   answerCard(desk, optionId)
 //   pending(desk) / nextDeparture(desk) / deskReport(desk) / loadDesk(json)
+//   resolveApproach(desk, depId, result)  the optional flying moment: what the hand-flown approach did (see FL_DESK)
 //   newDesk({ seed, provider, tutorial: true }) -> a guided desk: no cases or events arrive by themselves and
 //   nothing expires; the page adds fixed cases with addCase(desk, force) and the Navy card with raiseCard(desk).
 //
@@ -21,10 +22,11 @@
 // d.followups (plain JSON, see DESK_FOLLOWUPS): a case that returns to the desk, a card that stops the clock, or a
 // log line with effects. What they did is kept on d.record for the end report. The practice desk schedules none.
 import { GAME_END, MIN_PER_DAY, fmtDate, fmtDateTime, isoToMin } from '../../core/time.js';
-import { seedState, draw, int } from '../../core/random.js';
+import { seedState, draw, int, rand } from '../../core/random.js';
 import { CRAFT_CLASSES, START_SHIPS, unloadMin } from '../../core/vessels.js';
 import { LIFT_SITES, FLEET_ORBITS } from '../../../../world/places.js';
 import { makeDossier, checkDossier, DESK_TAGS } from './dossiers.js';
+import { FL_RULES } from './flight.js';
 
 export const DESK_VERSION = 1;
 export const DESK_START = isoToMin('2097-01-02T06:00:00Z');
@@ -98,7 +100,7 @@ export const pending = d => d.dossiers.filter(x => x.status === 'pending');
 export function nextDeparture(d) {
   return d.departures.filter(x => x.status === 'scheduled').sort((a, b) => a.launch - b.launch)[0] || null;
 }
-export function seatsOf(dep) { return Math.max(0, dep.seats + dep.bonus - dep.req); }
+export function seatsOf(dep) { return Math.max(0, dep.seats + dep.bonus + (dep.flSeat || 0) - dep.req); }
 export function queuedPeople(d) { return d.queue.map(id => d.people[id]); }
 
 /** Review seats a window gives: one per dvPerSeat m/s of spare delta-v, at most maxSeats. */
@@ -160,12 +162,14 @@ function planDepartures(d, provider) {
     }
     const bonus = Math.min(2, d.favour); d.favour -= bonus;
     const req = d.reqPending; d.reqPending = 0;
+    const flSeat = c.flSeat || 0; delete c.flSeat;
     const dep = {
       id: 'LFT-' + String(d.nextDep++).padStart(3, '0'), craftId: c.id, cls: c.cls, shipId: best.ship.id,
       launch: best.w.launch, arrive: best.w.arrive, dv: best.w.dv.total, dvMax: cls.dvMax, pass: best.w.pass,
       seats: best.seats, bonus, req, escort: !d.noEscortNext, aboard: [], status: 'scheduled', provider: best.w.provider,
       lost: false,
     };
+    if (flSeat) dep.flSeat = flSeat;
     d.noEscortNext = false;
     d.departures.push(dep);
   }
@@ -174,6 +178,7 @@ function planDepartures(d, provider) {
 function scrub(d, dep, why, delay) {
   dep.status = 'scrubbed'; dep.note = why;
   const c = deskCraft(d, dep.craftId); if (c) c.retryAt = d.t + (delay || 0);
+  if (c && dep.flSeat) c.flSeat = (c.flSeat || 0) + dep.flSeat;
   d.favour += dep.bonus; d.reqPending += dep.req;
   if (!dep.escort) d.noEscortNext = true;
   deskLog(d, 'warn', `${dep.id} to ${deskShip(d, dep.shipId).name} scrubbed: ${why}.`);
@@ -192,6 +197,7 @@ function launch(d, dep) {
   const c = deskCraft(d, dep.craftId); c.status = 'flying'; c.flights++;
   const risk = cls.lossPerFlight * (dep.escort ? 1 : DESK_RULES.noEscortFactor);
   dep.lost = draw(d) < risk;
+  flConsider(d, dep, c);
   const names = boarded.map(id => fullName(d.people[id]));
   deskLog(d, 'ok', `${dep.id} lifted for ${ship.name} with ${boarded.length} of your people` + (names.length ? `: ${names.join(', ')}.` : '.') + (dep.escort ? '' : ' No escort.'));
   for (const p of refused) deskLog(d, 'warn', `${fullName(p)} would not board alone. The seat went to the next in line.`);
@@ -203,7 +209,9 @@ function dock(d, dep, provider) {
     dep.status = 'lost';
     for (const id of dep.aboard) if (d.people[id].fate === 'flying') d.people[id].fate = 'lost';
     c.status = 'lost';
-    deskLog(d, 'alert', `${dep.id} was lost on the way to ${ship.name}. ${dep.aboard.length} of your people were aboard.`);
+    deskLog(d, 'alert', dep.flLost
+      ? `${dep.id} was lost on its second approach to ${ship.name}. ${dep.aboard.length} of your people were aboard.`
+      : `${dep.id} was lost on the way to ${ship.name}. ${dep.aboard.length} of your people were aboard.`);
     const id = (dep.cls === 'lark' ? 'L-' : 'B-') + String(10 + d.nextCraft++).padStart(2, '0');
     d.craft.push({ id, cls: dep.cls, status: 'turnround', readyAt: d.t + DESK_RULES.replacementDays * MIN_PER_DAY, retryAt: 0, flights: 0 });
     deskLog(d, 'info', `${id} is assigned to ${d.site.place} as a replacement, ready in ${DESK_RULES.replacementDays} days.`);
@@ -313,6 +321,12 @@ export function answerCard(d, optionId) {
       d.navy += 1;
       deskLog(d, 'warn', 'Requisition refused. The next lift flies without escort.');
     }
+  } else if (c.kind === 'approach') {
+    // 'fly': the page opens the approach and calls resolveApproach with what happened; the card (and the clock)
+    // stay held until then, so a reload offers the card again. Anything else is guidance: the existing outcome.
+    if (optionId === 'fly') { c.flying = true; return; }
+    resolveApproach(d, c.depId, { outcome: 'guidance' });
+    return;
   } else if (c.kind === 'followup') {
     const f = d.followups.find(x => x.id === c.fid);
     d.card = null;
@@ -597,7 +611,10 @@ function runScript(d, e, provider) {
   if (e.kind === 'bulletin') deskLog(d, 'info', e.text);
   else if (e.kind === 'debris') {
     const dep = nextDeparture(d);
-    if (dep && dep.launch < d.t + 2 * MIN_PER_DAY) scrub(d, dep, `debris crossing ${deskShip(d, dep.shipId).orbitName}`, e.delay);
+    if (dep && dep.launch < d.t + 2 * MIN_PER_DAY) {
+      scrub(d, dep, `debris crossing ${deskShip(d, dep.shipId).orbitName}`, e.delay);
+      const c = deskCraft(d, dep.craftId); if (c) c.flHurt = true;   // its guidance may have taken a hit (see flConsider)
+    }
     else deskLog(d, 'info', 'Debris warning for the holding orbits. No lift affected.');
   } else if (e.kind === 'storm') closeSite(d, e.days * MIN_PER_DAY, 'storm');
   else if (e.kind === 'requisition') d.card = DESK_CARDS.requisition(2 + d.navy);
@@ -632,7 +649,14 @@ export function advance(d, provider, minutes) {
     }
     for (const dep of d.departures) {
       if (dep.status === 'scheduled' && d.t >= dep.launch) launch(d, dep);
-      if (dep.status === 'flying' && d.t >= dep.arrive) dock(d, dep, provider);
+      if (dep.status === 'flying' && d.t >= dep.arrive) {
+        // The optional flying moment: the card stops the clock; the lift docks once the approach is resolved.
+        if (dep.approach && dep.approach.state !== 'done') {
+          if (dep.approach.state === 'due' && !d.card) { dep.approach.state = 'offered'; d.card = flCard(d, dep); }
+          continue;
+        }
+        dock(d, dep, provider);
+      }
     }
     for (const s of d.ships) if (!s.gone && d.t >= s.lastSafe) {
       s.gone = true; deskLog(d, 'info', `${s.name} has left Earth orbit for good.`);
@@ -661,6 +685,96 @@ function endDesk(d, reason) {
     : `The Second Great Cataclysm, ${fmtDate(GAME_END)}.`);
 }
 
+// ---------------------------------------------------------------- the optional flying moment
+// Rare and optional: when a lift reaches its ship, a card may offer the last few hundred metres to the player
+// (desk/core/flight.js has the physics; the page flies it). Guidance keeps the existing outcome. Offers are
+// decided at launch from a hash of the seed and the lift, never from the desk's own random source, so they do not
+// change the rest of the run. At most maxPerRun per run; the practice run has none. Demo defaults, not canon.
+export const FL_DESK = Object.freeze({
+  maxPerRun: 4,
+  escortChance: 0.5,          // a lift flying without escort
+  debrisChance: 0.7,          // the first lift of a craft after a debris scrub (its guidance took a hit)
+  faultFrom: isoToMin('2097-04-15T00:00:00Z'),   // none offered yet by then: the next lift has a guidance fault
+  finalFrom: isoToMin('2097-08-01T00:00:00Z'),   // the first lift to reach its ship in the last ten days
+  seatOnSuccess: 1,           // fuel saved: review seats on the craft's next lift
+  secondPassMin: 8 * 60,      // a missed approach docks this much later
+  lossOnMiss: 0.2,            // only when risky (no escort, damaged guidance): chance a missed approach loses the lift
+});
+
+/** A number in [0,1) fixed by the seed and a key; leaves d.rng alone. */
+function flU(d, key) { return rand(seedState(`approach:${d.seed}:${key}`))[0]; }
+
+function flConsider(d, dep, c) {
+  const hurt = !!c.flHurt; delete c.flHurt;
+  if (d.tutorial || dep.lost || dep.arrive > GAME_END - 12 * 60) return;
+  const offered = d.departures.filter(x => x.approach);
+  // One place is kept for the last lifts, so a run has at most maxPerRun.
+  const room = offered.filter(x => x.approach.kind !== 'final').length < FL_DESK.maxPerRun - 1;
+  let kind = null;
+  if (dep.arrive >= FL_DESK.finalFrom && !offered.some(x => x.approach.kind === 'final')) kind = 'final';
+  else if (!room) kind = null;
+  else if (hurt && flU(d, dep.id + ':debris') < FL_DESK.debrisChance) kind = 'debris';
+  else if (!dep.escort && flU(d, dep.id + ':escort') < FL_DESK.escortChance) kind = 'escort';
+  else if (!offered.length && dep.launch >= FL_DESK.faultFrom) kind = 'fault';
+  if (kind) flOffer(d, dep, kind);
+}
+
+/** Mark a flying lift for the approach card (also the page's test hook). */
+export function flOffer(d, dep, kind) {
+  dep.approach = { kind, risky: kind === 'escort' || kind === 'debris', u: flU(d, dep.id + ':start'),
+    altKm: deskShip(d, dep.shipId).orbit.altKm, state: 'due', result: null };
+  return dep.approach;
+}
+
+function flCard(d, dep) {
+  const ship = deskShip(d, dep.shipId), a = dep.approach, n = dep.aboard.length;
+  const why = {
+    escort: `${dep.id} flew without escort, and the docking traffic at ${ship.orbitName} is crowded and nervous.`,
+    debris: `${dep.id} waited out the debris scrub on the pad, and a debris strike on the way up cracked its main guidance sensor. Backup guidance is working.`,
+    final: `${dep.id} is one of the last lifts of the run. The pilots ask if you want to bring it in yourself.`,
+    fault: `${dep.id}'s guidance computer logged a fault on the way up. It has cleared, and guidance can still dock it.`,
+  }[a.kind];
+  const risk = a.risky ? ` Miss, and it docks on a second pass, ${Math.round(FL_DESK.secondPassMin / 60)} hours late, and there is a 1 in ${Math.round(1 / FL_DESK.lossOnMiss)} chance the lift is lost on that pass with everyone aboard.`
+    : ` Miss, and it docks on a second pass, ${Math.round(FL_DESK.secondPassMin / 60)} hours late.`;
+  return {
+    kind: 'approach', depId: dep.id, approach: a.kind, risky: a.risky, title: `Final approach // ${dep.id} to ${ship.name}`,
+    text: `${dep.id} has reached ${ship.name} ${n ? `with ${n} of your people aboard` : 'with nobody from your desk aboard, only people from the lists'}. ${why} You can fly the last ${FL_RULES.startRange} metres yourself, or leave it to guidance.`,
+    options: [
+      { id: 'guidance', label: 'Let guidance dock it', note: 'It docks now, as planned.' },
+      { id: 'fly', label: 'Fly the approach yourself',
+        note: `Dock under ${FL_RULES.maxClosing} m/s and within ${FL_RULES.maxOffset} m of the axis, and the fuel you save is ${FL_DESK.seatOnSuccess === 1 ? 'one more review seat' : FL_DESK.seatOnSuccess + ' more review seats'} on ${dep.craftId}'s next lift.${risk} You can hand it back to guidance at any time.` },
+    ],
+  };
+}
+
+/**
+ * What the hand-flown approach did. result = { outcome: 'docked' | 'failed' | 'guidance', reason?, speed?, offset?,
+ * fuelUsed? } (flResult in flight.js gives it). Pure: the lift docks at the next step of the clock.
+ */
+export function resolveApproach(d, depId, result) {
+  const dep = d.departures.find(x => x.id === depId);
+  if (!dep || !dep.approach || dep.approach.state === 'done' || dep.status !== 'flying') throw new Error('no approach to resolve');
+  const a = dep.approach, r = result || {};
+  const outcome = r.outcome === 'docked' || r.outcome === 'failed' ? r.outcome : 'guidance';
+  const ship = deskShip(d, dep.shipId), c = deskCraft(d, dep.craftId);
+  a.state = 'done'; a.result = outcome; a.reason = outcome === 'failed' ? (r.reason || 'drift') : null;
+  if (r.speed != null) a.speed = r.speed;
+  if (r.fuelUsed != null) a.fuelUsed = r.fuelUsed;
+  if (d.card && d.card.kind === 'approach' && d.card.depId === depId) d.card = null;
+  if (outcome === 'guidance') {
+    deskLog(d, 'info', `${dep.id}: guidance flew the approach to ${ship.name}.`);
+  } else if (outcome === 'docked') {
+    c.flSeat = (c.flSeat || 0) + FL_DESK.seatOnSuccess;
+    deskLog(d, 'ok', `You flew ${dep.id}'s approach by hand and docked with ${ship.name}` + (a.speed != null ? ` at ${a.speed.toFixed(2)} m/s` : '') +
+      `. The fuel you saved is one more review seat on ${dep.craftId}'s next lift.`);
+  } else {
+    dep.arrive = Math.max(d.t, Math.min(d.t + FL_DESK.secondPassMin, ship.lastSafe, GAME_END));
+    if (a.risky && flU(d, dep.id + ':loss') < FL_DESK.lossOnMiss) { dep.lost = true; dep.flLost = true; }
+    deskLog(d, 'warn', `${dep.id}: the hand-flown approach to ${ship.name} missed. It comes round for a second pass, due ${fmtDateTime(dep.arrive)}.`);
+  }
+  return a;
+}
+
 // ---------------------------------------------------------------- report
 export function fullName(p) { return `${p.given} ${p.family}`; }
 
@@ -680,6 +794,7 @@ export function deskReport(d) {
   }
   if (d.corruption) notes.push(d.corruption === 1 ? 'One seat went to a favour. The ORC has it on file.' : `${d.corruption} favours are on file with the ORC.`);
   const lifts = d.departures.filter(x => x.status === 'docked' || x.status === 'lost');
+  const flown = d.departures.filter(x => x.approach && (x.approach.result === 'docked' || x.approach.result === 'failed'));
   return {
     reason: d.endReason, date: d.t,
     saved, lost: by('lost'), died: by('died'),
@@ -688,6 +803,7 @@ export function deskReport(d) {
     decided: d.dossiers.filter(x => x.status === 'approved' || x.status === 'denied').length,
     cases: d.dossiers.length, split, needs, notes, lifts: lifts.length,
     seatsFlown: lifts.reduce((n, x) => n + seatsOf(x), 0),
+    flown: flown.length, flownDocked: flown.filter(x => x.approach.result === 'docked').length,
   };
 }
 

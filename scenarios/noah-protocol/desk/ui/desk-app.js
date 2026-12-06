@@ -3,7 +3,8 @@
 // sit beside the desk.
 //
 //   startDesk(host) -> api (also window.__desk, the test hook)
-//   api: desk(), state(), setSpeed(i), skip(minutes), open(dossierId), choose(optionId), check(), newRun(seed), practice()
+//   api: desk(), state(), setSpeed(i), skip(minutes), open(dossierId), choose(optionId), check(), newRun(seed), practice(),
+//        forceApproach(kind), flight(), flyAuto(fast)   (test hooks for the optional flying moment)
 //
 // The briefing offers a practice run (desk/ui/tutorial.js); it is the first choice until one has been finished
 // or skipped on this browser.
@@ -20,9 +21,10 @@ import { createStubProvider } from '../../core/rendezvous.js';
 import { createNbodyProvider } from '../../core/rendezvous_nbody.js';
 import { GAME_END, MIN_PER_DAY, fmtDate, fmtDateTime, fmtDur } from '../../core/time.js';
 import { CRAFT_CLASSES } from '../../core/vessels.js';
-import { newDesk, advance, decide, checkRecord, answerCard, addCase, raiseCard, pending, nextDeparture, seatsOf, deskReport, loadDesk, fullName, DESK_RULES } from '../core/desk.js';
+import { newDesk, advance, decide, checkRecord, answerCard, addCase, raiseCard, pending, nextDeparture, seatsOf, deskReport, loadDesk, fullName, resolveApproach, flOffer, DESK_RULES } from '../core/desk.js';
 import { DESK_TAGS } from '../core/dossiers.js';
 import { TUT_STEPS } from './tutorial.js';
+import { flView } from './flight-view.js';
 
 const DK_SAVE_KEY = 'noah-protocol:desk:v1';
 const DK_TUTORED_KEY = 'noah-protocol:desk:practised';
@@ -37,7 +39,7 @@ export function startDesk(host) {
   const q = new URLSearchParams(location.search);
   // Windows from the n-body provider; ?provider=stub keeps the analytic stub (two-body + secular J2) for comparison.
   const provider = q.get('provider') === 'stub' ? createStubProvider() : createNbodyProvider();
-  const ui = { tut: null, d: null, speed: 1, resume: 1, open: null, sig: '', last: 0, lastSave: 0, acc: 0, dialog: null, stamp: null };
+  const ui = { tut: null, d: null, speed: 1, resume: 1, open: null, sig: '', last: 0, lastSave: 0, acc: 0, dialog: null, stamp: null, flight: null };
 
   const root = el('div', { class: 'k-root dk-root', data: { tab: 'desk', screen: 'noah-desk' } });
   clear(host).appendChild(root);
@@ -98,7 +100,10 @@ export function startDesk(host) {
     ui.dialog = kind; clear(veil).appendChild(node); veil.hidden = false; veil.dataset.kind = kind;
     const b = node.querySelector('button'); if (b) b.focus({ preventScroll: true });
   }
-  function closeDialog() { ui.dialog = null; veil.hidden = true; clear(veil); delete veil.dataset.kind; }
+  function closeDialog() {
+    if (ui.flight) { ui.flight.stop(); ui.flight = null; }
+    ui.dialog = null; veil.hidden = true; clear(veil); delete veil.dataset.kind;
+  }
 
   function briefing() {
     const saved = dkReadSave();
@@ -124,8 +129,25 @@ export function startDesk(host) {
       el('div', { class: 'k-panel-head' }, el('h2', { text: c.title })),
       el('div', { class: 'dk-dialog-body' }, el('p', { text: c.text })),
       el('div', { class: 'dk-options' }, ...c.options.map(o => el('button', { class: 'k-btn dk-option', type: 'button', data: { action: 'card-option', option: o.id },
-        on: { click: () => { answerCard(ui.d, o.id); closeDialog(); setSpeed(ui.resume || 1); save(); render(true); } } },
+        on: { click: () => {
+          answerCard(ui.d, o.id);
+          if (c.kind === 'approach' && o.id === 'fly') { openFlight(c); return; }
+          closeDialog(); setSpeed(ui.resume || 1); save(); render(true);
+        } } },
         el('span', { class: 'dk-option-label', text: o.label }), el('span', { class: 'dk-option-note', text: o.note }))))));
+  }
+
+  // The optional flying moment: the card stays open on the desk (the clock held) until the approach is resolved.
+  function openFlight(c) {
+    const dep = ui.d.departures.find(x => x.id === c.depId);
+    const done = result => {
+      resolveApproach(ui.d, dep.id, result);
+      closeDialog(); setSpeed(ui.resume || 1); save(); render(true);
+    };
+    const v = flView({ title: c.title, altKm: dep.approach.altKm, u: dep.approach.u, onDone: done, onGuidance: () => done({ outcome: 'guidance' }) });
+    closeDialog();
+    openDialog('flight', v.node);
+    ui.flight = v; v.start();
   }
 
   function endDialog() {
@@ -143,7 +165,8 @@ export function startDesk(host) {
       el('div', { class: 'dk-dialog-body dk-scroll' },
         el('p', { class: 'dk-end-big' }, el('span', { class: 'k-value dk-ok', text: String(R.saved.length) }), ' reached the fleet by your hand. ',
           el('span', { class: 'k-value dk-alert', text: String(left.length + R.stranded.length + R.taken.length) }), ' you sent away, never answered, or never flew.'),
-        el('p', { class: 'k-dim', text: `${R.cases} cases crossed the desk. ${R.lifts} lifts flew from Kourou with ${R.seatsFlown} review seats. ${R.split} households were split.` }),
+        el('p', { class: 'k-dim', text: `${R.cases} cases crossed the desk. ${R.lifts} lifts flew from Kourou with ${R.seatsFlown} review seats. ${R.split} households were split.` +
+          (R.flown ? ` You flew ${R.flown} approach${R.flown === 1 ? '' : 'es'} by hand and docked ${R.flownDocked === R.flown ? (R.flown === 1 ? 'it' : 'all of them') : R.flownDocked}.` : '') }),
         el('h3', { class: 'k-label', text: 'What the fleet asked you to find' }), needs,
         el('h3', { class: 'k-label', text: 'Reached the fleet' }), names(R.saved, 'dk-saved'),
         R.lost.length || R.died.length ? el('h3', { class: 'k-label', text: 'Lost on the way, or died aboard' }) : null,
@@ -370,8 +393,24 @@ export function startDesk(host) {
     desk: () => ui.d,
     state: () => ({ tut: ui.tut ? TUT_STEPS[ui.tut.i].id : null, t: ui.d && ui.d.t, speed: ui.speed, dialog: ui.dialog, open: ui.open, pending: ui.d ? pending(ui.d).length : 0,
       queue: ui.d ? ui.d.queue.length : 0, ended: ui.d && ui.d.ended, card: ui.d && ui.d.card && ui.d.card.kind,
-      followups: ui.d && ui.d.followups ? ui.d.followups.filter(f => f.result === 'fired').length : 0 }),
+      followups: ui.d && ui.d.followups ? ui.d.followups.filter(f => f.result === 'fired').length : 0,
+      flight: ui.flight ? ui.flight.state() : null }),
     setSpeed, skip, choose, check, newRun, practice, open: id => { ui.open = id; render(true); },
+    // Test hooks: bring the next lift in with an approach card (other cards answered with their first choice).
+    forceApproach(kind = 'final') {
+      const d = ui.d;
+      for (let g = 0; g < 2000 && !d.ended && !(d.card && d.card.kind === 'approach'); g++) {
+        if (d.card) { answerCard(d, d.card.options[0].id); continue; }
+        const dep = d.departures.find(x => x.status === 'flying' && !x.approach && !x.lost);
+        if (dep) flOffer(d, dep, kind);
+        advance(d, provider, 60);
+      }
+      closeDialog(); render(true);
+      if (d.card) { ui.resume = ui.speed || ui.resume; setSpeed(0); cardDialog(); }
+      return d.card ? d.card.kind : null;
+    },
+    flight: () => ui.flight ? ui.flight.state() : null,
+    flyAuto: fast => { if (ui.flight) ui.flight.auto(fast); },
   };
   window.__desk = api;
   briefing();
