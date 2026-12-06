@@ -7,7 +7,9 @@
 // hours; the clock runs, holds on Space and changes rate on 1/2; Left/Right and mouse back/forward step cases; a
 // card stops the clock and an answer resumes it; save and Continue; choices that come back (a follow-up card or
 // case); the end report and what came back; no sideways overflow on the
-// phone and the tab bar switches panels; the fiction notes are on screen; the practice run from start to finish. Pictures go to DESK_SHOTS.
+// phone and the tab bar switches panels; the fiction notes are on screen; the practice run from start to finish; the
+// optional flying moment (the card, the flight screen on a phone, thrusters, guidance, a scripted good approach, keys).
+// Pictures go to DESK_SHOTS.
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -182,6 +184,62 @@ await ctx.close();
   await T.ctx.close();
 }
 
+// ------------------------------------------------------------ the optional flying moment (phone)
+{
+  const F = await open({ width: 390, height: 844 }, 'seed=7');
+  const fp = F.p;
+  await fp.tap('[data-action="new-run"]'); await fp.waitForTimeout(200);
+  await fp.evaluate(() => window.__desk.setSpeed(0));
+  ok(await fp.evaluate(() => window.__desk.forceApproach('escort')) === 'approach', 'approach: a lift reaching its ship raises the approach card');
+  let fs = await st(fp);
+  ok(fs.dialog === 'card' && fs.card === 'approach', 'approach: the card holds the clock');
+  const cardText = await fp.textContent('.dk-event');
+  ok(/Fly the approach yourself/.test(cardText) && /Let guidance dock it/.test(cardText) && /chance the lift is lost/.test(cardText), 'approach: the card states the stakes, risk included');
+  ok(await fp.$eval('[data-action="card-option"]', n => n.dataset.option) === 'guidance', 'approach: guidance is the first choice');
+  await shot(fp, 'flight-1-card');
+  await fp.tap('[data-action="card-option"][data-option="fly"]'); await fp.waitForTimeout(400);
+  fs = await st(fp);
+  ok(fs.dialog === 'flight' && fs.flight && !fs.flight.done && await vis(fp, '.dk-fl-canvas'), 'approach: the flight screen opens on the phone');
+  ok(await fp.evaluate(() => document.documentElement.scrollWidth) <= 390 && await fp.$eval('.dk-flight', n => n.getBoundingClientRect().right <= 390), 'approach: no sideways overflow');
+  const small = await fp.$$eval('.dk-flight button', bs => bs.filter(b => { const r = b.getBoundingClientRect(); return r.height < 44 || r.width < 44; }).length);
+  ok(small === 0, 'approach: every flight button is at least 44 px');
+  ok(/Clohessy-Wiltshire/.test(await fp.textContent('.dk-flight')) && /demo defaults/.test(await fp.textContent('.dk-flight')), 'approach: the screen says what is real and what is a demo default');
+  const tOnCard = fs.t;
+  await shot(fp, 'flight-2-start');
+  const f0 = (await st(fp)).flight;
+  const hold = async (sel, ms) => { await fp.dispatchEvent(sel, 'pointerdown', { pointerId: 1, isPrimary: true, button: 0 }); await fp.waitForTimeout(ms); await fp.dispatchEvent(sel, 'pointerup', { pointerId: 1, isPrimary: true, button: 0 }); };
+  await hold('[data-action="thrust"][data-axis="y"][data-dir="1"]', 900);
+  const f1 = (await st(fp)).flight;
+  ok(f1.fuel < f0.fuel - 0.2 && f1.closing > f0.closing + 0.2, `approach: holding Pro burns fuel (${f0.fuel.toFixed(2)} -> ${f1.fuel.toFixed(2)} m/s) and closes faster (${f0.closing.toFixed(2)} -> ${f1.closing.toFixed(2)})`);
+  const r0 = await fp.textContent('.dk-fl-reads');
+  await hold('[data-action="thrust"][data-axis="x"][data-dir="-1"]', 500);
+  await fp.waitForTimeout(100);
+  const f2 = (await st(fp)).flight;
+  ok(f2.fuel < f1.fuel && await fp.textContent('.dk-fl-reads') !== r0, 'approach: radial thrust changes the readouts');
+  await shot(fp, 'flight-3-thrust');
+  ok((await st(fp)).t === tOnCard, 'approach: the desk clock stays held while flying');
+  await fp.tap('[data-action="fl-guidance"]'); await fp.waitForTimeout(200);
+  fs = await st(fp);
+  ok(fs.dialog === null && fs.card === null && fs.flight === null && fs.speed > 0, 'approach: Hand it to guidance closes it and the clock runs');
+  ok(await fp.evaluate(() => window.__desk.desk().log.some(l => /guidance flew the approach/.test(l.text))), 'approach: guidance docked it as before');
+  await fp.evaluate(() => window.__desk.setSpeed(0));
+  // A scripted good approach docks, and the fuel it saved is a seat on the craft's next lift.
+  ok(await fp.evaluate(() => window.__desk.forceApproach('final')) === 'approach', 'approach: a second approach card');
+  const depId = await fp.evaluate(() => window.__desk.desk().card.depId);
+  await fp.tap('[data-action="card-option"][data-option="fly"]'); await fp.waitForTimeout(200);
+  await fp.evaluate(() => window.__desk.flyAuto(false)); await fp.waitForTimeout(2500);
+  await shot(fp, 'flight-4-autopilot');
+  await fp.evaluate(() => window.__desk.flyAuto(true)); await fp.waitForTimeout(300);
+  fs = await st(fp);
+  ok(fs.flight && fs.flight.outcome === 'docked' && /Docked at/.test(await fp.textContent('.dk-fl-status')), 'approach: a scripted good approach docks');
+  await shot(fp, 'flight-5-docked');
+  await fp.tap('[data-action="fl-continue"]'); await fp.waitForTimeout(200);
+  fs = await st(fp);
+  const craft = await fp.evaluate(id => { const d = window.__desk.desk(); const dep = d.departures.find(x => x.id === id); return { r: dep.approach.result, seat: (d.craft.find(c => c.id === dep.craftId).flSeat || 0) + d.departures.filter(x => x.craftId === dep.craftId && x.flSeat).length }; }, depId);
+  ok(fs.dialog === null && craft.r === 'docked' && craft.seat >= 1, 'approach: docking well saves a seat for the craft\'s next lift');
+  await F.ctx.close();
+}
+
 // ------------------------------------------------------------ desktop
 const D = await open({ width: 1440, height: 900 }, 'seed=11');
 await D.p.click('[data-action="new-run"]'); await D.p.waitForTimeout(300);
@@ -199,6 +257,17 @@ await D.p.dispatchEvent('.dk-root', 'mouseup', { button: 3 });
 s = await st(D.p);
 ok(s.open === firstOpen, 'desktop: mouse back button steps to the previous case');
 await shot(D.p, 'desktop-1-desk');
+await D.p.evaluate(() => window.__desk.setSpeed(0));
+await D.p.evaluate(() => window.__desk.forceApproach('fault'));
+await D.p.click('[data-action="card-option"][data-option="fly"]'); await D.p.waitForTimeout(200);
+const k0 = (await st(D.p)).flight;
+await D.p.keyboard.down('ArrowRight'); await D.p.waitForTimeout(600); await D.p.keyboard.up('ArrowRight');
+await D.p.keyboard.down('w'); await D.p.waitForTimeout(300); await D.p.keyboard.up('w');
+const k1 = (await st(D.p)).flight;
+ok(k1.fuel < k0.fuel - 0.2 && k1.closing > k0.closing, 'desktop: arrow keys and WASD fire the thrusters');
+await shot(D.p, 'desktop-2-flight');
+await D.p.keyboard.press('g'); await D.p.waitForTimeout(150);
+ok((await st(D.p)).dialog === null, 'desktop: G hands it to guidance');
 await D.ctx.close();
 
 await browser.close();

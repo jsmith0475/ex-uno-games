@@ -13,10 +13,12 @@ and who was left. The Lift Operations console (`ui/`, `core/game.js`) is kept as
 | `desk/core/desk.js` | The rules, pure JS: clock, lifts from real windows, the line, cards, exposure, follow-ups, the end report |
 | `desk/core/dossiers.js` | The people: 33 written case types, 3 cases that only come back, a routine generator; record checks |
 | `desk/ui/desk-app.js`, `desk/css/desk.css`, `desk/index.html` | The page, phone first (Ex Uno archive theme over the screen kit) |
+| `desk/core/flight.js`, `desk/ui/flight-view.js` | The optional flying moment: relative-motion physics (pure), and its screen |
 | `desk/ui/tutorial.js` | The practice run: about five minutes, fixed cases, one coach instruction at a time |
 | `tools/bundle.mjs --page desk` (`npm run build:desk`) | One file: `.build/noah-protocol-desk/index.html`, opens from disk or on a phone |
 | `core/rendezvous_nbody.js`, `core/nbody_table.js` | The n-body window provider and its propagated table (made by `tools/make_nbody_table.mjs`) |
 | `tests/unit/desk_core.test.js` | Rules: seats from delta-v, finality, line order, expiry, checks, cards, overrun, a whole run, save/load |
+| `tests/unit/desk_flight.test.js` | The flying moment: CW against the integrated equations, burns and fuel, docking tolerances, scripted good and reckless approaches; when it is offered and what it changes |
 | `tests/unit/desk_followups.test.js` | Follow-ups: scheduled by the right choices, fire on their dates, survive save/load; the new case types; balance |
 | `tests/e2e/desk.mjs` | Browser check, phone and desktop (`PW=<node_modules with playwright> node scenarios/noah-protocol/tests/e2e/desk.mjs`) |
 
@@ -53,6 +55,41 @@ desk's seeded random source, so a seed replays the same run). A follow-up is one
 
 What they did is listed in the end report under "What came back". The practice run schedules none. Follow-ups are
 plain JSON on the desk (`d.followups`, `d.record`), so they survive save and load; older saves load with none.
+
+## The optional flying moment
+
+The game is about choosing people; flying is a rare extra, approved by Jerry as "flying as a rare optional moment, no
+new piloting features beyond that". Two to four times a run, when a lift reaches its ship, the clock stops on a card:
+"Let guidance dock it" (first, and the same outcome as before) or "Fly the approach yourself". The card says the
+stakes plainly.
+
+When it is offered (`flConsider` and `FL_DESK` in `desk.js`, decided at launch from a hash of the seed and the lift,
+so it never draws on the desk's own random source and the rest of the run is unchanged):
+
+- a lift flying without escort (half of them);
+- the first lift of a craft after a debris scrub: its guidance took a hit (seven in ten);
+- if none has been offered by 15 April, the next lift (a guidance fault);
+- the first lift to reach its ship in the last ten days (always; one place is kept for it, at most four a run).
+
+The practice run never offers it.
+
+Stakes: dock well and the fuel saved is one more review seat on that craft's next lift. Miss (too fast, off the axis,
+out of fuel, drifting away or out of time) and the lift docks on a second pass 8 hours later, so the craft turns
+round later. Only in the risky cases (no escort, damaged guidance) a miss also has a 1 in 5 chance of losing the lift
+with everyone aboard. "Hand it to guidance" is always on screen and gives the guidance outcome. The result goes back
+through `resolveApproach(desk, depId, result)`, a pure function; the desk stays plain JSON, and a reload in the middle
+of a flight offers the card again.
+
+The flight (`desk/core/flight.js`): the last 300 m, in the ship's local frame, radial up and along-track across, with
+the lift coming in from behind along the V-bar. The relative motion is real: the Clohessy-Wiltshire (Hill) equations
+for a circular orbit at the ship's altitude, mean motion from that orbit, coasts by the closed-form solution and
+burns as impulses. Closing along-track drags the lift upward (the Coriolis term), so a pilot who only pushes towards
+the ship drifts off the axis; the dotted line on screen is where the lift will coast. Touch: hold Radial out, Radial
+in, Retro or Pro. Keys: arrows or WASD, G for guidance. A careful approach takes about 40 to 45 seconds.
+
+Demo defaults, not figures for any real craft (`FL_RULES`): time runs 8x; 0.08 m/s² of thrust per axis; 6 m/s of
+fuel; start 270 to 330 m behind and 25 to 45 m above or below, closing at 0.5 m/s; dock under 0.25 m/s, within 1 m of
+the axis and under 0.15 m/s sideways; 90 s on the page. The stakes (`FL_DESK`) are tuning numbers too.
 
 ## Practice run
 
