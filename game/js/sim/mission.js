@@ -383,7 +383,7 @@ export class Mission {
     f.q = qLook(qRot(c.q, [-1, 0, 0]), qRot(c.q, [0, 1, 0]));
     f.w = [0, 0, 0];
     if (u >= 1) {
-      this.flags.launching = null; f.kinematic = false;
+      this.flags.launching = null; f.kinematic = false; this.flags.clearUntil = this.time + 1.6;
       f.ctl.refId = c.id; f.ctl.setSpeed = 40;
       this.say('Chief Lindqvist', `${f.name}, you are clear of the bay.`);
     }

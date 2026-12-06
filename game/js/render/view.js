@@ -251,10 +251,12 @@ export class View {
       if (o.title) { u.yaw += dt * 0.04; u.pitch = -0.12; u.zoom = 1.5; }
       const back = cam.back * u.zoom, upd = cam.up * u.zoom;
       // offset behind the craft, swung round by the player's look-around
-      const off = _v.set(0, upd, back);
+      // leaving the bay: watch the craft come out of the lit hangar from ahead of it, then cut to the chase view
+      const leaving = !o.title && focus.kind !== 'carrier' && (mission.flags.launching || mission.flags.clearUntil > mission.time);
+      const off = leaving ? _v.set(back * 0.9, upd * 2.2, -back * 2.4) : _v.set(0, upd, back);
       off.applyAxisAngle(_v2.set(1, 0, 0), -u.pitch).applyAxisAngle(_v2.set(0, 1, 0), u.yaw);
-      off.applyQuaternion(this.camQ);
-      const look = _v2.set(cam.look[0], cam.look[1], cam.look[2]).multiplyScalar(Math.abs(u.yaw) > 0.5 || o.title ? 0 : 1).applyQuaternion(this.camQ);
+      off.applyQuaternion(leaving ? _q : this.camQ);
+      const look = _v2.set(cam.look[0], cam.look[1], cam.look[2]).multiplyScalar(Math.abs(u.yaw) > 0.5 || o.title || leaving ? 0 : 1).applyQuaternion(this.camQ);
       const upv = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camQ);
       if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt * 2.5); const k = this.shake * cam.back * 0.012; off.x += (this.rng() - 0.5) * k; off.y += (this.rng() - 0.5) * k; }
       c.position.copy(off);
