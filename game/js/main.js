@@ -1,12 +1,13 @@
 // The Noah Protocol: start-up, screens, keys and the frame loop.
 // Address options (for showing and checking the game): ?auto=1 the crew flies everything; ?q=low a lighter picture;
-// ?start=flight skip the title and briefing; ?warp=N start with the clock running faster; ?seed=N.
+// ?start=flight skip the title and briefing (with &m=<mission id>, and &flags=name:value,... for what was decided before); ?warp=N start with the clock running faster; ?seed=N.
 import { View } from './render/view.js';
 import { Hud } from './ui/hud.js';
 import { Sound } from './ui/audio.js';
 import { Mission } from './sim/mission.js';
 import { MISSIONS, ACTS, newCampaign, storyFor, record, nextMission, introOf, daysLeft, load, save } from './story/campaign.js';
 import { CAST } from './story/cast.js';
+import { ending } from './story/ending.js';
 import { DT } from './sim/world.js';
 import { qRot, norm } from './physics/vec.js';
 
@@ -79,13 +80,18 @@ function deck() {
   show('', `<div class="card wide">
     <div class="eyebrow">COMMAND DECK · ${esc(camp.ship.toUpperCase())}${next ? ' · ' + niceDate(next.date).toUpperCase() : ''}</div>
     ${next ? `<div class="count"><div><b>${daysLeft(next.date).toLocaleString('en-US')}</b><span>DAYS TO DEPARTURE</span></div><div><b>${camp.saved.toLocaleString('en-US')}</b><span>BROUGHT ABOARD</span></div><div><b>${camp.lost.toLocaleString('en-US')}</b><span>LOST</span></div><div><b>${camp.log.length} / ${MISSIONS.length}</b><span>MISSIONS</span></div></div>` : ''}
-    ${lastDone ? `<div class="log"><div class="eyebrow">SHIP'S LOG</div><p><b>${esc(lastDone.title)}.</b> ${esc(lastDone.text)}</p></div>` : ''}
+    ${lastDone && next ? `<div class="log"><div class="eyebrow">SHIP'S LOG</div><p><b>${esc(lastDone.title)}.</b> ${esc(lastDone.text)}</p></div>` : ''}
     ${next ? `<div class="eyebrow">ACT ${next.act} · ${esc(act.title.toUpperCase())} · MISSION ${next.n}</div>
       <h2>${esc(next.title)}</h2>
       <div class="talk">${talk(introOf(next, storyFor(camp)))}</div>
       <div class="btns"><button class="go" id="s-orders">ORDERS</button><button id="s-list">MISSIONS</button><button id="s-crew">CREW</button><button id="s-title">TITLE</button></div>`
-    : `<h2>To be continued</h2><p class="lead">This is as far as the story has been built. The next chapters are on their way.</p>
-      <div class="btns"><button class="go" id="s-list">MISSIONS</button><button id="s-crew">CREW</button><button id="s-title">TITLE</button></div>`}
+    : (() => { const e = ending(camp); return `<div class="eyebrow">THE RECORD OF ${esc(camp.ship.toUpperCase())} · 2089 TO 2097</div>
+      <h2>${esc(e.title)}</h2><p class="lead">${esc(e.lead)}</p>
+      <div class="stats n3">${e.tally.map(([k, v]) => `<div><b>${esc(v)}</b><span>${esc(k.toUpperCase())}</span></div>`).join('')}</div>
+      <div class="epilogue">${e.paras.map(t => `<p>${esc(t)}</p>`).join('')}</div>
+      <div class="eyebrow" style="margin-top:16px">THE END</div>
+      <p class="small">The Noah Protocol is an unofficial fan game set in the Ex Uno universe, which was created by and belongs to Jon Hill. Every ship, person, place and number in this story was invented for the game. Any mission can be flown again from the list, and a new story will remember different things.</p>
+      <div class="btns"><button class="go" id="s-list">MISSIONS</button><button id="s-crew">CREW</button><button id="s-title">TITLE</button></div>`; })()}
   </div>`);
   if (next) $('#s-orders').onclick = () => { sound.click(); briefing(next); };
   $('#s-list').onclick = () => { sound.click(); missionList(); };
@@ -123,6 +129,13 @@ function crewScreen() {
   if (f.load) notes.push(f.load === 'over' ? 'You loaded everyone at the fence on the last lift from the Gulf.' : 'Three hundred people watched the last lift leave the Gulf from behind a fence.');
   if (f.barge) notes.push(f.barge === 'give' ? 'You gave Hale the ice barge: water for four thousand people on the ice.' : 'You refused Hale the ice barge and held the yard.');
   if (f.list) notes.push(f.list === 'sign' ? 'You signed the riggers and their families on to Ark One.' : 'You would not open the list for the riggers of the Ark Yard.');
+  if (f.stow) notes.push(f.stow === 'hide' ? 'Forty people climbed the gear legs at Cape Fear. Your count said eight hundred.' : 'Forty people climbed the gear legs at Cape Fear. You called it in and they were sent back down.');
+  if (f.berths) notes.push(f.berths === 'together' ? 'You berthed the families together on Ark One, against the list.' : 'You berthed Ark One as the list said, and families were split between ships.');
+  if (f.cruiser) notes.push(f.cruiser === 'accept' ? 'You put eleven hundred names from Norfolk on the list, and the cruiser Halcyon flies with you.' : 'You would not trade seats for the guns of the cruiser Halcyon.');
+  if (f.hauler) notes.push({ seize: 'You took the hauler Marguerite for her drive. Her people were held for the list.', yard: 'You brought Marguerite and her six hundred to the Ark Yard as hands.', free: 'You let Marguerite go and logged her drive as not worth the trip.' }[f.hauler]);
+  if (f.deal) notes.push({ hull: 'You promised Tomas Hale a hull: a thirteenth keel in the Ark Yard.', carry: 'You promised Tomas Hale the Windward\'s own hold on the last day.', none: 'You had nothing to give Tomas Hale.' }[f.deal]);
+  if (f.pad) notes.push(f.pad === 'camp' ? 'At Canaveral you lifted the camp and left the list on the pad.' : 'At Canaveral you lifted the list and left the camp on the shelf.');
+  if (f.hold) notes.push(f.hold === 'stay' ? 'On the last day the Windward waited for the pad crews.' : 'On the last day the Windward left with the fleet, on time.');
   if (f.crew) notes.push(f.crew === 'truth' ? 'The crew know everything the order says.' : 'The crew have not been told what the order says.');
   show('', `<div class="card wide"><div class="eyebrow">${esc(camp.ship.toUpperCase())}</div><h2>Crew and people</h2>
     <div class="talk">${CAST.filter(c => !c.from || camp.at >= c.from - 1).map(c => `<div class="line"><b>${esc(c.name)}</b><span>${esc(c.role)}</span></div>`).join('')}</div>
@@ -354,7 +367,7 @@ try {
   view = new View(gl, { quality: opt.quality });
   hud = new Hud(flightEl, $('#hud'));
   window.__np = { get camp() { return camp; }, MISSIONS, get mission() { return mission; }, get state() { return state; }, get warp() { return warp; }, view, opt, begin, skip, setWarp: w => { warp = w; } };
-  if (opt.start === 'flight') { camp = newCampaign(); begin(MISSIONS.find(m => m.id === opt.mission) || MISSIONS[0]); } else titleScreen();
+  if (opt.start === 'flight') { camp = newCampaign(); for (const kv of (Q.get('flags') || '').split(',').filter(Boolean)) { const [k, v] = kv.split(':'); camp.flags[k] = v === 'true' ? true : v === 'false' ? false : v; } begin(MISSIONS.find(m => m.id === opt.mission) || MISSIONS[0]); } else titleScreen();
   last = performance.now();
   requestAnimationFrame(frame);
 } catch (e) { console.error(e); fatal(e); }

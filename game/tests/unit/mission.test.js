@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import { Mission } from '../../js/sim/mission.js';
 import { MISSIONS, ACTS, newCampaign, storyFor, record, nextMission, introOf, daysLeft, load, save, SAVE_KEY } from '../../js/story/campaign.js';
 import { CAST } from '../../js/story/cast.js';
+import { ending } from '../../js/story/ending.js';
+import { dist } from '../../js/physics/vec.js';
 import { DT } from '../../js/sim/world.js';
 import { SPECS } from '../../js/sim/specs.js';
 import { R_EARTH } from '../../js/physics/earth.js';
@@ -25,13 +27,13 @@ const flown = new Map();
 const crewRun = id => { if (!flown.has(id)) flown.set(id, fly(byId(id))); return flown.get(id); };
 
 test('the story is in order: numbered missions, dated from 2089 toward 10 August 2097', () => {
-  assert.ok(MISSIONS.length >= 15);
+  assert.equal(MISSIONS.length, 25);
   assert.deepEqual(MISSIONS.map(m => m.n), MISSIONS.map((m, i) => i + 1), 'missions are numbered in order with none missing');
   let last = 0;
   for (const sc of MISSIONS) {
     assert.ok(ACTS.some(a => a.n === sc.act), sc.id + ' act');
     const t = Date.parse(sc.date + 'Z'); assert.ok(t > last, sc.id + ' date order'); last = t;
-    assert.ok(daysLeft(sc.date) > 0 && daysLeft(sc.date) < 3100, sc.id + ' days left');
+    assert.ok(daysLeft(sc.date) >= 0 && daysLeft(sc.date) < 3100, sc.id + ' days left');
     for (const k of ['title', 'where']) assert.equal(typeof sc[k], 'string', sc.id + ' ' + k);
     for (const story of [{}, { saved_riggers: false, brotherSaved: true, crewKnows: false, raidersAboard: true, yardPace: 'fast' }]) {
       const intro = introOf(sc, story); assert.ok(intro.length >= 2 && intro.every(l => l && typeof l[0] === 'string' && typeof l[1] === 'string'), sc.id + ' has people talking before it');
@@ -55,7 +57,7 @@ for (const sc of MISSIONS) test(`flown by the crew: ${sc.n}. ${sc.title}`, () =>
 });
 
 test('with nobody flying, no mission is won', () => {
-  for (const id of ['a1-the-pass', 'a1-rescue', 'a2-ice-from-the-moon', 'a2-the-first-raid', 'a3-first-lift']) {
+  for (const id of ['a1-the-pass', 'a1-rescue', 'a2-ice-from-the-moon', 'a2-the-first-raid', 'a3-first-lift', 'a3-the-long-way-up']) {
     const m = fly(byId(id), { helm: false, limit: 1300 });
     assert.ok(!(m.result && m.result.success), id + ' was won by doing nothing');
   }
@@ -83,6 +85,49 @@ test('what the captain did before changes who speaks and what it costs later', (
   assert.equal(refuse.result.lost, 2, 'double shifts cost two riggers');
   const dark = byId('a2-dark-cities'), over = fly(dark, { pick: 0 }), rated = fly(dark, { pick: 1 });
   assert.equal(over.result.saved, 1900); assert.equal(rated.result.saved, 1600);
+});
+
+test('Act 3: allies, promises and the last pad follow from what was decided', () => {
+  const flag = byId('a3-a-flag-nobody-flies'), yes = crewRun(flag.id), no = fly(flag, { pick: 1 });
+  assert.equal(yes.out.cruiserAlly, true); assert.equal(no.out.cruiserAlly, false);
+  assert.ok(yes.result.saved >= no.result.saved, 'the cruiser\'s guns do not make the lift worse');
+  const big = byId('a3-the-big-convoy');
+  assert.equal(fly(big, { story: { gaveBarge: true } }).result.lines[2][1], '3 / 3', 'Hale holds his second group back after the barge');
+  assert.equal(crewRun(big.id).result.lines[2][1].split(' / ')[1], '6');
+  const req = byId('a3-requisition');
+  assert.deepEqual([0, 1, 2].map(i => fly(req, { pick: i }).result.saved), [0, 600, 0]);
+  const pads = byId('a3-two-pads'), camp = fly(pads, { pick: 1 });
+  assert.equal(camp.out.lastSite, 'camp'); assert.equal(camp.result.saved, 2400);
+  assert.ok(crewRun(pads.id).result.saved <= 1600);
+  const offer = byId('a3-the-offer');
+  assert.deepEqual([0, 1, 2].map(i => fly(offer, { pick: i }).out.haleDeal), ['hull', 'carry', 'none']);
+  const last = byId('a3-the-last-lift'), withHale = new Mission(last, { story: { haleDeal: 'hull', cruiserAlly: true } });
+  assert.equal(withHale.allies.length, 3, 'Halcyon and two of Hale\'s ships fly the last corridor with you');
+  assert.equal(new Mission(last, {}).allies.length, 0);
+});
+
+test('the ship keeps her station while the captain is away in a small craft', () => {
+  const m = crewRun('a3-first-lift');
+  assert.ok(dist(m.carrier.pos, m.station.pos) < 6000, 'the Windward is still at the terminal when the interceptor comes home');
+});
+
+test('the last day: promises are kept, and the ending reads the whole record back', () => {
+  const fin = byId('f-the-tenth-of-august');
+  const carry = fly(fin, { pick: 0, story: { haleDeal: 'carry' } });
+  assert.equal(carry.result.saved, 3100 + 212); assert.equal(carry.out.hold, 'stay');
+  const go = fly(fin, { pick: 1 });
+  assert.equal(go.result.saved, 0); assert.equal(go.result.tender, undefined); assert.equal(go.result.set.tender, 'left');
+  // a whole campaign, flown by the crew taking the first answer every time
+  const c = newCampaign();
+  for (const sc of MISSIONS) { const m = fly(sc, { story: storyFor(c) }); assert.ok(m.result && m.result.success, sc.id + ' in sequence'); record(c, sc, m.result, sc.debrief(m, m.result)); }
+  assert.equal(nextMission(c), null); assert.equal(c.log.length, 25);
+  assert.equal(c.flags.departed, true); assert.equal(c.flags.haleDeal, 'hull');
+  const open = ending(c);
+  assert.equal(open.title, 'The captain who opened the list'); assert.ok(open.paras.length >= 8); assert.ok(open.paras.some(p => /Kestrel/.test(p)));
+  assert.ok(c.saved > 15000, 'people brought aboard over eight years: ' + c.saved);
+  const kept = ending({ ...newCampaign(), saved: 9000, lost: 4000, log: MISSIONS.map(m => m.id), flags: { haleDeal: 'none', lastSite: 'listed', requisition: 'seize', cruiserAlly: false, riggersListed: false } });
+  assert.equal(kept.title, 'The captain who kept the list'); assert.notEqual(kept.paras.join(), open.paras.join());
+  assert.ok(!/undefined|NaN/.test(open.paras.join() + kept.paras.join() + ending(newCampaign()).paras.join()));
 });
 
 test('the campaign counts people once, moves on, and survives a save', () => {

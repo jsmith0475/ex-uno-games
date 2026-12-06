@@ -6,6 +6,7 @@ export const SCI = 'Dr. Rao';                // Naveen Rao, astronomer. The firs
 export const DIR = 'Director Marsh';         // Helen Marsh, who runs the Noah Protocol office.
 export const VARGA = 'Joss Varga';           // A station rigger. What the Freeze makes of him depends on you.
 export const HALE = 'Tomas Hale';            // Captain of the people who were left off the list. Not a villain.
+export const SORENSEN = 'Capt. Sorensen';          // Ilse Sorensen of the cruiser Halcyon. A navy officer without a navy.
 export const YOU = 'Captain';
 
 export const CAST = [
@@ -16,4 +17,5 @@ export const CAST = [
   { who: DIR, name: 'Director Helen Marsh', role: 'Head of the Noah Protocol office' },
   { who: VARGA, name: 'Joss Varga', role: 'Orbital rigger, later foreman of the Ark Yard' },
   { who: HALE, name: 'Tomas Hale', role: 'Captain of the raiders: the people with no seat', from: 11 },
+  { who: SORENSEN, name: 'Captain Ilse Sorensen', role: 'The cruiser Halcyon, of a navy that no longer exists', from: 18 },
 ];

@@ -44,6 +44,15 @@ export const SPECS = {
   // The Ark Yard at the stable point behind the Moon, and what it builds.
   yard: { kind: 'yard', length: 1500, radius: 700, hull: 1e9 },
   ark: { kind: 'ark', length: 1300, radius: 600, hull: 9000 },
+  // A lifter with the captain at its controls (Act 3): the same hull, flown by hand.
+  lifterHelm: { kind: 'lifter', length: 120, radius: 55, hull: 400, seats: 800,
+    fwdAcc: 22, revAcc: 22, latAcc: 16, maxRate: 30 * deg, angAcc: 70 * deg, maxSetSpeed: 900, lateralSpeed: 40, regen: 0, regenDelay: 9 },
+  // An old navy cruiser, 320 m: slow, armoured, with turrets that reach a long way.
+  cruiser: { kind: 'cruiser', length: 320, radius: 120, hull: 6000, turret: { speed: 1500, life: 6, rate: 2.5, damage: 6, spread: 0.007, range: 8000 } },
+  // Hale's own ship: a raider hull three times the size, built to carry people, not to fight.
+  flagship: { kind: 'raider', scale: 3, length: 120, radius: 60, hull: 2400 },
+  // A town-built hauler with a salvaged gravity drive.
+  hauler: { kind: 'hauler', length: 150, radius: 62, hull: 900 },
   // Lift terminal: wheel station 520 m across.
   station: { kind: 'station', length: 520, radius: 270, hull: 1e9 },
 };

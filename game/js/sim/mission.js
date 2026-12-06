@@ -62,7 +62,7 @@ export class Mission {
     this.carrier.q = this._frameQ(this.carrier);
     this.carrier.ctl = { throttle: 0, helm: false, order: 'manual' };
     this.cfg = { ship: this.carrier.name, station: this.station.name, site: P.site || null, alarm: 0 };
-    this.raiders = []; this.items = []; this.movers = []; this.hazards = [];
+    this.raiders = []; this.items = []; this.movers = []; this.hazards = []; this.allies = [];
     this.fighter = null; this.craftKind = 'interceptor';
     this.fightersLeft = 3; this.fightersLost = 0; this.craftNames = { interceptor: ['Kite One', 'Kite Two', 'Kite Three'], tug: ['Mule One', 'Mule Two', 'Mule Three'] };
     this.playerCraft = 'carrier';
@@ -118,6 +118,17 @@ export class Mission {
     this.world.emit('alarm');
     return out;
   }
+
+  /** Put the captain straight at the controls of a craft that is already out (a lifter's flight deck): no launch rail. */
+  pilot(spec, name, where) {
+    const f = this.fighter = this.world.add(makeEntity(SPECS[spec], { name, ...where }));
+    f.q = this._frameQ(f);
+    f.ctl = { setSpeed: 0, assist: true, helm: false, refId: this.carrier.id };
+    this.playerCraft = 'fighter'; this.craftKind = spec; this.carrier.ctl.helm = true; this.flags.launched = true;
+    return f;
+  }
+  /** A ship that fights beside you. Small ones hunt raiders; a big one keeps its post and its turrets do the work. */
+  ally(spec, props = {}, where = null) { const e = this.spawn(spec, { team: 'remnant', ally: true, ...props }, where); this.allies.push(e); return e; }
 
   // ---------------------------------------------------------------------------------------- facts for the display
   get player() { return this.playerCraft === 'fighter' && this.fighter ? this.fighter : this.carrier; }
@@ -233,6 +244,7 @@ export class Mission {
     this._flyCarrier(dt);
     this._flyFighter(dt);
     for (const r of this.raiders) this._flyRaider(r, dt);
+    for (const a of this.allies) this._flyAlly(a, dt);
     for (const e of w.entities) if (e.gunCool > 0) e.gunCool -= dt;
     w.step(dt, () => {
       if (this.station.spin !== undefined) this.station.spin += dt * 0.105;
@@ -257,7 +269,8 @@ export class Mission {
       if (b.after && !(b.armed = b.armed || this.time)) continue;
       if (b.after && this.time < b.armed + b.after) continue;
       b.done = true;
-      if (b.say) this.say(b.say[0], b.say[1], b.say[2] || 'crew');
+      const line = typeof b.say === 'function' ? b.say(this) : b.say;      // a line can depend on how things have gone
+      if (line) this.say(line[0], line[1], line[2] || 'crew');
       if (b.do) b.do(this);
     }
   }
@@ -278,9 +291,15 @@ export class Mission {
     if (r) { s.done = true; s.failed = r === 'fail'; if (s.end) s.end(this, r); this.world.emit('step', { text: s.text, failed: s.failed }); this._next(); }
   }
   _goal() {
-    const s = this.cur, g = s && s.shipGoal ? s.shipGoal(this) : this.goal;
-    if (g) this.goal = g;
-    return this.goal;
+    // The goal is worked out afresh every step, so the ship stays with whatever it was sent to as that moves round
+    // its orbit. With nothing to go to, the ship keeps the place it has beside the scene's anchor.
+    const s = this.cur, c = this.carrier;
+    if (s && s.shipGoal) { this.goalStep = s; this.adrift = false; }
+    if (this.adrift) return (this.goal = { pos: c.pos, vel: c.vel });
+    const g = this.goalStep ? this.goalStep.shipGoal(this) : null;
+    if (g) { this.holdOff = null; return (this.goal = g); }
+    if (!this.holdOff) { const f = this.frame(this.station), r = sub(c.pos, this.station.pos); this.holdOff = { along: dot(r, f.along), up: dot(r, f.up), across: dot(r, f.across) }; this.goalStep = null; }
+    return (this.goal = this.at(this.station, this.holdOff));
   }
 
   // ---------------------------------------------------------------------------------------- your ship
@@ -293,6 +312,13 @@ export class Mission {
     if (ctl.helm || !mine) {
       if (s && s.shipHelm && mine) { s.shipHelm(this, dt); ctl.throttle = c.throttle; return; }
       const f = this.frame(c);
+      if (!this.adrift && this.goalStep !== s && range < 4000) {
+        // keeping station: once she has arrived, thrusters all round hold her beside what she came to
+        const a = add(scale(rel, 0.04), scale(relV, -0.4)), L = len(a);
+        c.acc = L > 2.5 ? scale(a, 2.5 / L) : a; c.throttle = 0; ctl.throttle = 0;
+        turnToward(c, ratesToFace(c, g.face || f.along, 1.2), dt);
+        return;
+      }
       const nav = helmGoTo(c, g.pos, g.vel, dt, g.face || f.along);
       c.nav = nav; ctl.throttle = c.throttle; return;
     }
@@ -467,6 +493,36 @@ export class Mission {
     if (fire) tryFire(this.world, r, dt, this.rng);
   }
 
+  // ---------------------------------------------------------------------------------------- friends
+  _flyAlly(e, dt) {
+    if (!e.alive || e.idle) return;
+    const S = e.spec, act = this.activeRaiders(), tgt = act.length ? nearest(e, act) : null;
+    if (S.turret) {                       // a capital ship: it is held on its post by a mover; the guns track alone
+      const T = S.turret;
+      if (tgt && e.gunCool <= 0 && dist(tgt.pos, e.pos) < T.range) {
+        e.gunCool = 1 / T.rate; e.gunSide = -(e.gunSide || 1);
+        const muzzle = add(e.pos, qRot(e.q, [e.gunSide * 26, 30, -60 * e.gunSide]));
+        let dir = norm(sub(leadPoint({ pos: muzzle, vel: e.vel }, tgt, T.speed), muzzle));
+        const p = anyPerp(dir), q = cross(dir, p), a = this.rng() * 6.283, r = Math.sqrt(this.rng()) * T.spread;
+        dir = norm(add(dir, add(scale(p, Math.cos(a) * r), scale(q, Math.sin(a) * r))));
+        this.world.fire(e, dir, T, muzzle);
+      }
+      return;
+    }
+    let want, face, fire = false;
+    if (tgt) {
+      const rel = sub(tgt.pos, e.pos), range = len(rel);
+      if (range > 2200) { want = add(tgt.vel, closingVelocity(rel, 560, S.revAcc * 0.9, 700)); face = rel; }
+      else { const aim = sub(leadPoint(e, tgt, S.gun.speed), e.pos); want = add(tgt.vel, closingVelocity(rel, 160, 16, 520)); face = aim; fire = range < 1500 && noseError(e, aim) < 0.05; }
+    } else {
+      const p = e.post ? e.post(this) : this.at(this.carrier, { across: 1400, up: 300 }), rel = sub(p.pos, e.pos);
+      want = add(p.vel, closingVelocity(rel, 300, 14)); face = len(rel) > 200 ? rel : qRot(e.q, FWD);
+    }
+    smallCraftDrive(e, want, 0.8);
+    turnToward(e, ratesToFace(e, face), dt);
+    if (fire) tryFire(this.world, e, dt, this.rng);
+  }
+
   // ---------------------------------------------------------------------------------------- things that bump
   _collide() {
     const c = this.carrier, f = this.fighter && this.fighter.alive && !this.fighter.kinematic ? this.fighter : null;
@@ -522,7 +578,7 @@ export class Mission {
 // Each maker returns one step: { text, tick(m, dt) -> true | 'fail' | falsy, ...what the helm needs to fly it }.
 
 /** Bring the ship to hold `standoff` metres behind something, nearly at rest beside it. */
-export function reach(text, to, { standoff = 3000, range = 1500, speed = 4, side = 'along', sign = -1, warp = 8, giveUp = null } = {}) {
+export function reach(text, to, { standoff = 3000, range = 1500, speed = 20, side = 'along', sign = -1, warp = 8, giveUp = null } = {}) {
   const point = m => { const t = to(m); return t.spec ? { ...m.at(t, { [side]: sign * (standoff + (t.spec.radius > 100 ? 0 : 0)) }), ref: t } : t; };
   return { text, warp, aim: m => { const t = to(m); return t.spec ? t : null; }, shipGoal: point,
     tick(m) { const g = point(m), c = m.carrier; if (dist(g.pos, c.pos) < range && len(sub(c.vel, g.vel)) < speed) { m.flags.arrived = true; c.ctl.helm = true; return true; }
@@ -540,7 +596,8 @@ export function launch(text, craft = 'interceptor', { skipIf = null } = {}) {
 /** Drive off (or destroy) a wave of raiders. `wave(m)` brings them in. */
 export function clear(text, wave, { until = null } = {}) {
   return { text, warp: 1, begin(m) { this.w = wave(m) || m.raiders; },
-    tick(m) { if (until && until(m)) { m.flags.raidersLeave = true; } if (this.w.every(r => !r.alive || r.gone || r.state === 'flee')) { m.flags.raidersLeave = false; return this.w.every(r => r.beaten || (!r.alive && !r.gone)) ? true : 'fail'; } }, critical: false };
+    tick(m) { if (until && until(m)) { m.flags.raidersLeave = true; this.outlasted = true; }      // what they came for is out of reach: they give up
+      if (this.w.every(r => !r.alive || r.gone || r.state === 'flee')) { m.flags.raidersLeave = false; return this.outlasted || this.w.every(r => r.beaten || (!r.alive && !r.gone)) ? true : 'fail'; } }, critical: false };
 }
 /** Hold the nose on each target, close in, until the instruments have read it. */
 export function scan(text, targets, { range = 2500, secs = 5, cone = 0.14, by = 'craft' } = {}) {
@@ -615,7 +672,7 @@ export function destroy(text, list) {
 }
 /** Change the ship's orbit until `test(orbit, m)` holds. `face` is 'pro' or 'retro': which way the helm burns. */
 export function orbit(text, test, { face = 'pro' } = {}) {
-  return { text, warp: 8, tick(m) { return !!test(m.orbitOf(m.carrier), m); },
+  return { text, warp: 8, begin(m) { m.adrift = true; }, tick(m) { return !!test(m.orbitOf(m.carrier), m); },
     shipHelm(m, dt) { const c = m.carrier, p = m.primaryState(), v = sub(c.vel, p.vel), dir = face === 'pro' ? v : scale(v, -1);
       capitalManual(c, blankInput(), noseError(c, dir) < 0.05 ? 1 : 0, dt, dir); },
     hint(m, k) { return face === 'pro' ? `${k('3')} face forward along the orbit · ${k('W')} burn until the far side rises` : `${k('2')} face backwards · ${k('W')} burn`; } };

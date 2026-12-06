@@ -3,13 +3,15 @@
 import { ACT1 } from './act1.js';
 import { ACT2 } from './act2.js';
 import { ACT3 } from './act3.js';
+import { FINALE } from './finale.js';
 
 export const ACTS = [
   { n: 1, title: 'The Interloper', years: '2089 to 2090', line: 'A dark world passes inside the Moon\'s orbit, and nothing is the same after.' },
   { n: 2, title: 'The Freeze', years: '2091 to 2094', line: 'The ice comes down. The Human Remnant builds its arks behind the Moon.' },
   { n: 3, title: 'The Lifts', years: '2095 to 2097', line: 'Whoever can be lifted is lifted. Whoever is left behind does not forgive it.' },
+  { n: 4, title: 'Departure', years: '10 August 2097', line: 'The fleet leaves with whoever is aboard.' },
 ];
-export const MISSIONS = [...ACT1, ...ACT2, ...ACT3];
+export const MISSIONS = [...ACT1, ...ACT2, ...ACT3, ...FINALE];
 export const DEPARTURE = '2097-08-10';
 export const SAVE_KEY = 'exuno-noah.campaign.v1';
 
