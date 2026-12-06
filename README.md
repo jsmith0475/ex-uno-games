@@ -18,7 +18,8 @@ listed in [game/docs/PLACEHOLDERS.md](game/docs/PLACEHOLDERS.md).
 
 ## What is playable now
 
-Acts 1 and 2 of three, and the first mission of Act 3: fifteen missions. Your progress is saved in the browser.
+The whole story: three acts and the day of departure, twenty-five missions, with an ending that reads back what you
+did. Your progress is saved in the browser.
 
 | | Mission | What you do |
 | --- | --- | --- |
@@ -37,12 +38,22 @@ Acts 1 and 2 of three, and the first mission of Act 3: fifteen missions. Your pr
 | 13 | Guard the Yard | Their captain asks for water instead of shooting. Answer him |
 | 14 | The First Ark | Stay beside Ark One on her first burn |
 | 15 | First Lift, March 2095 | Guard three lifters and 2,400 people against raiders |
+| 16 | The Long Way Up | Fly a lifter with 800 people aboard to the docking arm by hand, and decide what to do about forty more |
+| 17 | Into the Ark | Take the first passengers across to Ark One, and decide how they are berthed |
+| 18 | A Flag Nobody Flies | An old navy cruiser offers her guns for seats. Then the raiders arrive |
+| 19 | Requisition | A harbour town built its own ship. The council wants its drive |
+| 20 | The Big Convoy | Three thousand people in one climb, and two groups of raiders |
+| 21 | The Offer | Meet the raiders' captain alone, guns cold, at the wreck of Kestrel Ring |
+| 22 | Storm Season | Stand between a band of wreckage and a terminal with no shutters |
+| 23 | Two Pads | One more launch before the ice shelf breaks, and two pads ready to go |
+| 24 | The Last Lift, 9 August 2097 | Everyone who wants a lifter comes for these three |
+| 25 | The Tenth of August | Keep your promises, answer one last question, and leave with the fleet |
 
 - Fly it yourself, or press **H** at any time and the crew flies that step while you watch. Orders also has
   **Watch it flown**. The decisions are always yours.
 - **M** opens the orbital map. **How to fly** lists every key.
-- Missions take two to nine minutes each. What you decide early changes who speaks to you later, and how.
-  The rest of Act 3 and the departure are being built.
+- Missions take two to twelve minutes each. What you decide early changes who speaks to you later, who flies beside
+  you, who shoots at you, and how the story ends.
 
 ## What is real and what is invented
 
@@ -53,8 +64,8 @@ Acts 1 and 2 of three, and the first mission of Act 3: fifteen missions. Your pr
   with physics. The dark world in the sky is painted there; its pull is told in the story, not yet computed.
 - Ships and the station are original designs, made in code. The game has no picture, model or sound files.
 
-Known limits today: ships do not collide with each other, the Earth is a plain sphere for gravity, and the story stops
-after mission 15.
+Known limits today: ships do not collide with each other, the Earth is a plain sphere for gravity, and nobody has yet
+listened to the sound on a real computer.
 
 ## For developers
 

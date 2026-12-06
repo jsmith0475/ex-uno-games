@@ -17,6 +17,7 @@ const CAM = {
   carrier: { back: 400, up: 135, look: [0, 12, -120], follow: 2.2, min: 0.45, max: 3.5, near: 4 },
   interceptor: { back: 30, up: 6.5, look: [0, 2.2, -40], follow: 9, min: 0.6, max: 5, near: 0.4 },
   tug: { back: 78, up: 22, look: [0, 4, -60], follow: 7, min: 0.6, max: 5, near: 0.6 },
+  lifter: { back: 330, up: 120, look: [0, 10, -160], follow: 4, min: 0.5, max: 4, near: 2 },
 };
 // the last touch on every frame: darker corners and a trace of film grain
 const FINISH = { uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uAmount: { value: 1 } },
@@ -205,7 +206,7 @@ export class View {
       const show = (e.alive || e.kind === 'carrier') && !e.hidden;
       if (!obj) {
         if (!show) continue;
-        obj = (BUILDERS[e.spec.model || e.kind] || BUILDERS[e.kind])(e); this.objs.set(e.id, obj); this.scene.add(obj);
+        obj = (BUILDERS[e.spec.model || e.kind] || BUILDERS[e.kind])(e); if (e.spec.scale) obj.scale.setScalar(e.spec.scale); this.objs.set(e.id, obj); this.scene.add(obj);
         obj.traverse(o => { if (o.isMesh && o.material.isMeshStandardMaterial && !o.userData.noShadow) { o.castShadow = !o.material.transparent; o.receiveShadow = true; } });
         const m = flare(this.glow, e.team === 'raider' ? 0xff7a2a : e.team === 'hazard' ? 0xa890ff : (e.kind === 'lifter' || e.kind === 'pod' ? 0x35f5d0 : 0xbfe8ff), 1);
         m.material.sizeAttenuation = false; m.material.depthTest = true;
@@ -251,10 +252,12 @@ export class View {
       if (o.title) { u.yaw += dt * 0.04; u.pitch = -0.12; u.zoom = 1.5; }
       const back = cam.back * u.zoom, upd = cam.up * u.zoom;
       // offset behind the craft, swung round by the player's look-around
-      const off = _v.set(0, upd, back);
+      // leaving the bay: watch the craft come out of the lit hangar from ahead of it, then cut to the chase view
+      const leaving = !o.title && focus.kind !== 'carrier' && (mission.flags.launching || mission.flags.clearUntil > mission.time);
+      const off = leaving ? _v.set(back * 0.9, upd * 2.2, -back * 2.4) : _v.set(0, upd, back);
       off.applyAxisAngle(_v2.set(1, 0, 0), -u.pitch).applyAxisAngle(_v2.set(0, 1, 0), u.yaw);
-      off.applyQuaternion(this.camQ);
-      const look = _v2.set(cam.look[0], cam.look[1], cam.look[2]).multiplyScalar(Math.abs(u.yaw) > 0.5 || o.title ? 0 : 1).applyQuaternion(this.camQ);
+      off.applyQuaternion(leaving ? _q : this.camQ);
+      const look = _v2.set(cam.look[0], cam.look[1], cam.look[2]).multiplyScalar(Math.abs(u.yaw) > 0.5 || o.title || leaving ? 0 : 1).applyQuaternion(this.camQ);
       const upv = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camQ);
       if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt * 2.5); const k = this.shake * cam.back * 0.012; off.x += (this.rng() - 0.5) * k; off.y += (this.rng() - 0.5) * k; }
       c.position.copy(off);

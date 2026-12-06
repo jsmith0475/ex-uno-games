@@ -119,3 +119,7 @@ button:hover { border-color: var(--teal); background: rgba(53, 245, 208, .12); }
 .stats b { font-size: 24px; }
 #comm.you { border-left-color: #fff; }
 @media (max-width: 900px) { .count { grid-template-columns: repeat(2, 1fr); } .talk .line { grid-template-columns: 1fr; gap: 2px; } }
+
+/* the ending */
+.epilogue { max-height: 30vh; overflow-y: auto; padding-right: 10px; margin-top: 10px; border-top: 1px solid rgba(53,245,208,.18); }
+.epilogue p { margin: 10px 0; line-height: 1.55; }

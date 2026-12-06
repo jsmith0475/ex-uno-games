@@ -500,6 +500,58 @@ export function buildArk(e) {
   return g;
 }
 
+// ------------------------------------------------------------------------------------------ old navy cruiser (320 m)
+// A pre-war warship kept running by her crew: a flat armoured slab with a stepped citadel, a keel blade underneath,
+// four square drives in a row and turrets along the spine.
+export function buildCruiser(e) {
+  const M = mats(), b = new Builder(40), r = rand(909);
+  b.loft(M.armor, [{ z: -160, w: 10, h: 6 }, { z: -128, w: 40, h: 14 }, { z: -60, w: 62, h: 20 }, { z: 60, w: 66, h: 22 }, { z: 128, w: 58, h: 20 }, { z: 150, w: 50, h: 18 }].map(q => ({ ...q, n: 8, round: 1.4 })));
+  b.loft(M.dark, [{ z: -110, w: 4, h: 6, y: -9 }, { z: -70, w: 7, h: 34, y: -24 }, { z: 70, w: 7, h: 38, y: -26 }, { z: 120, w: 4, h: 10, y: -12 }].map(q => ({ ...q, n: 6, round: 1 })));   // keel blade
+  // citadel: three steps and a bridge
+  b.box(M.hull, 38, 8, 110, 0, 14, 12); b.box(M.hull, 28, 7, 70, 0, 21, 24); b.box(M.dark, 18, 6, 34, 0, 27, 34);
+  b.box(M.glass, 16, 2.2, 0.6, 0, 28, 16.8); b.box(M.warm, 15, 0.5, 0.3, 0, 26.4, 16.7);
+  b.tube(M.dark, 0.5, 0.5, 30, 6, 44, 40, 6, 0); b.tube(M.dark, 0.4, 0.4, 20, -5, 40, 46, 6, 0); b.box(M.red, 0.8, 0.8, 0.8, 6, 59.4, 40);
+  // faded hull stripe and plates
+  b.box(M.red, 62.6, 2.2, 5, 0, 4, -52); b.box(M.red, 62.6, 2.2, 1.4, 0, 4, -44);
+  for (let i = 0; i < 26; i++) { const z = -120 + r() * 250, x = (r() - 0.5) * 50; b.box(r() < 0.5 ? M.hull : M.dark, 6 + r() * 12, 0.8, 5 + r() * 14, x, 10.6 + (Math.abs(z) > 70 ? -2.6 : 0), z); }
+  // turrets: two ahead of the citadel, one aft, two under
+  const turrets = [[0, 12, -92], [0, 14, -62], [0, 15, 96], [-18, -11, -40], [18, -11, 60]];
+  for (const [x, y, z] of turrets) { const s = y < 0 ? -1 : 1;
+    b.tube(M.dark, 7, 8, 3, x, y, z, 12, 0); b.box(M.hull, 9, 4, 11, x, y + s * 3.4, z - 1);
+    b.tube(M.dark, 0.6, 0.6, 16, x - 2, y + s * 3.6, z - 13, 6); b.tube(M.dark, 0.6, 0.6, 16, x + 2, y + s * 3.6, z - 13, 6); }
+  // drives
+  for (const x of [-21, -7, 7, 21]) { b.box(M.dark, 12, 14, 16, x, 0, 156); b.box(M.blue, 9.5, 11, 0.4, x, 0, 164.2); }
+  b.box(M.hull, 70, 3, 22, 0, 0, 140);
+  const g = b.build('cruiser');
+  const np = nameplate(((e && e.name) || 'HALCYON').toUpperCase(), 54); np.position.set(33.4, 3.5, 20); np.rotation.y = Math.PI / 2; g.add(np);
+  const np2 = nameplate(((e && e.name) || 'HALCYON').toUpperCase(), 54); np2.position.set(-33.4, 3.5, 20); np2.rotation.y = -Math.PI / 2; g.add(np2);
+  const fl = []; for (const x of [-21, -7, 7, 21]) { const f = flare(M.glow, BLUE, 40); f.position.set(x, 0, 167); g.add(f); fl.push(f); }
+  g.userData.update = (en, dt, t) => { for (const f of fl) f.material.opacity = 0.35 + 0.1 * Math.sin(t * 3 + f.position.x); };
+  return g;
+}
+
+// ------------------------------------------------------------------------------------------ town-built hauler (150 m)
+// What a harbour town builds when nobody sends a ship: a drum of welded tank sections round one salvaged gravity
+// drive, with the people in container stacks strapped to the outside.
+export function buildHauler(e) {
+  const M = mats(), b = new Builder(30), r = rand(515), g = new THREE.Group();
+  b.tube(M.rust2, 26, 26, 96, 0, 0, 0, 20); b.tube(M.rust, 27.2, 27.2, 6, 0, 0, -30, 20); b.tube(M.rust, 27.2, 27.2, 6, 0, 0, 22, 20);
+  b.loft(M.station, [{ z: -75, w: 12, h: 10 }, { z: -62, w: 30, h: 24 }, { z: -48, w: 52, h: 52 }].map(q => ({ ...q, n: 16, round: 4 })));
+  b.box(M.glass, 14, 3, 0.6, 0, 6, -70.5); b.box(M.warm, 13, 0.4, 0.3, 0, 4.2, -70.6);
+  for (let k = 0; k < 10; k++) { const a = k * 0.628 + 0.2, n = 2 + Math.floor(r() * 3);
+    for (let j = 0; j < n; j++) b.box([M.station, M.armor, M.rust, M.hull][Math.floor(r() * 4)], 9, 9, 22, Math.cos(a) * (31 + j * 0), Math.sin(a) * 31, -34 + j * 24 + r() * 3, 0, 0, a);
+    if (r() < 0.6) b.box(M.warm, 0.3, 4, 12, Math.cos(a) * 35.7, Math.sin(a) * 35.7, -20 + r() * 40, 0, 0, a); }
+  for (const a of [0.8, 2.4, 4.0, 5.5]) b.add(M.armor, new THREE.SphereGeometry(1, 16, 12), Math.cos(a) * 20, Math.sin(a) * 20, 58, 0, 0, 0, 13, 13, 13);
+  b.tube(M.dark, 30, 22, 10, 0, 0, 52, 20); b.box(M.panel, 70, 0.4, 16, 0, 40, 10); b.box(M.dark, 1.4, 14, 1.4, 0, 33, 10);
+  g.add(b.build('hauler-hull')); g.name = 'hauler';
+  const lattice = new THREE.ShaderMaterial({ vertexShader: LATTICE_VERT, fragmentShader: LATTICE_FRAG, uniforms: { uTime: { value: 0 }, uPower: { value: 1.0 } }, side: THREE.DoubleSide, toneMapped: false });
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(22, 48), lattice); disc.position.z = 57.4; g.add(disc);
+  const glow = flare(M.glow, TEAL, 90); glow.position.z = 64; g.add(glow);
+  const lamp = flare(M.glow, WARM, 16); lamp.position.set(0, 40, -20); g.add(lamp);
+  g.userData.update = (en, dt, t) => { lattice.uniforms.uTime.value = t; lattice.uniforms.uPower.value = en.dead ? 0.15 : 0.8 + 0.25 * Math.sin(t * 1.7); glow.material.opacity = en.dead ? 0.05 : 0.4; lamp.material.opacity = Math.sin(t * 3) > 0.6 ? 0.9 : 0.15; };
+  return g;
+}
+
 export const BUILDERS = { carrier: buildCarrier, interceptor: buildInterceptor, lifter: buildLifter, raider: buildRaider, station: buildStation,
   tug: buildTug, pod: buildPod, debris: buildDebris, wreck: buildWreck, buoy: buildBuoy,
-  crate: buildCrate, section: buildSection, barge: buildBarge, yard: buildYard, ark: buildArk };
+  crate: buildCrate, section: buildSection, barge: buildBarge, yard: buildYard, ark: buildArk, cruiser: buildCruiser, hauler: buildHauler };

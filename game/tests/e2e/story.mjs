@@ -117,6 +117,11 @@ for (const [id, test, what] of [
   ['a2-keel', 'r.success', 'the keel: three sections towed into the Ark Yard'],
   ['a2-first-ark', 'r.success', 'the first ark flies and the Windward stays with her'],
   ['a3-first-lift', 'r.success && r.saved === 2400 && r.landed', 'the first lift: 2,400 aboard and the interceptor landed'],
+  ['a3-the-long-way-up', 'r.success && r.saved === 840', 'the long way up: a lifter flown to the docking arm'],
+  ['a3-requisition', 'r.success', 'requisition: Marguerite read, defended and boarded'],
+  ['a3-the-offer&flags=raidersAboard:true', 'r.success && r.out.haleDeal === "hull"', 'the offer: Hale is promised a hull'],
+  ['a3-the-last-lift&flags=haleDeal:hull,cruiserAlly:true', 'r.success && r.saved > 0 && r.landed', 'the last lift, with Halcyon and Hale\'s ships alongside'],
+  ['f-the-tenth-of-august&flags=haleDeal:carry,cruiserAlly:true', 'r.success && r.saved === 3312', 'the last day: Hale\'s people and the pad crews aboard, and the fleet caught'],
 ]) {
   await page.goto(base + '?q=low&start=flight&auto=1&m=' + id); await state('flight');
   await np('__np.skip(45)'); await page.waitForTimeout(800); await shot('8-' + id);
@@ -124,6 +129,18 @@ for (const [id, test, what] of [
   check(done && await np(`(r => ${test})(__np.mission.result)`), what + ' ' + JSON.stringify(await np('__np.mission.result && __np.mission.result.lines')));
 }
 await page.waitForSelector('#s-again'); await shot('9-after-action');
+
+// --- the end of the story: the record is read back on the command deck
+await page.goto(base + '?q=low'); await page.waitForSelector('#s-new', { timeout: 60000 });
+await page.evaluate(() => { const ids = __np.MISSIONS.map(m => m.id), done = {}; for (const id of ids) done[id] = { success: true, saved: 0, lost: 0, title: 'Done', text: 'Done.', lines: [] };
+  localStorage.setItem('exuno-noah.campaign.v1', JSON.stringify({ v: 1, at: ids.length, ship: 'HRV Windward', saved: 19955, lost: 310, done, log: ids, flags: { haleDeal: 'hull', riggersListed: true, cruiserAlly: true, lastSite: 'camp', stowaways: true, gaveBarge: true, tender: 'saved' } })); });
+await page.reload(); await page.waitForSelector('#s-cont', { timeout: 60000 }); await page.click('#s-cont'); await page.waitForSelector('.epilogue');
+const endText = await page.textContent('#screen');
+check(/opened the list/i.test(endText) && /Kestrel/.test(endText) && /19,955/.test(endText) && /THE END/.test(endText), 'after the last mission the deck shows the ending for this captain');
+check(await page.evaluate(() => document.querySelector('#s-list').getBoundingClientRect().bottom <= innerHeight), 'the ending fits on the screen with its buttons');
+await shot('10-ending');
+await page.click('#s-list'); await page.waitForSelector('.mrow');
+check((await page.$$('.mrow')).length === 25 && /DEPARTURE/.test(await page.textContent('#screen')), 'all 25 missions are listed, with the day of departure');
 
 check(errors.length === 0, 'no errors in the browser console' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
 check(asked.length === 0, 'the page asked for nothing outside its own folder' + (asked.length ? ': ' + asked.slice(0, 3).join(' ') : ''));
