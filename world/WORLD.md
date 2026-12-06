@@ -1,6 +1,6 @@
 # World and lore data: The Noah Protocol
 
-The world layer for the private demo, set in the Ex Uno universe (ex-uno.com, (c) Jon Hill, all rights reserved).
+The world layer for the fan-made games, set in the Ex Uno universe (ex-uno.com, (c) Jon Hill, all rights reserved).
 Code: `world/` (`timeline.js`, `organisations.js`, `glossary.js`, `places.js`, `records.js`).
 Tests: `tests/unit/world_*.test.js` (run `node --test 'tests/unit/*.test.js'`).
 

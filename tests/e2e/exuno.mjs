@@ -1,4 +1,4 @@
-// The Noah Protocol (private demo): browser check of the preview page in real Chrome.
+// The Noah Protocol (unofficial fan game): browser check of the preview page in real Chrome.
 //   PW=<path to a node_modules folder holding playwright or playwright-core> EXU_DSF=2 node tests/e2e/exuno.mjs [preview.html]
 // Checks every screen under both themes: no page errors, a picture saved to .build/exuno-preview-1/shots/, the same
 // controls before and after a theme swap, keys (T, Shift+1..6, arrows, Page Up/Down, Enter, Esc), the MX back and

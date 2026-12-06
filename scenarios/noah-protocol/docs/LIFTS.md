@@ -35,7 +35,10 @@ dock. Pressing it again hands the controls back. The programs are the engine's o
 (`engine/js/core/autopilot.js`: `ascentProgram`, `rendezvous`, `dockingApproach`), the same ones the unit tests use
 to prove each lift can be flown.
 
-The mission card always says, in a sentence or two, what to do now by hand.
+The mission card always says, in a sentence or two, what to do now by hand. Inside 300 m it also shows a docking
+aid: a box with a dot where the ship's ring is, seen from the lifter's nose. Sliding toward the dot centres it. The
+aid's wording follows the approach (slide, push forward, too fast, coast in) and warns when thruster gas runs low:
+the gas is finite, and a lifter with none cannot dock.
 
 Each step of a lift that the player flies without guidance raises the lifter's cleared load by 2 seats, from 40 up
 to the cabin limit of 60. A lift can also be sent up on guidance alone from the pad page, with 10 seats left empty

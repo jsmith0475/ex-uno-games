@@ -1,4 +1,4 @@
-// The Noah Protocol (private demo): packs kit/exuno/index.html, its modules (kit/, kit/exuno/ and world/), its style
+// The Noah Protocol (unofficial fan game): packs kit/exuno/index.html, its modules (kit/, kit/exuno/ and world/), its style
 // sheets and its fonts into one self-contained HTML file that opens from disk or on a phone, with no server.
 //   node tools/bundle.mjs [out.html]      default .build/exuno-preview/index.html
 // Same rules as the kit's own bundler: named exports (a default export must have exactly one importer), relative

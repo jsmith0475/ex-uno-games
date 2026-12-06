@@ -1,4 +1,4 @@
-// The Noah Protocol (private demo): preview page. The kit's screens and the Ex Uno screens under the Ex Uno
+// The Noah Protocol (unofficial fan game): preview page. The kit's screens and the Ex Uno screens under the Ex Uno
 // archive theme, with the kit's Plain theme one key away to show the look is a theme and not a rewrite.
 //   ?screen=console|roster|map|archive|timeline|lines   ?theme=exuno-archive|plain   ?seed=N   ?still=1
 // Keys: T changes the theme; Shift+1..6 picks a screen. Test hook: window.__exu = { screen(), theme(), setScreen, setTheme }.

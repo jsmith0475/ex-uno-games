@@ -48,6 +48,6 @@ export default {
     'map.title': 'Orbital track', 'map.sites': 'Sites', 'map.orbits': 'Orbits', 'map.reset': 'Reset view', 'map.lat': 'Lat', 'map.lon': 'Lon',
     'lines.title': 'Instrument lines', 'lines.less': 'Less', 'lines.more': 'More',
     'gallery.title': 'UN Joint Space Command // Noah Protocol', 'gallery.screens': 'Consoles',
-    'gallery.fiction': 'Private demo: all names, people, sites and records are invented sample data',
+    'gallery.fiction': 'Fan-made demo: all names, people, sites and records are invented sample data',
   },
 };

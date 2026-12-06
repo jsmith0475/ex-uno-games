@@ -9,7 +9,7 @@
 <p align="center">In your browser, on a computer or a phone. Nothing to install. The first flight starts 120 metres from the ship.</p>
 
 <p align="center">
-  <img src="media/desk-case.jpg" width="100%" alt="The review desk: a citizen dossier for a nurse on List A, with Approve and Deny, the next lift to the fleet ship HRT Meridian, and the countdown to 10 August 2097">
+  <img src="media/flight-pad.jpg" width="100%" alt="The lifter Lark L-11 on the pad at Kourou, with the mission card, the guidance button and the flight instruments">
 </p>
 
 <p align="center"><sub>Unofficial and fan-made, a work in progress. Not an official Ex Uno release and not endorsed by its creators.
@@ -49,6 +49,14 @@ You fly the site's light lifter. Every three weeks it can go once, with people f
 
 The flights are at reduced scale: the Earth you fly around is about one tenth the true size, so a launch takes
 minutes. A campaign is up to eleven lifts.
+
+<p align="center">
+  <img src="media/flight-dock.jpg" width="66%" alt="The final approach to the fleet ship HRT Meridian, with the docking aid showing where the ring is">
+  <img src="media/flight-phone.jpg" width="24%" alt="The same approach on a phone, with on-screen steering and thruster pads">
+</p>
+<p align="center">
+  <img src="media/lift-operations.jpg" width="80%" alt="Lift Operations: the date, days until the fleet leaves, people aboard, the lift on the pad and the flight log">
+</p>
 
 **The review desk**, the first game built here, is one tap away at
 [desk/](https://jsmith0475.github.io/ex-uno-games/desk/): you are the review officer deciding who joins the line

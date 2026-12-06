@@ -6,7 +6,7 @@ reference. This phase lets a player fly in it. It is **opt-in**: a new game choo
 (the default, unchanged) or "Gravity: n-body". Nothing changes for a player who does not choose it, and
 `tests/tools/flight_digest.mjs` stays byte-identical in conic mode.
 
-Status: built (5 December 2026). This copy lives in the private Ex Uno project, not in Starwright.
+Status: built (5 December 2026). This copy lives in the Ex Uno games project, not in Starwright.
 
 **Rails step, as built.** Nodes sit on a fixed grid from the rails entry time (period / N, N set by the
 strength of the outside pull, 16 to 128). A step whose osculating conic passes close to the body (a low

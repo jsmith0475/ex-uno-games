@@ -2,7 +2,7 @@
 // program fits it and what the player is told to do.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { npPhase, npGuide, npHint, NP_RESULT_KEY } from '../../js/np/np.js';
+import { npPhase, npGuide, npHint, npAid, NP_RESULT_KEY } from '../../js/np/np.js';
 
 const base = { lost: false, docked: false, landed: false, inOrbit: false, atmo: 72000, altitude: 0, apoapsis: 0, periapsis: -600000, distance: null, relSpeed: 0 };
 
@@ -37,4 +37,18 @@ test('np: every phase has a plain hint with no long dashes', () => {
   assert.match(npHint('orbit', { distance: 4200 }), /4\.2 km/);
   assert.match(npHint('close', { relSpeed: 0.42 }), /0\.4 m\/s/);
   assert.equal(NP_RESULT_KEY, 'exuno-np.flight.result.v1');
+});
+
+test('np: the docking aid points the way and says what to do', () => {
+  let a = npAid({ x: 6, y: 80, z: 1 }, 0);
+  assert.equal(a.dir, 'right'); assert.ok(a.x > 0 && a.x <= 1 && Math.abs(a.z) < a.x); assert.match(a.say, /to your right\. Slide right/);
+  a = npAid({ x: 0.5, y: 80, z: -9 }, 0.3);
+  assert.equal(a.dir, 'down'); assert.ok(a.z < 0);
+  assert.match(npAid({ x: 0.1, y: 60, z: 0.2 }, 0).say, /Push forward/);
+  assert.match(npAid({ x: 0.1, y: 20, z: 0.2 }, 2).say, /Too fast/);
+  assert.match(npAid({ x: 0.1, y: 20, z: 0.2 }, 0.5).say, /coast in/);
+  assert.match(npAid({ x: 0, y: -30, z: 0 }, 0).say, /behind you/);
+  assert.match(npAid({ x: 3, y: 30, z: 0 }, 0, 0.1).say, /gas is low/);
+  assert.match(npAid({ x: 3, y: 30, z: 0 }, 0, 0).say, /abort/);
+  for (const o of [{ x: 300, y: 5, z: -300 }, { x: 0, y: 0, z: 0 }]) { const r = npAid(o); assert.ok(Math.abs(r.x) <= 1 && Math.abs(r.z) <= 1); }
 });

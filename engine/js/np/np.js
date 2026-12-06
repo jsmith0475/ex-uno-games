@@ -13,6 +13,7 @@
 // Test hook: app.np = { mission, auto, state(), start(), guide(), finish(outcome) }.
 import { NP_SHIP, NP_LIFTER } from '../core/scenarios.js';
 import { SYSTEM } from '../core/bodies.js';
+import { Vector3 } from '../lib/three.module.min.js';
 
 export const NP_RESULT_KEY = 'exuno-np.flight.result.v1';
 const MISSIONS = { dock: 'np-dock', rendezvous: 'np-rendezvous', lift: 'np-lift' };
@@ -63,6 +64,21 @@ export function npHint(phase, f = {}) {
   }
 }
 
+/** Pure: the docking aid's reading from the ring-to-ring offset in the lifter's own frame (x right, y ahead, z up, metres). */
+export function npAid(off, relSpeed = 0, gas = 1) {
+  const lat = Math.hypot(off.x, off.z), span = Math.max(4, Math.min(40, Math.ceil(Math.max(lat, 1) / 4) * 4 * 1.5));
+  const dir = lat < 0.6 ? '' : Math.abs(off.x) > Math.abs(off.z) ? (off.x > 0 ? 'right' : 'left') : (off.z > 0 ? 'up' : 'down');
+  let say;
+  if (gas <= 0.005) say = 'The thruster gas is gone. You cannot steer the last metres: abort the lift.';
+  else if (gas < 0.2) say = 'Thruster gas is low. Short taps only, or let guidance finish it.';
+  else if (off.y < -1) say = 'The ring is behind you. Turn the nose toward the ship.';
+  else if (lat > Math.max(0.6, off.y * 0.04)) say = 'The ring is ' + ({ left: 'to your left', right: 'to your right', up: 'above you', down: 'below you' })[dir] + '. Slide ' + dir + ' until the dot sits in the centre, then stop the slide.';
+  else if (relSpeed > 1.2 && off.y < 40) say = 'Too fast. Tap Back until you are under 1 m/s.';
+  else if (relSpeed < 0.12) say = 'Lined up. Push forward for a second, then let it coast.';
+  else say = 'Lined up and closing. Hands off: let it coast in.';
+  return { x: Math.max(-1, Math.min(1, off.x / span)), z: Math.max(-1, Math.min(1, off.z / span)), span, lat, dir, say };
+}
+
 const TOUCH_KEYS = {
   up: ['KeyS', 's'], down: ['KeyW', 'w'], left: ['KeyA', 'a'], right: ['KeyD', 'd'], rollL: ['KeyQ', 'q'], rollR: ['KeyE', 'e'],
   fwd: ['KeyH', 'h'], back: ['KeyN', 'n'], tUp: ['KeyI', 'i'], tDown: ['KeyK', 'k'], tLeft: ['KeyJ', 'j'], tRight: ['KeyL', 'l'],
@@ -93,6 +109,9 @@ export function installNp(app, { search = location.search } = {}) {
   if (auto) document.body.classList.add('np-auto');
   if (!document.querySelector('link[data-np]')) document.head.appendChild(h('link', { rel: 'stylesheet', href: 'css/exuno.css', 'data-np': '1' }));
 
+  // a phone starts on lighter graphics unless the player has chosen otherwise (the engine's governor still adapts)
+  try { if (touch && !localStorage.getItem('exuno-np.settings.v1')) { app.settings.gfxQuality = 'medium'; app.settings.gfxVegetation = 'low'; app.applySettings(); } } catch { /* keep defaults */ }
+  const P1 = new Vector3(), P2 = new Vector3(), N1 = new Vector3();
   const used = { ascent: false, rendezvous: false, dock: false };
   let lastFlying = null;
   let root = null, started = false, briefOpen = false, ended = null, t0 = 0, manual = !auto, lastPhase = '', autoWait = 0, padsOpen = false;
@@ -113,13 +132,21 @@ export function installNp(app, { search = location.search } = {}) {
     let inOrbit = false;
     try { inOrbit = !v.landed && v.periapsis > atmo && v.altitude > atmo; } catch { inOrbit = false; }
     const fuel = v.resources.fuel || v.resources.ch4 || null, mono = v.resources.mono || null;
+    let off = null;
+    if (ship && ti && ti.distance < 300 && v.dockPorts[0] && ship.dockPorts[0]) {
+      try {
+        v.portWorld(v.dockPorts[0], P1, N1); ship.portWorld(ship.dockPorts[0], P2);
+        P2.sub(P1).applyQuaternion(v.q.clone().invert());
+        off = { x: P2.x, y: P2.y, z: P2.z };
+      } catch { off = null; }
+    }
     return {
       lost: false, docked, landed: !!v.landed || v.situation === 'prelaunch', inOrbit, atmo,
       altitude: v.altitude, apoapsis: v.apoapsis, periapsis: v.periapsis, speed: inOrbit || !v.surfaceVel ? v.vel.length() : v.surfaceVel.length(),
       distance: ti ? ti.distance : ship && ship.body === v.body ? v.pos.distanceTo(ship.pos) : null, relSpeed: ti ? ti.relSpeed : 0,
       throttle: v.ctrl.throttle, rcs: !!v.ctrl.rcs, sas: !!v.ctrl.sas, dv: v.deltaV || 0,
       fuel: fuel && fuel.max ? fuel.amount / fuel.max : 0, mono: mono && mono.max ? mono.amount / mono.max : 0,
-      warp: w.warpIndex || 0, ut: w.ut, assist: f.assistKind || '', vessel: v,
+      warp: w.warpIndex || 0, ut: w.ut, assist: f.assistKind || '', vessel: v, off, world: w,
     };
   };
 
@@ -157,7 +184,8 @@ export function installNp(app, { search = location.search } = {}) {
     n.card = h('div', { class: 'np-card' },
       n.objs = h('ul', { class: 'np-objs' }),
       n.hint = h('p', { class: 'np-hint', 'data-np': 'hint' }),
-      n.read = h('div', { class: 'np-read' }));
+      n.read = h('div', { class: 'np-read' }),
+      n.aid = h('div', { class: 'np-aid', 'data-np': 'aid', hidden: '' }, h('div', { class: 'np-aid-box' }, n.dot = h('i', { class: 'np-aid-dot' })), n.aidText = h('span', { class: 'np-aid-text' })));
     n.guide = h('div', { class: 'np-guide' },
       n.go = h('button', { class: 'np-btn np-primary', type: 'button', 'data-np': 'guide', onclick: () => { manual = true; runGuide(); draw(); } }),
       n.note = h('small', { class: 'np-note' }));
@@ -240,12 +268,19 @@ export function installNp(app, { search = location.search } = {}) {
       const next = st.objectives.findIndex(o => !o.done);
       st.objectives.forEach((o, i) => n.objs.appendChild(h('li', { class: o.done ? 'done' : i === next ? 'next' : '', 'data-objective': o.id, 'data-done': o.done ? '1' : '0', text: o.text })));
     }
-    const hint = fc.assist ? ({ ascent: 'Guidance is flying the ascent.', rendezvous: 'Guidance is flying to the ship. It jumps the long waits.', dock: 'Guidance is docking.', node: 'Guidance is flying the burn.' })[fc.assist] || 'Guidance is flying.' : npHint(phase, fc);
+    const aid = phase === 'close' && fc.off && !ended ? npAid(fc.off, fc.relSpeed, fc.mono) : null;
+    n.aid.hidden = !aid;
+    if (aid) {
+      n.dot.style.left = (50 + aid.x * 50) + '%'; n.dot.style.top = (50 - aid.z * 50) + '%';
+      const t = 'Ring ' + aid.lat.toFixed(1) + ' m off centre, ' + Math.max(0, fc.off.y).toFixed(0) + ' m ahead.';
+      if (n.aidText.textContent !== t) n.aidText.textContent = t;
+    }
+    const hint = fc.assist ? ({ ascent: 'Guidance is flying the ascent.', rendezvous: 'Guidance is flying to the ship. It jumps the long waits.', dock: 'Guidance is docking.', node: 'Guidance is flying the burn.' })[fc.assist] || 'Guidance is flying.' : aid ? aid.say : npHint(phase, fc);
     if (n.hint.textContent !== hint) n.hint.textContent = hint;
     const cells = [['ALT', km(Math.max(0, fc.altitude || 0))], ['SPEED', Math.round(fc.speed || 0) + ' m/s'],
       fc.distance !== null ? ['SHIP', km(fc.distance)] : ['HIGH', km(Math.max(0, fc.apoapsis || 0))],
       fc.distance !== null && fc.distance < 20000 ? ['CLOSING', (fc.relSpeed || 0).toFixed(1) + ' m/s'] : ['LOW', fc.periapsis > 0 ? km(fc.periapsis) : 'none'],
-      ['FUEL', Math.round(fc.fuel * 100) + ' %']];
+      phase === 'close' || phase === 'near' ? ['GAS', Math.round(fc.mono * 100) + ' %'] : ['FUEL', Math.round(fc.fuel * 100) + ' %']];
     if (n.read.childElementCount !== cells.length) { n.read.textContent = ''; for (const c of cells) n.read.appendChild(h('span', {}, h('i', {}), h('b', {}))); }
     cells.forEach((c, i) => { const s = n.read.children[i]; if (s.firstChild.textContent !== c[0]) s.firstChild.textContent = c[0]; if (s.lastChild.textContent !== c[1]) s.lastChild.textContent = c[1]; });
     const g = npGuide(phase);
@@ -288,6 +323,8 @@ export function installNp(app, { search = location.search } = {}) {
         if (++autoWait >= 4) { autoWait = 0; runGuide(); }
       } else autoWait = 0;
       if (fc.assist && used[fc.assist] === false) used[fc.assist] = true;
+      // a watched lift runs the slow parts a little faster than life
+      if (auto && fc.warp === 0 && (fc.assist === 'ascent' || fc.assist === 'dock') && !fc.landed) { try { fc.world.setWarp(fc.assist === 'ascent' ? 2 : 1); } catch { /* keep real time */ } }
     }
     const phase = npPhase(fc);
     if (phase !== lastPhase) { lastPhase = phase; if (phase === 'close' && touch && manual && !padsOpen) padsOpen = true; }
@@ -302,10 +339,29 @@ export function installNp(app, { search = location.search } = {}) {
     return ok;
   }
 
+  // two fingers on the picture zoom the camera (the engine reads the wheel; one finger already turns the view)
+  (function pinch() {
+    const canvas = document.getElementById('gl'); if (!canvas) return;
+    const pts = new Map(); let last = 0;
+    const span = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2) last = span(); } });
+    canvas.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'touch' || !pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size !== 2) return;
+      const d = span(), step = d - last;
+      if (Math.abs(step) < 4) return;
+      last = d;
+      canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -step * 2.5, deltaMode: 0, bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY }));
+    });
+    const drop = e => { pts.delete(e.pointerId); };
+    canvas.addEventListener('pointerup', drop); canvas.addEventListener('pointercancel', drop);
+  })();
+
   setInterval(() => { try { tick(); } catch (err) { console.error('[np] tick:', err); } }, 250);
   app.np = {
     mission, auto, touch, lift, seats, start, finish, guide: runGuide,
-    state: () => { const fc = facts(); return { started, briefOpen, ended, used: { ...used }, phase: fc ? npPhase(fc) : '', facts: fc ? { ...fc, vessel: undefined } : null }; },
+    state: () => { const fc = facts(); return { started, briefOpen, ended, used: { ...used }, phase: fc ? npPhase(fc) : '', facts: fc ? { ...fc, vessel: undefined, world: undefined } : null }; },
   };
   void NP_LIFTER; void manual;
   return app.np;

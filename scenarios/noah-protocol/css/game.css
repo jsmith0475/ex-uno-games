@@ -1,4 +1,4 @@
-/* The Noah Protocol (private demo): layout of the Lift Operations console (game/ui/*.js). Colours, faces, lines
+/* The Noah Protocol (unofficial fan game): layout of the Lift Operations console (game/ui/*.js). Colours, faces, lines
    and frames come only from the theme's --k-* custom properties (exuno/theme/archive.js); the archive paint
    (starfield, scanlines, brackets, HUD rules, rings, class bar) comes from exuno/css/archive.css. np-* classes only.
    Desktop: a grid like the kit console. Below 760 px: one panel at a time, chosen from a tab bar. */

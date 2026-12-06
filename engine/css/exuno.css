@@ -54,11 +54,19 @@ body.np .fl-root { top: 30px; height: calc(100% - 30px); }
 .np-objs li.next { color: var(--sw-text); } .np-objs li.next::before { border-color: var(--sw-teal); }
 .np-objs li.done { color: var(--sw-green); } .np-objs li.done::before { background: var(--sw-green); border-color: var(--sw-green); }
 .np-hint { margin: 0 0 8px; font-size: 13.5px; line-height: 1.4; color: var(--sw-text); min-height: 2.8em; }
-.np-read { display: grid; grid-template-columns: repeat(5, auto); gap: 4px 10px; font-variant-numeric: tabular-nums; }
+.np-read { display: grid; grid-template-columns: repeat(5, auto); gap: 4px 6px; font-variant-numeric: tabular-nums; }
 .np-read span { display: flex; flex-direction: column; }
 .np-read i { font-style: normal; font-family: var(--np-display); font-size: 8.5px; letter-spacing: 0.16em; color: var(--sw-dim); }
-.np-read b { font-weight: 400; font-size: 13px; white-space: nowrap; }
+.np-read b { font-weight: 400; font-size: 12.5px; white-space: nowrap; }
 
+.np-aid { display: flex; gap: 9px; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--sw-line-soft); }
+.np-aid-box { position: relative; flex: none; width: 76px; height: 76px; border: 1px solid #4fa9ab; background:
+  linear-gradient(#2c6b6e, #2c6b6e) 50% 0 / 1px 100% no-repeat, linear-gradient(#2c6b6e, #2c6b6e) 0 50% / 100% 1px no-repeat, rgba(4, 6, 7, 0.6); }
+.np-aid-box::after { content: ''; position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -8px 0 0 -8px; border: 1px solid #73dddd; border-radius: 50%; }
+.np-aid-dot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: #f0c75a; box-shadow: 0 0 6px #f0c75a; }
+.np-aid-text { font-size: 12px; color: var(--sw-dim); line-height: 1.35; }
+.np-root, .np-root * { -webkit-tap-highlight-color: transparent; }
+.np-bar, .np-card, .np-strip, .np-pads { user-select: none; -webkit-user-select: none; }
 .np-guide { display: flex; flex-direction: column; gap: 3px; }
 .np-guide .np-btn { width: 100%; }
 .np-note { font-size: 11.5px; color: var(--sw-dim); background: rgba(4, 6, 7, 0.7); padding: 2px 6px; }
@@ -113,6 +121,7 @@ body.np-touch .np-pads { position: absolute; left: 0; right: 0; bottom: 152px; d
   body.np-touch .np-card { width: 300px; padding: 5px 8px 6px; }
   body.np-touch .np-objs li:not(.next) { display: none; }
   body.np-touch .np-hint { font-size: 12px; margin-bottom: 3px; }
+  .np-aid-box { width: 56px; height: 56px; } .np-aid { margin-top: 4px; padding-top: 4px; }
   body.np-touch .fl-console { transform: translateX(-50%) scale(0.62); bottom: 66px; }
   body.np-touch .np-strip { grid-template-columns: repeat(14, 1fr); }
   body.np-touch .np-guide { left: auto; right: 6px; width: 250px; bottom: auto; top: 36px !important; flex-direction: column; }

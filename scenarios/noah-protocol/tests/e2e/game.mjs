@@ -1,4 +1,4 @@
-// The Noah Protocol (private demo): browser check of the single-file Lift Operations console in real Chrome.
+// The Noah Protocol (unofficial fan game): browser check of the single-file Lift Operations console in real Chrome.
 //   node scenarios/noah-protocol/tools/bundle.mjs
 //   PW=<node_modules folder holding playwright or playwright-core> node scenarios/noah-protocol/tests/e2e/game.mjs [game.html]
 //   (in the container: PW=/opt/node-tools/node_modules; GAME_CHROME=<path> to use another Chrome binary)
@@ -44,7 +44,7 @@ ok(await p.evaluate(() => document.fonts.check('16px Oxanium') && document.fonts
 // theme words and fiction notes
 const text = await p.evaluate(() => document.body.innerText);
 ok(await p.$eval('.np-root', n => n.dataset.kitTheme) === 'exuno-archive', 'Ex Uno archive theme applied');
-ok(/PRIVATE DEMO, NOT AN OFFICIAL EX UNO RELEASE/.test(text) && /CONFIDENTIAL \/\/ EX-NP/.test(text), 'classification bar visible');
+ok(/FAN-MADE DEMO, NOT AN OFFICIAL EX UNO RELEASE/.test(text) && /CONFIDENTIAL \/\/ EX-NP/.test(text), 'classification bar visible');
 ok(/NOAH PROTOCOL \/\/ LIFT OPERATIONS/.test(text) && /UN Joint Space Command/i.test(text), 'title and command words present');
 const foot = await p.$eval('.np-foot', n => ({ vis: n.getBoundingClientRect().height > 0, text: n.innerText }));
 ok(foot.vis && /stub/i.test(foot.text) && /demo defaults/i.test(foot.text) && /GEM drive is fiction/i.test(foot.text), 'fiction strip visible: stub windows, demo defaults, GEM fiction');
