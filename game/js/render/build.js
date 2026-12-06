@@ -282,11 +282,11 @@ void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = nor
 const PLUME_FRAG = `precision highp float; uniform vec3 uColour; uniform float uPower; uniform float uTime; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
 void main(){
   float along = vUv.y;                                   // 0 at the nozzle, 1 at the tip
-  float facing = pow(abs(dot(normalize(vN), normalize(vV))), 1.6);
+  float facing = pow(clamp(abs(dot(normalize(vN + vec3(0.0, 0.0, 1e-5)), normalize(vV + vec3(0.0, 0.0, 1e-5)))), 1e-4, 1.0), 1.6);
   float diamonds = 0.75 + 0.25 * sin(along * 26.0 - uTime * 30.0);
   float flick = 0.9 + 0.1 * sin(uTime * 61.0 + along * 9.0);
-  float a = pow(1.0 - along, 1.7) * facing * diamonds * flick * uPower;
-  vec3 col = mix(uColour, vec3(1.0), pow(1.0 - along, 5.0) * 0.8);
+  float a = pow(max(1.0 - along, 1e-4), 1.7) * facing * diamonds * flick * uPower;
+  vec3 col = mix(uColour, vec3(1.0), pow(max(1.0 - along, 1e-4), 5.0) * 0.8);
   gl_FragColor = vec4(col * a * 2.2, 1.0);
 }`;
 /** A cone of drive light along +Z from the origin. Scale z with the throttle; set material.uniforms.uPower. */
