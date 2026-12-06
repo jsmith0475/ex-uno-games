@@ -242,6 +242,10 @@ export class View {
         const e = mission.world.byId(ev.id), v = e ? e.vel : [0, 0, 0], big = ev.kind === 'lifter';
         this.explode(ev.pos, v, big || (e && e.spec.radius > 60));
         this.shake = big ? 0.6 : 1;
+      } else if (ev.type === 'bump') {
+        const e = mission.world.byId(ev.id), v = e ? e.vel : [0, 0, 0];
+        this.spark(ev.pos, v, 16, ORANGE, 46, 0.9); this.flash(ev.pos, v, 54, 0.26, ORANGE);
+        if (e && e === mission.player) this.shake = Math.min(1.1, 0.4 + (ev.vc || 0) / 120);
       } else if (ev.type === 'breakoff') {
         const e = mission.world.byId(ev.id);
         if (e) { this.flash(e.pos, e.vel, 90, 0.7, ORANGE); this.spark(e.pos, e.vel, 120, new THREE.Color(1, 0.6, 0.2), 50, 2.5); this.debris(e.pos, e.vel, 8, 30, 1.4, 6); }

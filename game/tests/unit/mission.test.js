@@ -6,7 +6,7 @@ import { Mission } from '../../js/sim/mission.js';
 import { MISSIONS, ACTS, newCampaign, storyFor, record, nextMission, introOf, daysLeft, load, save, SAVE_KEY } from '../../js/story/campaign.js';
 import { CAST } from '../../js/story/cast.js';
 import { ending } from '../../js/story/ending.js';
-import { dist } from '../../js/physics/vec.js';
+import { dist, norm, sub, addScaled } from '../../js/physics/vec.js';
 import { DT } from '../../js/sim/world.js';
 import { SPECS } from '../../js/sim/specs.js';
 import { R_EARTH } from '../../js/physics/earth.js';
@@ -54,6 +54,18 @@ for (const sc of MISSIONS) test(`flown by the crew: ${sc.n}. ${sc.title}`, () =>
   assert.ok(m.comms.length >= 4, 'the crew talk during the mission');
   const d = sc.debrief(m, r); assert.ok(d.title && d.text);
   assert.ok(len(m.carrier.pos) - R_EARTH > 200e3, 'the ship stayed in orbit');
+});
+
+test('a craft cannot pass through a solid body: the carrier is stopped at a station hull', () => {
+  const m = new Mission(byId('a1-the-order'), { seed: 7 });
+  const st = m.station, R = st.spec.radius;                 // the wheel station (radius 270)
+  const toward = norm(sub(st.pos, m.carrier.pos));
+  m.carrier.pos = addScaled(st.pos, toward, -(R + 400));     // start 400 m off the hull
+  m.carrier.vel = addScaled(st.vel, toward, 120);            // drive straight at the centre at 120 m/s
+  let minClear = Infinity;
+  for (let k = 0; k < 60 * 20; k++) { m.step(DT); minClear = Math.min(minClear, dist(m.carrier.pos, st.pos)); }
+  assert.ok(minClear > R - 80, `carrier passed into the station (closest ${minClear.toFixed(0)} m, hull radius ${R})`);
+  assert.ok((m.stats.bumped || 0) > 0, 'the hard contact was registered as a crash');
 });
 
 test('with nobody flying, no mission is won', () => {
