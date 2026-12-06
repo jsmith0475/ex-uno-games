@@ -15,11 +15,15 @@ and who was left. The Lift Operations console (`ui/`, `core/game.js`) is kept as
 | `desk/ui/desk-app.js`, `desk/css/desk.css`, `desk/index.html` | The page, phone first (Ex Uno archive theme over the screen kit) |
 | `desk/core/flight.js`, `desk/ui/flight-view.js` | The optional flying moment: relative-motion physics (pure), and its screen |
 | `desk/ui/tutorial.js` | The practice run: about five minutes, fixed cases, one coach instruction at a time |
+| `desk/core/epilogue.js` | The ending: `deskEpilogue(desk)` picks a tone from what the player did and writes three to six sentences |
+| `desk/core/history.js` | Past runs on this browser: pure helpers for the short history the briefing shows (at most 20) |
+| `desk/ui/sound.js` | Sound, synthesised with Web Audio: room tone, stamps, card alert, launch rumble, lost-lift chord, end sting |
 | `tools/bundle.mjs --page desk` (`npm run build:desk`) | One file: `.build/noah-protocol-desk/index.html`, opens from disk or on a phone |
 | `core/rendezvous_nbody.js`, `core/nbody_table.js` | The n-body window provider and its propagated table (made by `tools/make_nbody_table.mjs`) |
 | `tests/unit/desk_core.test.js` | Rules: seats from delta-v, finality, line order, expiry, checks, cards, overrun, a whole run, save/load |
 | `tests/unit/desk_flight.test.js` | The flying moment: CW against the integrated equations, burns and fuel, docking tolerances, scripted good and reckless approaches; when it is offered and what it changes |
 | `tests/unit/desk_followups.test.js` | Follow-ups: scheduled by the right choices, fire on their dates, survive save/load; the new case types; balance |
+| `tests/unit/desk_epilogue.test.js` | Endings: play styles give different tones; overrun and heavy losses; history add, cap and parse; sound cues and no Web Audio in Node |
 | `tests/e2e/desk.mjs` | Browser check, phone and desktop (`PW=<node_modules with playwright> node scenarios/noah-protocol/tests/e2e/desk.mjs`) |
 
 ## Where the physics is
@@ -97,6 +101,26 @@ The briefing offers a practice run first until one has been finished or skipped 
 player through approving, a record check that finds a forgery, a household, exposure, where seats come from, a lift
 leaving and a Navy card, then offers a real run. Practice cases do not expire, nothing arrives by itself, and nothing
 is saved.
+
+## Endings, past runs and sound
+
+The end report opens with an epilogue (`deskEpilogue` in `desk/core/epilogue.js`, pure). It reads the run and takes
+the first tone that fits: the overrun (the gate fell), the compromised (two or more marks on file), the hard sky
+(many of your people lost on lifts or dead aboard), the merciful one (far more approved than seats came for), the cold
+arithmetician (most people turned away), or the steady hand. Then it says what mattered most for that tone: seats
+filled or flown empty, people left in line, needs met or missed by name, households split, marks and favours, records
+checked or never checked, choices that came back, approaches flown. Thresholds are in `EP_RULES`, demo defaults.
+
+Each finished run (never practice) is added to a short history on this browser (`localStorage`
+`noah-protocol:desk:history:v1`, newest first, at most 20): date, seed, tone, saved of seats, needs met. The briefing
+shows it as Past runs, with Replay to start that seed again from 2 January.
+
+Sound is synthesised (Web Audio, no files) and quiet; it starts on the first tap, as phones require. The header's
+Sound button mutes it, remembered on this browser (`noah-protocol:desk:sound`). Muted, the audio context is
+suspended. Cues: a low room tone during a run; a different stamp for approve, deny and file; two tones when a card
+stops the clock; a rumble when a lift leaves with your people; a low minor chord when a lift is lost; one quiet note
+for other alerts in the log; a short sting at the end, darker for the overrun, compromised and hard-sky endings.
+Without Web Audio every call does nothing.
 
 ## Controls
 
