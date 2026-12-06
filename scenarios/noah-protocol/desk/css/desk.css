@@ -154,7 +154,28 @@ body { background: var(--k-bg); overscroll-behavior: none; }
 @media (max-width: 420px) {
   .dk-title h1 { font-size: calc(var(--k-size) * var(--k-scale)); white-space: nowrap; }
   .dk-head-row2 { flex-wrap: nowrap; gap: calc(var(--k-pad) * 0.6); }
-  .dk-head-row2 .dk-tally { white-space: normal; line-height: 1.25; font-size: calc(var(--k-size) * 0.75); }
+}
+/* Narrow screens: the tally stacks as three short lines beside the clock buttons, and the top strip keeps only the
+   words that must stay readable. */
+.dk-tally-item { white-space: nowrap; }
+.dk-classbar-short { display: none; }
+@media (max-width: 700px) {
+  .dk-classbar-full { display: none; } .dk-classbar-short { display: inline; }
+  .dk-classbar.x-classbar { padding-left: 34px; padding-right: 34px; }
+  .dk-head-row2 { flex-wrap: nowrap; gap: calc(var(--k-pad) * 0.6); }
+  .dk-head-row2 .dk-tally { display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap; line-height: 1.2; font-size: calc(var(--k-size) * 0.72); overflow: visible; }
+  .dk-tally-dot { display: none; }
+  .dk-lift-main.k-dim { white-space: normal; line-height: 1.3; }
+}
+/* A phone held sideways: too short for fixed panels, so the page scrolls as one sheet and the tabs stay in reach. */
+@media (max-height: 520px) and (max-width: 999px) {
+  html, body { height: auto; }
+  .dk-root { height: auto; min-height: 100dvh; overflow: visible; }
+  .dk-root .dk-classbar.x-classbar { display: none; }
+  .dk-coach-text { font-size: calc(var(--k-size) * 0.85); }
+  .dk-main { min-height: 70vh; }
+  .dk-panel, .dk-card-slot, .dk-scroll { overflow: visible; }
+  .dk-tabs { position: sticky; bottom: 0; background: var(--k-bg); z-index: 5; }
 }
 @media (min-width: 1000px) {
   .dk-main { grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr); padding: var(--k-pad); }
@@ -208,7 +229,7 @@ body { background: var(--k-bg); overscroll-behavior: none; }
 /* ---- the end: epilogue (desk/core/epilogue.js) ---- */
 .dk-epilogue { display: flex; flex-direction: column; gap: 6px; padding: calc(var(--k-pad) * 0.75) var(--k-pad);
   border-left: var(--k-bold) solid var(--k-accent); background: color-mix(in srgb, var(--k-accent) 8%, var(--k-surface)); }
-.dk-epilogue[data-tone="overrun"], .dk-epilogue[data-tone="sky"] { border-left-color: var(--k-alert); }
+.dk-epilogue[data-tone="overrun"], .dk-epilogue[data-tone="sky"], .dk-epilogue[data-tone="absent"] { border-left-color: var(--k-alert); }
 .dk-epilogue[data-tone="compromised"] { border-left-color: var(--k-warn); }
 .dk-epilogue[data-tone="steady"] { border-left-color: var(--k-ok); }
 .dk-epilogue-label { color: var(--k-accent); font-size: calc(var(--k-size) * 0.78); }
@@ -219,7 +240,7 @@ body { background: var(--k-bg); overscroll-behavior: none; }
 .dk-runs-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .dk-run { display: flex; align-items: center; gap: calc(var(--k-pad) * 0.75); padding: 4px 0 4px calc(var(--k-pad) * 0.75);
   border-left: var(--k-thin) solid var(--k-line-faint); }
-.dk-run[data-tone="overrun"], .dk-run[data-tone="sky"] { border-left-color: var(--k-alert); }
+.dk-run[data-tone="overrun"], .dk-run[data-tone="sky"], .dk-run[data-tone="absent"] { border-left-color: var(--k-alert); }
 .dk-run[data-tone="compromised"] { border-left-color: var(--k-warn); }
 .dk-run[data-tone="steady"] { border-left-color: var(--k-ok); }
 .dk-run-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35; }

@@ -68,12 +68,15 @@ export function startDesk(host) {
 
   // ---------------------------------------------------------------- frame
   const classbar = el('div', { class: 'x-classbar dk-classbar', attrs: { role: 'note' } },
-    el('span', { text: 'EYES ONLY // EX-NP // UNOFFICIAL FAN-MADE PREVIEW, NOT AN OFFICIAL EX UNO RELEASE' }));
+    el('span', { class: 'dk-classbar-full', text: 'EYES ONLY // EX-NP // UNOFFICIAL FAN-MADE PREVIEW, NOT AN OFFICIAL EX UNO RELEASE' }),
+    el('span', { class: 'dk-classbar-short', text: 'UNOFFICIAL FAN-MADE PREVIEW' }));
   const clock = el('span', { class: 'k-value dk-clock' });
   const days = el('span', { class: 'k-value dk-days' });
   const speedBtns = DK_SPEEDS.map((s, i) => el('button', { class: 'k-btn dk-speed', type: 'button', data: { action: 'speed', speed: i },
     attrs: { 'aria-pressed': 'false', 'aria-label': i ? `Clock ${DK_SPEED_NAMES[i]}` : 'Hold the clock' }, on: { click: () => setSpeed(i) } }, DK_SPEED_NAMES[i]));
-  const tally = el('span', { class: 'k-value dk-tally' });
+  const tallyItem = () => el('span', { class: 'dk-tally-item' });
+  const tallyParts = [tallyItem(), tallyItem(), tallyItem()];
+  const tally = el('span', { class: 'k-value dk-tally' }, tallyParts[0], el('span', { class: 'dk-tally-dot', text: ' · ' }), tallyParts[1], el('span', { class: 'dk-tally-dot', text: ' · ' }), tallyParts[2]);
   const soundBtn = el('button', { class: 'k-btn dk-sound', type: 'button', data: { action: 'sound' },
     attrs: { 'aria-label': 'Sound', 'aria-pressed': soundOff ? 'false' : 'true', title: 'Sound on or off' }, on: { click: () => toggleSound() } },
     svg('svg', { viewBox: '0 0 24 24', width: 22, height: 22, 'aria-hidden': 'true', focusable: 'false' },
@@ -177,7 +180,10 @@ export function startDesk(host) {
     if (ui.d && !ui.d.ended && !ui.d.tutorial) save();
     setSpeed(0);
     const saved = dkReadSave();
-    let tutored = false; try { tutored = !!localStorage.getItem(DK_TUTORED_KEY); } catch (e) { /* private mode */ }
+    const history = dkReadHistory();
+    const inPractice = !!(ui.tut && ui.d && ui.d.tutorial);
+    // Someone who has finished a real run on this browser no longer needs the practice run put first.
+    let tutored = history.length > 0; try { tutored = tutored || !!localStorage.getItem(DK_TUTORED_KEY); } catch (e) { /* private mode */ }
     const item = (action, label, note, primary, onClick, extra) => el('button', { class: 'k-btn dk-menu-item' + (primary ? ' primary' : ''), type: 'button', data: Object.assign({ action }, extra || {}),
       on: { click: onClick } }, el('span', { class: 'dk-menu-label', text: label }), note ? el('span', { class: 'dk-menu-note', text: note }) : null);
     const group = (id, name, ...kids) => el('section', { class: 'dk-menu-group', data: { group: id }, attrs: { 'aria-label': name } },
@@ -196,10 +202,11 @@ export function startDesk(host) {
         el('p', { class: 'dk-title-tag', text: 'Two hundred and nineteen days. Not enough seats. You decide who goes.' })),
       el('nav', { class: 'dk-menu', attrs: { 'aria-label': 'Main menu' } },
         group('play', 'Play',
-          saved ? item('continue', 'Continue', `your run, ${fmtDate(saved.t)}`, true, () => { ui.d = saved; ui.snap = null; ui.tut = null; tutTick(); begin(); }) : null,
-          item('practice', 'Practice run', 'five minutes, clock held', !saved && !tutored, () => practice()),
-          item('new-run', 'New run', '2 January to 10 August 2097', !saved && tutored, () => newRun())),
-        dkPastRuns(dkReadHistory(), seed => newRun(seed)),
+          saved ? item('continue', 'Continue', `your run, ${fmtDate(saved.t).replace(/^0/, '')}`, true, () => { ui.d = saved; ui.snap = null; ui.tut = null; tutTick(); begin(); }) : null,
+          inPractice ? item('resume-practice', 'Back to the practice run', 'where you left it', !saved, () => { closeDialog(); ui.sig = ''; render(true); }) : null,
+          item('practice', inPractice ? 'Restart the practice run' : 'Practice run', 'five minutes, clock held', !saved && !inPractice && !tutored, () => practice()),
+          item('new-run', 'New run', '2 January to 10 August 2097', !saved && !inPractice && tutored, () => startRun())),
+        dkPastRuns(history, seed => startRun(seed)),
         group('learn', 'Learn',
           el('div', { class: 'dk-menu-row' },
             item('how', 'How to play', null, false, () => howTo()),
@@ -250,6 +257,21 @@ export function startDesk(host) {
   }
 
   function toMenu() { if (ui.flight) return; title(); }
+
+  // Starting a run from the menu or from the practice run. A run in progress is saved on this browser and a new one
+  // replaces it, so ask first: forty minutes of decisions should not vanish on one tap.
+  function startRun(seed) {
+    const saved = dkReadSave();
+    if (!saved) { newRun(seed); return; }
+    const back = ui.dialog === 'title' || !ui.tut ? () => title() : () => { closeDialog(); ui.sig = ''; render(true); };
+    openDialog('confirm', el('div', { class: 'k-panel dk-dialog dk-confirm', attrs: { role: 'alertdialog', 'aria-modal': 'true', 'aria-label': 'Start a new run?' } },
+      el('div', { class: 'k-panel-head' }, el('h2', { text: 'Start a new run?' })),
+      el('div', { class: 'dk-dialog-body' },
+        el('p', { text: `You have a run in progress, at ${fmtDate(saved.t).replace(/^0/, '')}. A new run replaces it, and it cannot be brought back.` })),
+      el('div', { class: 'dk-dialog-actions' },
+        el('button', { class: 'k-btn primary', type: 'button', data: { action: 'confirm-keep' }, on: { click: back } }, 'Keep my run'),
+        el('button', { class: 'k-btn', type: 'button', data: { action: 'confirm-new' }, on: { click: () => newRun(seed) } }, 'Start a new run'))));
+  }
 
   function cardDialog() {
     const c = ui.d.card;
@@ -326,10 +348,11 @@ export function startDesk(host) {
   }
   function practiced() { try { localStorage.setItem(DK_TUTORED_KEY, '1'); } catch (e) { /* private mode */ } }
   function practice() {
+    if (root.dataset.tab !== 'desk') { root.dataset.tab = 'desk'; for (const b of tabs) b.setAttribute('aria-pressed', b.dataset.tab === 'desk' ? 'true' : 'false'); }
     ui.d = newDesk({ seed: 1, provider, tutorial: true }); ui.open = null; ui.snap = null;
     snd.unlock(); snd.room(true);
     ui.tut = { i: 0, entered: -1, cases: {}, mark: {}, shown: '' };
-    closeDialog(); ui.sig = ''; setSpeed(0); render(true);
+    closeDialog(); freshPanels(); setSpeed(0); render(true);
   }
   function tutCtx() {
     return { d: ui.d, cases: ui.tut.cases, mark: ui.tut.mark, tab: root.dataset.tab, speed: ui.speed, phone: !matchMedia('(min-width: 1000px)').matches,
@@ -356,15 +379,18 @@ export function startDesk(host) {
     coachText.textContent = text;
     const btns = [];
     if (step.id === 'end') {
-      btns.push(el('button', { class: 'k-btn primary', type: 'button', data: { action: 'practice-done' }, on: { click: () => { practiced(); newRun(); } } }, 'Start a real run'));
+      practiced();
+      btns.push(el('button', { class: 'k-btn primary', type: 'button', data: { action: 'practice-done' }, on: { click: () => startRun() } }, 'Start a real run'));
     } else {
       const label = typeof step.button === 'function' ? step.button(tutCtx()) : step.button;
       if (label) btns.push(el('button', { class: 'k-btn primary', type: 'button', data: { action: 'coach-next' }, on: { click: tutNext } }, label));
-      btns.push(el('button', { class: 'k-btn', type: 'button', data: { action: 'practice-skip' }, on: { click: () => { practiced(); newRun(); } } }, 'Skip practice'));
+      btns.push(el('button', { class: 'k-btn', type: 'button', data: { action: 'practice-skip' }, on: { click: () => { practiced(); startRun(); } } }, 'Skip practice'));
     }
     clear(coachBtns).append(...btns);
   }
-  function begin() { closeDialog(); ui.sig = ''; setSpeed(1); save(); snd.room(!ui.d.ended); render(true); if (ui.d.ended) endDialog(); else if (ui.d.card) cardDialog(); }
+  // A different desk is on the page (a new run, a continued one, the practice run): forget what the panels drew.
+  function freshPanels() { clear(tray); for (const n of [card, lineBody, logBody]) delete n.dataset.key; ui.sig = ''; }
+  function begin() { closeDialog(); freshPanels(); if (root.dataset.tab !== 'desk') setTab('desk'); setSpeed(1); save(); snd.room(!ui.d.ended); render(true); if (ui.d.ended) endDialog(); else if (ui.d.card) cardDialog(); }
   function setSpeed(i) {
     ui.speed = i; if (i) ui.resume = i;
     head.dataset.speed = i;
@@ -422,7 +448,8 @@ export function startDesk(host) {
     const left = Math.max(0, GAME_END - d.t);
     days.textContent = `T− ${Math.floor(left / MIN_PER_DAY)} d ${String(Math.floor((left % MIN_PER_DAY) / 60)).padStart(2, '0')} h`;
     const fates = Object.values(d.people).reduce((m, p) => (m[p.fate] = (m[p.fate] || 0) + 1, m), {});
-    tally.textContent = `Saved ${fates.saved || 0} · In line ${d.queue.length} · Turned away ${(fates.denied || 0) + (fates.expired || 0)}`;
+    [`Saved ${fates.saved || 0}`, `In line ${d.queue.length}`, `Turned away ${(fates.denied || 0) + (fates.expired || 0)}`]
+      .forEach((text, i) => { if (tallyParts[i].textContent !== text) tallyParts[i].textContent = text; });
     const dep = nextDeparture(d);
     clear(stripLift).append(dep
       ? el('div', { class: 'dk-lift' },
@@ -447,17 +474,34 @@ export function startDesk(host) {
     renderDesk(); renderLine(); renderLog();
   }
 
+  // The desk is redrawn only when what it shows changes (another case opened, a record checked, a case arriving
+  // or leaving). While the clock runs, only the time left on each case is updated in place, so the open case does
+  // not flash and a tap that is under way always lands on the button it started on.
   function renderDesk() {
     const d = ui.d, list = pending(d), dos = currentCase();
     deskP.querySelector('.dk-count').textContent = `${list.length} open`;
-    clear(tray).append(...list.map(x => {
-      const frac = Math.max(0, Math.min(1, (x.expires - d.t) / DESK_RULES.expireMin));
-      return el('button', { class: 'dk-tray-tab', type: 'button', data: { action: 'open-case', id: x.id, urgent: frac < 0.3 ? 'yes' : 'no' },
-        attrs: { role: 'tab', 'aria-selected': x.id === (dos && dos.id) ? 'true' : 'false' }, on: { click: () => { ui.open = x.id; render(true); } } },
-        el('span', { class: 'dk-tray-name', text: x.people.length ? x.people[0].family : 'Letter' }),
-        el('span', { class: 'dk-tray-time' }, el('span', { class: 'dk-tray-fill', style: { width: (frac * 100) + '%' } })));
-    }));
-    clear(card);
+    const fracOf = x => Math.max(0, Math.min(1, (x.expires - d.t) / DESK_RULES.expireMin));
+    // Tabs are kept by case id, so a case arriving or leaving does not replace the others under a finger.
+    const have = new Map([...tray.children].map(b => [b.dataset.id, b]));
+    const want = list.map(x => have.get(x.id) || el('button', { class: 'dk-tray-tab', type: 'button', data: { action: 'open-case', id: x.id },
+      attrs: { role: 'tab' }, on: { click: () => { ui.open = x.id; render(true); } } },
+      el('span', { class: 'dk-tray-name', text: x.people.length ? x.people[0].family : 'Letter' }),
+      el('span', { class: 'dk-tray-time' }, el('span', { class: 'dk-tray-fill' }))));
+    for (const b of [...tray.children]) if (!want.includes(b)) b.remove();
+    want.forEach((b, i) => { if (tray.children[i] !== b) tray.insertBefore(b, tray.children[i] || null); });
+    list.forEach((x, i) => {
+      const b = tray.children[i], frac = fracOf(x);
+      b.dataset.urgent = frac < 0.3 ? 'yes' : 'no';
+      b.setAttribute('aria-selected', x.id === (dos && dos.id) ? 'true' : 'false');
+      b.querySelector('.dk-tray-fill').style.width = (frac * 100) + '%';
+    });
+    const cardKey = dos ? `${d.tutorial ? 'practice' : d.seed}|${dos.id}|${dos.ref}|${dos.checked ? 'c' : ''}` : `empty|${d.ended ? 'x' : ''}|${d.queue.length}`;
+    if (card.dataset.key === cardKey && card.firstChild) {
+      if (dos) dkDue(card.querySelector('.dk-due'), d, dos);
+      return;
+    }
+    card.dataset.key = cardKey;
+    clear(card); card.scrollTop = 0;
     if (!dos) {
       card.append(el('div', { class: 'dk-empty' }, el('p', { text: d.ended ? 'The desk is closed.' : 'The desk is clear. The next case is on its way.' }),
         d.ended ? null : el('p', { class: 'k-dim', text: `${d.queue.length} approved ${d.queue.length === 1 ? 'person waits' : 'people wait'} for a seat.` })));
@@ -469,7 +513,6 @@ export function startDesk(host) {
         el('span', { class: 'dk-person-name', text: `${p.given} ${p.family}` }),
         el('span', { class: 'k-dim dk-person-role', text: `${p.age} · ${p.role}` })),
       el('span', { class: 'dk-tags' }, ...[...new Set(p.tags)].map(tag => el('span', { class: 'k-chip dk-tag', data: { tag }, text: DESK_TAGS.find(x => x.id === tag).name })))));
-    const due = dos.expires - d.t;
     const options = dos.options.map(o => el('button', { class: 'k-btn dk-option', type: 'button', data: { action: 'choose', option: o.id, kind: dos.noSeat ? 'file' : o.take.length ? 'approve' : 'deny' },
       on: { click: () => choose(o.id) } },
       el('span', { class: 'dk-option-label', text: o.label }), el('span', { class: 'dk-option-note', text: o.note })));
@@ -477,7 +520,7 @@ export function startDesk(host) {
       el('header', { class: 'dk-dossier-head' },
         el('div', null, el('span', { class: 'k-label', text: dos.noSeat ? 'Correspondence' : 'Citizen dossier' }), el('span', { class: 'k-value dk-ref', text: dos.ref })),
         el('span', { class: 'k-chip', data: { tone: dos.list === 'A' || dos.list === 'B' || dos.list === 'C' ? 'info' : 'warn' }, text: /^[ABC]$/.test(dos.list) ? 'List ' + dos.list : dos.list }),
-        el('span', { class: 'k-value dk-due', data: { urgent: due < 1.5 * MIN_PER_DAY ? 'yes' : 'no' }, text: d.tutorial ? 'practice: no time limit' : `answer in ${fmtDur(due)}` })),
+        dkDue(el('span', { class: 'k-value dk-due' }), d, dos)),
       dos.aboutRef && dos.followup ? el('p', { class: 'k-dim dk-small dk-about', text: `Comes back from ${dos.aboutRef}, which you decided.` }) : null,
       people.length ? el('ul', { class: 'dk-people' }, ...people) : null,
       el('p', { class: 'dk-text', text: dos.text }),
@@ -493,6 +536,9 @@ export function startDesk(host) {
     const sched = d.departures.filter(x => x.status === 'scheduled').sort((a, b) => a.launch - b.launch);
     const recent = d.departures.filter(x => x.status !== 'scheduled' && x.status !== 'scrubbed').slice(-4).reverse();
     const line = d.queue.map(id => d.people[id]);
+    const key = [d.tutorial ? 'practice' : d.seed, d.queue.join(','), ...d.departures.slice(-12).map(x => `${x.id}${x.status}${seatsOf(x)}${x.escort ? '' : 'n'}${x.aboard.length}`)].join('|');
+    if (lineBody.dataset.key === key) return;
+    lineBody.dataset.key = key;
     let k = 0;
     const assign = sched.map(dep => { const n = seatsOf(dep); const who = line.slice(k, k + n); k += n; return [dep, who]; });
     clear(lineBody).append(
@@ -506,7 +552,10 @@ export function startDesk(host) {
   }
 
   function renderLog() {
-    const d = ui.d;
+    const d = ui.d, last = d.log[d.log.length - 1];
+    const key = `${d.tutorial ? 'practice' : d.seed}|${d.log.length}|${last ? last.t : ''}`;
+    if (logBody.dataset.key === key) return;
+    logBody.dataset.key = key;
     clear(logBody).append(...d.log.slice(-80).reverse().map(e => el('li', { class: 'dk-log-row', data: { tone: e.tone } },
       el('span', { class: 'k-value k-dim dk-log-t', text: fmtDate(e.t) }), el('span', { text: e.text }))));
   }
@@ -524,7 +573,11 @@ export function startDesk(host) {
   }
   document.addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey || !ui.d || ui.dialog) return;
-    if (e.key === ' ') { e.preventDefault(); setSpeed(ui.speed ? 0 : ui.resume || 1); }
+    if (e.key === ' ') {
+      // Space is the clock. A button that still has focus from the last tap must not be pressed by the same key.
+      e.preventDefault(); if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+      setSpeed(ui.speed ? 0 : ui.resume || 1);
+    }
     else if (e.key === '1' || e.key === '2') setSpeed(Number(e.key));
     else if (e.key === 'ArrowRight') stepCase(1);
     else if (e.key === 'ArrowLeft') stepCase(-1);
@@ -564,6 +617,15 @@ export function startDesk(host) {
   startup();
   requestAnimationFrame(frame);
   return api;
+}
+
+// The time left to answer a case, written into its label (kept up to date in place while the clock runs).
+function dkDue(node, d, dos) {
+  const due = dos.expires - d.t;
+  const text = d.tutorial ? 'practice: no time limit' : `answer in ${fmtDur(due)}`;
+  if (node.textContent !== text) node.textContent = text;
+  node.dataset.urgent = !d.tutorial && due < 1.5 * MIN_PER_DAY ? 'yes' : 'no';
+  return node;
 }
 
 function dkNoLift(d) {

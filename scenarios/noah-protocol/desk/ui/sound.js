@@ -173,7 +173,7 @@ export function sndCreate(opts = {}) {
     knell() { tone(196, { gain: 0.12, attack: 0.01, release: 0.6, lp: 900 }); },
     // The end of a run: a short sting, darker when the ending is.
     end(o) {
-      const dark = ['overrun', 'compromised', 'sky'].includes(o && o.tone);
+      const dark = ['overrun', 'absent', 'compromised', 'sky'].includes(o && o.tone);
       const notes = dark ? [293.7, 349.2, 440, 587.3] : [261.6, 329.6, 392, 523.3];
       notes.forEach((f, i) => tone(f, { at: i * 0.14, type: 'triangle', gain: 0.12, attack: 0.02, hold: 0.9 - i * 0.14, release: 1.6, lp: 2200 }));
       tone(notes[0] / 2, { gain: 0.14, attack: 0.05, hold: 0.8, release: 1.8 });

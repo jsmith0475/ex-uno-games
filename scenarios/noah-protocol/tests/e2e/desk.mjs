@@ -1,4 +1,4 @@
-// The Noah Protocol (private demo): browser check of the single-file dossier desk.
+// The Noah Protocol: browser check of the single-file dossier desk.
 //   node scenarios/noah-protocol/tools/bundle.mjs --page desk
 //   PW=<node_modules folder holding playwright or playwright-core> node scenarios/noah-protocol/tests/e2e/desk.mjs [desk.html]
 //   (in the container: PW=/opt/node-tools/node_modules; DESK_CHROME=<path> to use another Chrome binary)
@@ -298,7 +298,9 @@ await ctx.close();
   await wp.reload(); await wp.waitForTimeout(400);
   ok((await st(wp)).dialog === 'title', "startup: once seen, What's New stays away and the game opens on the title menu");
   await wp.evaluate(() => localStorage.setItem('noah-protocol:whatsnew:v1', 'deeper-cases')); await wp.reload(); await wp.waitForTimeout(400);
-  ok((await st(wp)).dialog === 'whatsnew' && (await wp.$$('.dk-wn-entry.new')).length === 4 && /4 new since/.test(await wp.textContent('.dk-veil')), 'startup: a returning player sees what is new marked New');
+  const newer = await wp.evaluate(() => [...document.querySelectorAll('.dk-wn-entry')].findIndex(n => n.dataset.entry === 'deeper-cases'));
+  const veilText = await wp.textContent('.dk-veil');
+  ok((await st(wp)).dialog === 'whatsnew' && newer >= 4 && (await wp.$$('.dk-wn-entry.new')).length === newer && veilText.includes(newer + ' new since'), 'startup: a returning player sees what is new marked New');
   await W.ctx.close();
 }
 
@@ -340,6 +342,80 @@ await shot(D.p, 'desktop-2-flight');
 await D.p.keyboard.press('g'); await D.p.waitForTimeout(150);
 ok((await st(D.p)).dialog === null, 'desktop: G hands it to guidance');
 await D.ctx.close();
+
+// ------------------------------------------------------------ handling: a steady desk, the phone header, menus
+{
+  const H = await open({ width: 390, height: 844 }, 'seed=11');
+  await H.p.click('[data-action="new-run"]'); await H.p.waitForTimeout(200);
+  // While the clock runs the open case must stay the same element: no flash, and a tap in progress lands.
+  const steady = await H.p.evaluate(async () => {
+    const a = document.querySelector('.dk-dossier'), b = document.querySelector('[data-action="choose"]'), t = document.querySelector('.dk-tray-tab');
+    const due0 = document.querySelector('.dk-due').textContent, t0 = window.__desk.state().t;
+    await new Promise(r => setTimeout(r, 2600));
+    return { same: a === document.querySelector('.dk-dossier') && b === document.querySelector('[data-action="choose"]') && t === document.querySelector('.dk-tray-tab'),
+      ran: window.__desk.state().t > t0 + 200, due: due0 !== document.querySelector('.dk-due').textContent };
+  });
+  ok(steady.ran && steady.same, 'handling: the open case and its buttons are not redrawn while the clock runs');
+  ok(steady.due, 'handling: the time left on the case still counts down');
+  // A slow tap (finger down, the clock moves on, finger up) still decides the case.
+  const q0 = (await st(H.p)).queue;
+  const box = await H.p.$eval('[data-action="choose"][data-kind="approve"]', n => { n.scrollIntoView({ block: 'center' }); const r = n.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  await H.p.mouse.move(box.x, box.y); await H.p.mouse.down(); await H.p.waitForTimeout(1300); await H.p.mouse.up(); await H.p.waitForTimeout(150);
+  ok((await st(H.p)).queue > q0, 'handling: a slow tap on Approve still lands');
+  await H.p.evaluate(() => window.__desk.setSpeed(0));
+  // The phone header: every tally item on one line each, inside the screen; the top strip reads in full.
+  const head = await H.p.evaluate(() => {
+    const items = [...document.querySelectorAll('.dk-tally-item')].map(n => { const r = n.getBoundingClientRect(); return { h: r.height, right: r.right, left: r.left, text: n.textContent }; });
+    const bar = [...document.querySelectorAll('.dk-classbar span')].find(n => getComputedStyle(n).display !== 'none');
+    const br = bar.getBoundingClientRect(), pr = bar.parentElement.getBoundingClientRect();
+    return { items, lineH: parseFloat(getComputedStyle(document.querySelector('.dk-tally')).lineHeight) || 16, bar: bar.textContent, barFits: br.left >= pr.left && br.right <= pr.right && bar.parentElement.scrollWidth <= bar.parentElement.clientWidth + 1 };
+  });
+  ok(head.items.length === 3 && head.items.every(i => i.h < 22 && i.left >= 0 && i.right <= 390), 'handling: the phone tally is three unbroken items inside the screen');
+  ok(/UNOFFICIAL FAN-MADE PREVIEW/.test(head.bar) && head.barFits, 'handling: the top strip says "unofficial fan-made preview" in full on a phone');
+  // Space is the clock even when a button still has focus from the last tap.
+  await H.p.click('[data-action="speed"][data-speed="1"]');
+  await H.p.keyboard.press('Space');
+  ok((await st(H.p)).speed === 0, 'handling: Space holds the clock right after tapping a clock button');
+  // A run in progress is not thrown away by one tap on New run.
+  await H.p.click('[data-action="menu"]'); await H.p.waitForTimeout(150);
+  const tBefore = await H.p.evaluate(() => window.__desk.desk().t);
+  await H.p.click('[data-action="new-run"]'); await H.p.waitForTimeout(150);
+  ok((await st(H.p)).dialog === 'confirm', 'menu: New run with a run in progress asks first');
+  await H.p.click('[data-action="confirm-keep"]'); await H.p.waitForTimeout(150);
+  ok((await st(H.p)).dialog === 'title' && await vis(H.p, '[data-action="continue"]'), 'menu: Keep my run goes back to the menu with Continue');
+  await H.p.click('[data-action="continue"]'); await H.p.waitForTimeout(150);
+  ok(Math.abs((await st(H.p)).t - tBefore) < 400 && (await st(H.p)).queue > q0, 'menu: the kept run is the same run');
+  await H.p.click('[data-action="menu"]'); await H.p.click('[data-action="new-run"]'); await H.p.click('[data-action="confirm-new"]'); await H.p.waitForTimeout(200);
+  s = await st(H.p);
+  ok(s.dialog === null && s.queue === 0 && s.t < 3000, 'menu: Start a new run replaces it');
+  // The practice run: leaving for the menu and coming back; a real run opens on the Desk tab.
+  await H.p.click('[data-action="menu"]'); await H.p.click('[data-action="practice"]'); await H.p.waitForTimeout(150);
+  await H.p.click('[data-action="coach-next"]'); await H.p.waitForTimeout(150);
+  await H.p.click('[data-action="tab"][data-tab="line"]');
+  await H.p.click('[data-action="menu"]'); await H.p.waitForTimeout(150);
+  ok(await vis(H.p, '[data-action="resume-practice"]'), 'practice: the menu offers the way back to the practice run');
+  await H.p.click('[data-action="resume-practice"]'); await H.p.waitForTimeout(150);
+  s = await st(H.p);
+  ok(s.dialog === null && s.tut === 'approve' && s.pending === 1, 'practice: Back to the practice run returns to the same step');
+  await H.p.click('[data-action="practice-skip"]'); await H.p.waitForTimeout(150);
+  ok((await st(H.p)).dialog === 'confirm', 'practice: leaving for a real run asks before replacing a run in progress');
+  await H.p.click('[data-action="confirm-new"]'); await H.p.waitForTimeout(200);
+  ok(await H.p.evaluate(() => document.querySelector('.dk-root').dataset.tab) === 'desk' && await vis(H.p, '.dk-dossier'), 'handling: a new run opens on the Desk tab with its first case in view');
+  await H.ctx.close();
+
+  // A phone held sideways: the page scrolls as one sheet and the choices can be reached.
+  const L = await open({ width: 844, height: 390 }, 'seed=11');
+  await L.p.click('[data-action="new-run"]'); await L.p.waitForTimeout(200);
+  await L.p.evaluate(() => window.__desk.setSpeed(0));
+  const reach = await L.p.evaluate(() => {
+    const b = document.querySelector('[data-action="choose"]'); b.scrollIntoView({ block: 'center' });
+    const r = b.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return { tall: document.documentElement.scrollHeight > innerHeight, hit: !!top && (top === b || b.contains(top)), h: r.height };
+  });
+  ok(reach.tall && reach.hit && reach.h >= 40, 'handling: on a phone held sideways the page scrolls and the choices can be tapped');
+  await shot(L.p, 'phone-sideways');
+  await L.ctx.close();
+}
 
 await browser.close();
 ok(errs.length === 0, 'no page errors or console errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));

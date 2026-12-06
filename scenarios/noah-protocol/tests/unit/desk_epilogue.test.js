@@ -122,6 +122,24 @@ test('tone rules in order: overrun, compromised, sky, merciful, cold, steady', (
   assert.equal(epTone({ ...base, marks: 1 }), 'steady', 'one mark alone does not make the run compromised');
 });
 
+test('a desk nobody answered is the empty chair, not the steady hand', () => {
+  const d = newDesk({ seed: 3, provider: prov });
+  while (!d.ended) { if (d.card) answerCard(d, d.card.options[0].id); advance(d, prov, 720); }
+  const ep = deskEpilogue(d);
+  assert.equal(ep.tone, 'absent');
+  assert.equal(ep.label, EP_TONES.absent);
+  assert.ok(ep.facts.unanswered >= ep.facts.allCases * 0.9, 'nearly every case expired');
+  assert.match(ep.text, /found nobody there/);
+  assert.match(ep.text, /were turned away at the gate with no answer/);
+  assert.ok(ep.sentences.length >= 3 && ep.sentences.length <= EP_RULES.maxSentences);
+  // Answering most cases, either way, is never the empty chair.
+  const base = { reason: 'cataclysm', marks: 0, lost: 0, died: 0, saved: 100, stranded: 0, promised: 100, decided: 150, allCases: 130 };
+  assert.equal(epTone({ ...base, unanswered: 9 }), 'steady');
+  assert.equal(epTone({ ...base, unanswered: 64 }), 'steady');
+  assert.equal(epTone({ ...base, unanswered: 65 }), 'absent');
+  assert.equal(epTone({ ...base, unanswered: 65, reason: 'overrun' }), 'overrun');
+});
+
 test('the facts agree with the end report', () => {
   const d = run('kind'); const R = deskReport(d); const f = epFacts(d);
   assert.equal(f.saved, R.saved.length);

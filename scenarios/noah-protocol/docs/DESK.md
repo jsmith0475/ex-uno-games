@@ -1,6 +1,7 @@
-# The Noah Protocol: the dossier desk (private demo)
+# The Noah Protocol: the dossier desk
 
-PRIVATE. Same rules as README.md: nothing public, nothing pushed or hosted. Not an official Ex Uno release.
+Unofficial and fan-made, a work in progress; not an official Ex Uno release (see the repository README). The page is
+served from GitHub Pages at the address in the README, rebuilt from `main`.
 
 The game's core since 5 Dec 2026 (Jerry approved the turn): choosing people under a real clock. You are the review
 officer at Lift Site 01, Kourou, from 2 January 2097 to the Second Great Cataclysm on 10 August 2097. Cases the
@@ -105,7 +106,8 @@ is saved.
 ## Endings, past runs and sound
 
 The end report opens with an epilogue (`deskEpilogue` in `desk/core/epilogue.js`, pure). It reads the run and takes
-the first tone that fits: the overrun (the gate fell), the compromised (two or more marks on file), the hard sky
+the first tone that fits: the overrun (the gate fell), the empty chair (half or more of the cases were never
+answered), the compromised (two or more marks on file), the hard sky
 (many of your people lost on lifts or dead aboard), the merciful one (far more approved than seats came for), the cold
 arithmetician (most people turned away), or the steady hand. Then it says what mattered most for that tone: seats
 filled or flown empty, people left in line, needs met or missed by name, households split, marks and favours, records
@@ -138,5 +140,16 @@ follow-up delays, chances and effects are in `deskScheduleFollowups` and `DESK_F
 As in Starwright, the game opens on What's New when something is new to this browser (a first visit included), then
 on the title menu: Play (Continue, Practice run, New run), Past runs, Learn (How to play, The world of Ex Uno),
 Options (Sound) and About (About, What's New). The header's Menu button holds the clock, saves and returns to it.
+Opened from the practice run, the menu offers "Back to the practice run". A run in progress is never replaced on one
+tap: New run, Replay and leaving the practice run for a real one ask first ("Keep my run" or "Start a new run").
 Entries live in `desk/core/whatsnew.js`: add one at the top for every change a player will notice.
 `?whatsnew=0` keeps the list away (the browser checks use it), `?whatsnew=1` always shows it.
+
+## How the page draws
+
+The page redraws a panel only when what it shows changes. While the clock runs, the open case, its buttons and the
+case tabs stay the same elements and only the time left is rewritten, so nothing flashes and a tap that is under way
+lands on the button it started on (`renderDesk`, `renderLine` and `renderLog` in `desk-app.js` each keep a key of
+what they last drew). A new run always opens on the Desk tab. Under 700 px the header's tally stacks as three short
+lines and the top strip is shortened to "Unofficial fan-made preview". A phone held sideways (under 520 px tall) gets
+one scrolling sheet with the tab bar kept in reach instead of fixed panels.

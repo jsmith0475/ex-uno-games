@@ -6,6 +6,7 @@
 //
 // Tones, in the order they are tried (the first that fits wins):
 //   overrun      the town broke in before the Cataclysm
+//   absent       most of the cases that reached the desk were never answered at all
 //   compromised  two or more marks on the officer's file (favours, gold, a sister)
 //   sky          the sky took a heavy share: many of your people lost on lifts or dead aboard
 //   merciful     far more people approved than seats came for them
@@ -22,11 +23,14 @@ export const EP_RULES = Object.freeze({
   mercifulMin: 12,          // people approved who never got a seat, at least this many ...
   mercifulShare: 0.4,       // ... and at least this share of those saved
   coldShare: 0.4,           // under this share of decided people approved
+  absentShare: 0.5,         // at least this share of the cases expired unanswered (and at least absentMin of them)
+  absentMin: 10,
   maxSentences: 6,
 });
 
 export const EP_TONES = Object.freeze({
   overrun: 'The overrun',
+  absent: 'The empty chair',
   compromised: 'The compromised',
   sky: 'The hard sky',
   merciful: 'The merciful one',
@@ -53,6 +57,7 @@ export function epFacts(d) {
   return {
     reason: R.reason, date: R.date, daysLeft: Math.max(0, Math.ceil((GAME_END - R.date) / MIN_PER_DAY)),
     saved, seats: R.seatsFlown, lost, died, stranded, promised, turned, decided,
+    unanswered: d.dossiers.filter(x => x.status === 'expired' && !x.noSeat).length, allCases: d.dossiers.filter(x => !x.noSeat).length,
     emptySeats: Math.max(0, R.seatsFlown - saved - lost - died),
     needsMet: met.length, needsTotal: R.needs.length, missed: R.needs.filter(n => n.have < n.want).map(n => n.id),
     split: R.split, marks: d.corruption || 0, favours,
@@ -65,6 +70,7 @@ export function epFacts(d) {
 /** Which tone the run earned. */
 export function epTone(f) {
   if (f.reason === 'overrun') return 'overrun';
+  if (f.unanswered >= Math.max(EP_RULES.absentMin, (f.allCases || 0) * EP_RULES.absentShare)) return 'absent';
   if (f.marks >= EP_RULES.compromisedMarks) return 'compromised';
   if (f.lost + f.died >= Math.max(EP_RULES.skyMin, f.saved * EP_RULES.skyShare)) return 'sky';
   if (f.stranded >= Math.max(EP_RULES.mercifulMin, f.saved * EP_RULES.mercifulShare)) return 'merciful';
@@ -116,6 +122,10 @@ const EP_FACT = {
     if (f.forged) return f.forged === 1 ? 'Unchecked, one forged form got past you.' : `Unchecked, ${f.forged} forged forms got past you.`;
     return null;
   },
+  unanswered(f) {
+    if (!f.unanswered) return null;
+    return `Of the ${f.allCases} cases that came, ${f.unanswered} waited their five days and were turned away at the gate with no answer.`;
+  },
   cameBack(f) {
     if (!f.cameBack) return null;
     return f.cameBack === 1 ? 'One of your choices came back to you before the end.' : `Before the end, ${f.cameBack} of your choices came back to you.`;
@@ -130,6 +140,7 @@ const EP_FACT = {
 // The facts each tone reaches for first. Anything that has nothing to say is passed over.
 const EP_ORDER = {
   overrun: ['seats', 'stranded', 'losses', 'needs', 'marks'],
+  absent: ['unanswered', 'seats', 'needs', 'stranded'],
   compromised: ['marks', 'seats', 'needs', 'checks', 'losses'],
   sky: ['losses', 'seats', 'needs', 'flown', 'checks'],
   merciful: ['seats', 'stranded', 'split', 'needs', 'losses'],
@@ -140,6 +151,7 @@ const EP_ORDER = {
 function epOpen(f, tone) {
   switch (tone) {
     case 'overrun': return `The gate gave way on ${fmtDate(f.date)}, ${epPlural(f.daysLeft, 'day', 'days')} before the Cataclysm, and the desk closed with cases still on it.`;
+    case 'absent': return 'The cases came to your desk, and most of them found nobody there.';
     case 'compromised': return 'Some seats went to people who could pay for them, and the record says so.';
     case 'sky': return 'You did the work at the desk, and the sky took its share of it anyway.';
     case 'merciful': return 'You said yes more often than the sky could carry.';
@@ -150,6 +162,7 @@ function epOpen(f, tone) {
 function epClose(f, tone) {
   switch (tone) {
     case 'overrun': return f.saved ? 'The ones you got out are aboard, and everyone else is still in Kourou.' : 'Nobody you approved got out.';
+    case 'absent': return 'Not deciding was a decision too, and the gate made it for you.';
     case 'compromised': return 'The people you sold seats to are alive, and so are the questions.';
     case 'sky': return 'The losses were not your choice, but the names are still yours.';
     case 'merciful': return 'Every yes was kind when you said it.';
