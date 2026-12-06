@@ -1,0 +1,30 @@
+// What each craft can do. Every number here is invented for the game (a placeholder, not Ex Uno canon); the list
+// is repeated in docs/PLACEHOLDERS.md. Accelerations are m/s^2, rates are degrees per second.
+import { deg } from '../physics/vec.js';
+
+export const SPECS = {
+  // Your ship. 400 m carrier-transport: one big drive along the nose, weak thrusters every other way, slow to turn.
+  carrier: {
+    kind: 'carrier', length: 400, radius: 210, hull: 4000,
+    mainAcc: 5.0, rcsAcc: 0.6, maxRate: 10 * deg, angAcc: 5 * deg,
+    hangarMouth: [-40, 0, 20],            // ship frame (x right, y up, -z nose), metres
+    hangarApproach: [-320, 0, 20],
+  },
+  // 18 m interceptor: strong drive, thrusters every way, turns fast. Flies with or without flight assist.
+  interceptor: {
+    kind: 'interceptor', length: 18, radius: 9, hull: 100,
+    fwdAcc: 60, revAcc: 40, latAcc: 35, maxRate: 110 * deg, angAcc: 420 * deg,
+    maxSetSpeed: 1200, lateralSpeed: 60, regen: 3, regenDelay: 5,
+    gun: { speed: 1500, life: 2.0, rate: 8, damage: 3, spread: 0.004 },
+  },
+  // 40 m raider built from scrap: slower, tougher, a heavier slow gun.
+  raider: {
+    kind: 'raider', length: 40, radius: 20, hull: 300, breakOffAt: 0.3,
+    fwdAcc: 26, revAcc: 20, latAcc: 18, maxRate: 60 * deg, angAcc: 160 * deg,
+    gun: { speed: 900, life: 2.4, rate: 1.6, damage: 4, damageSmall: 7, spread: 0.02 },
+  },
+  // 120 m GEM lifter: flown by its own gravity drive along a set path; 800 people each.
+  lifter: { kind: 'lifter', length: 120, radius: 55, hull: 400, seats: 800 },
+  // Lift terminal: wheel station 520 m across.
+  station: { kind: 'station', length: 520, radius: 270, hull: 1e9 },
+};
