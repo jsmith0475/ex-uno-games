@@ -153,3 +153,13 @@ lands on the button it started on (`renderDesk`, `renderLine` and `renderLog` in
 what they last drew). A new run always opens on the Desk tab. Under 700 px the header's tally stacks as three short
 lines and the top strip is shortened to "Unofficial fan-made preview". A phone held sideways (under 520 px tall) gets
 one scrolling sheet with the tab bar kept in reach instead of fixed panels.
+
+## The demo tour
+
+The title menu's Demo tour (`desk/ui/demo.js`, also `?demo=1`) plays about a minute of the real desk by itself, in
+the manner of Starwright's demo tour: real state, not slides. It approves one case, checks the record of another and
+decides it, lets the clock run to a lift, then plays the rest of the run in about twenty seconds with a stand-in
+officer (`demoPick`: approve while fewer than eight wait in line, never for gold or favours) and ends on the real end
+report, marked as the demo's. Captions run in the strip the practice run uses. It runs on a throw-away desk in memory:
+the saved run, past runs and practice flag are never read or written, and stopping it drops the desk. `&fast=1` runs
+it eight times quicker for the browser check.

@@ -20,6 +20,8 @@
 export const WN_KEY = 'noah-protocol:whatsnew:v1';
 
 export const WN_RELEASES = [
+  { id: 'demo-tour', date: '2026-12-06', title: 'A demo tour',
+    text: 'New on the title menu: Demo tour. The desk plays itself for about a minute, from the first case to an ending, so you can see what the game is before you start. Nothing is saved while it runs.' },
   { id: 'steady-desk', date: '2026-12-06', title: 'A steadier desk, and a tidier phone screen',
     text: 'The open case no longer flickers while the clock runs, and a slow tap always lands. The phone header reads cleanly, a phone held sideways works, and New run asks before it replaces a run in progress. A desk left unanswered now gets the ending it earned.' },
   { id: 'title-menu', date: '2026-12-06', title: 'A title menu, and this list',
