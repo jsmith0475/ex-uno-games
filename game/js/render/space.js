@@ -6,6 +6,7 @@ import { R_EARTH, R_MOON } from '../physics/earth.js';
 import { glowTexture, rand } from './build.js';
 
 export const KM = 1e-3;
+const _qi = new THREE.Quaternion();
 const RE = R_EARTH * KM;
 
 function landTexture() {
@@ -39,9 +40,15 @@ void main(){ vObj = normalize(position); vec4 w = modelMatrix * vec4(position, 1
 
 const EARTH_FRAG = `
 precision highp float;
-uniform sampler2D uLand; uniform vec3 uSun; uniform vec3 uCenter; uniform float uTime; uniform float uIce; uniform float uLights;
+uniform sampler2D uLand; uniform vec3 uSun; uniform vec3 uSunObj; uniform vec3 uCenter; uniform float uTime; uniform float uIce; uniform float uLights;
 varying vec3 vObj; varying vec3 vWorld;
 ${NOISE}
+float cloudAt(vec3 p, float n2, float n3){
+  vec3 cp = p * 3.2 + vec3(uTime * 0.0016, 0.0, uTime * 0.0011);
+  float cw = fbm(cp + 1.7 * vec3(fbm(cp * 1.9), fbm(cp * 1.9 + 4.0), 0.0));
+  float fine = fbm(p * 95.0 + vec3(uTime * 0.004, 0.0, 0.0));
+  return smoothstep(0.50, 0.74, cw + (n2 - 0.5) * 0.25 + (fine - 0.5) * 0.12) * (0.75 + 0.25 * n3);
+}
 void main(){
   vec3 p = normalize(vObj);
   vec3 N = normalize(vWorld - uCenter);
@@ -74,20 +81,40 @@ void main(){
   float snow = clamp(frost * 1.25 + (n3 - 0.5) * 0.5 + ice, 0.0, 1.0);
   vec3 snowc = mix(vec3(0.50, 0.55, 0.62), vec3(0.74, 0.77, 0.82), n2 * 0.5 + n1 * 0.5);
   ground = mix(ground, snowc, smoothstep(0.35, 0.75, snow));
-  vec3 albedo = mix(sea, ground, land);
+  // close-up detail: from a low orbit a screen pixel is a few hundred metres of ground
+  // each layer of detail fades out before it gets smaller than a screen pixel, so the far ground does not sparkle
+  float px = length(fwidth(p));
+  float f4 = smoothstep(0.45, 0.12, px * 1100.0), f5 = smoothstep(0.45, 0.12, px * 5200.0), fr = smoothstep(0.45, 0.12, px * 420.0);
+  float n4 = mix(0.5, fbm(p * 1100.0 + 13.0), f4), n5 = mix(0.5, vnoise(p * 5200.0), f5);
+  float ridge = mix(0.5, 1.0 - abs(fbm(p * 420.0 + 21.0) - 0.5) * 2.0, fr);
+  ground *= 0.80 + 0.30 * n4 + 0.10 * n5;
+  ground = mix(ground, ground * 0.62, smoothstep(0.80, 0.97, ridge) * 0.7);
+  pack *= 0.90 + 0.14 * n4 + 0.06 * n5;
+  sea = mix(sea, pack, max(ice, floes * 0.8) * 0.0 + 0.0);
+  vec3 albedo = mix(sea * (1.0 - 0.0), ground, land);
+  albedo = mix(albedo, albedo * (0.9 + 0.2 * n4), max(ice, floes));
+  // relief: the land and the pack ice catch the light on their sunward slopes
+  float f3 = smoothstep(0.45, 0.12, px * 240.0), f2 = smoothstep(0.45, 0.12, px * 60.0);
+  float height = (n2 * 0.55 * f2 + n3 * 0.25 * f3 + ridge * 0.30 + n4 * 0.08) * max(land, ice * 0.35);
+  vec3 dpx = dFdx(vWorld), dpy = dFdy(vWorld);
+  float hx = dFdx(height), hy = dFdy(height);
+  vec3 r1 = cross(dpy, N), r2 = cross(N, dpx);
+  float det = dot(dpx, r1);
+  vec3 Nb = normalize(N - 7.0 * sign(det) * (hx * r1 + hy * r2) / max(abs(det), 1e-9));
+  Nb = normalize(mix(N, Nb, 0.75));
   float water = (1.0 - land) * (1.0 - max(ice, floes));
   // cloud
-  vec3 cp = p * 3.2 + vec3(uTime * 0.0016, 0.0, uTime * 0.0011);
-  float cw = fbm(cp + 1.7 * vec3(fbm(cp * 1.9), fbm(cp * 1.9 + 4.0), 0.0));
-  float cloud = smoothstep(0.50, 0.74, cw + (n2 - 0.5) * 0.25) * (0.75 + 0.25 * n3);
+  float cloud = cloudAt(p, n2, n3);
+  // the same cloud a little way toward the Sun: its shadow on the ground, and the lit side of the cloud tops
+  float cloudSun = cloudAt(normalize(p + uSunObj * 0.0035), n2, n3);
   // light
   float ndl = dot(N, uSun);
   float day = smoothstep(-0.10, 0.22, ndl);
-  float diff = max(ndl, 0.0);
+  float diff = max(dot(Nb, uSun), 0.0) * (1.0 - 0.55 * cloudSun * (1.0 - cloud));
   vec3 H = normalize(uSun + V);
   float spec = pow(max(dot(N, H), 0.0), 90.0) * water * (1.0 - cloud) * 1.6 + pow(max(dot(N, H), 0.0), 18.0) * max(ice, land * snow) * 0.10;
   vec3 col = albedo * (diff * 1.0 + 0.012) + vec3(1.0, 0.93, 0.80) * spec * day;
-  vec3 cloudc = vec3(0.86, 0.89, 0.94) * (diff * 1.0 + 0.02);
+  vec3 cloudc = vec3(0.90, 0.92, 0.96) * (max(ndl, 0.0) * (0.72 + 0.5 * clamp((cloud - cloudSun) * 2.5, -0.5, 0.56)) + 0.02);
   col = mix(col, cloudc, cloud * 0.9);
   // twilight band
   float tw = smoothstep(-0.12, 0.05, ndl) * smoothstep(0.30, 0.02, ndl);
@@ -150,7 +177,7 @@ export class Space {
     this.uCenter = new THREE.Vector3();
     const seg = quality === 'low' ? 96 : 256;
     this.earthMat = new THREE.ShaderMaterial({ vertexShader: EARTH_VERT, fragmentShader: EARTH_FRAG, defines: { OCT: oct },
-      uniforms: { uLand: { value: landTexture() }, uSun: { value: this.uSun }, uCenter: { value: this.uCenter }, uTime: { value: 0 },
+      uniforms: { uLand: { value: landTexture() }, uSun: { value: this.uSun }, uSunObj: { value: (this.uSunObj = new THREE.Vector3(1, 0, 0)) }, uCenter: { value: this.uCenter }, uTime: { value: 0 },
         uIce: { value: 0.62 }, uLights: { value: 1 } } });
     this.earth = new THREE.Mesh(new THREE.SphereGeometry(RE, seg, seg / 2), this.earthMat);
     this.earth.frustumCulled = false;
@@ -192,6 +219,15 @@ export class Space {
     this.sun = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: new THREE.Color(1, 0.96, 0.88).multiplyScalar(6), blending: THREE.AdditiveBlending,
       depthWrite: false, transparent: true, toneMapped: false }));
     this.scene.add(this.sun);
+    // a wide soft streak through the Sun, like a camera lens
+    const sc = document.createElement('canvas'); sc.width = 512; sc.height = 32; const sg2 = sc.getContext('2d');
+    const gr = sg2.createLinearGradient(0, 0, 512, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    sg2.fillStyle = gr; sg2.fillRect(0, 0, 512, 32);
+    const gv = sg2.createLinearGradient(0, 0, 0, 32); gv.addColorStop(0, 'rgba(0,0,0,1)'); gv.addColorStop(0.5, 'rgba(0,0,0,0)'); gv.addColorStop(1, 'rgba(0,0,0,1)');
+    sg2.fillStyle = gv; sg2.fillRect(0, 0, 512, 32);
+    this.streak = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(sc), color: new THREE.Color(0.7, 0.85, 1.0).multiplyScalar(1.2), blending: THREE.AdditiveBlending,
+      depthWrite: false, transparent: true, toneMapped: false }));
+    this.scene.add(this.streak);
     this.camera = new THREE.PerspectiveCamera(55, 1, 20, 1e7);
   }
 
@@ -213,10 +249,12 @@ export class Space {
     const sl = Math.hypot(sun[0], sun[1], sun[2]);
     this.uSun.set(sun[0] / sl, sun[1] / sl, sun[2] / sl);
     this.earthMat.uniforms.uTime.value = time;
+    this.uSunObj.copy(this.uSun).applyQuaternion(_qi.copy(this.earth.quaternion).invert());
     this.moon.position.set(moon[0] * KM, moon[1] * KM, moon[2] * KM);
     this.uMoonC.copy(this.moon.position);
     this.stars.position.copy(c.position);
     this.sun.position.copy(c.position).addScaledVector(this.uSun, 3e6);
     this.sun.scale.setScalar(3e6 * 0.16);
+    this.streak.position.copy(this.sun.position); this.streak.scale.set(3e6 * 1.5, 3e6 * 0.02, 1);
   }
 }

@@ -23,9 +23,11 @@ function tex(c, repeat = true, srgb = true) {
  * @param {{base:string, vary:number, seam:string, lights:string|null, lightChance:number, grime:number, seed:number, rust?:boolean}} o
  */
 export function platingTextures(o) {
-  const S = 512, r = rand(o.seed || 1);
-  const col = canvas(S, S), bump = canvas(S, S), glow = canvas(S, S);
-  const c = col.getContext('2d'), b = bump.getContext('2d'), g = glow.getContext('2d');
+  const S = 512, K = o.res || 2, r = rand(o.seed || 1);
+  const col = canvas(S * K, S * K), bump = canvas(S * K, S * K), glow = canvas(S * K, S * K), rough = canvas(S * K, S * K);
+  const c = col.getContext('2d'), b = bump.getContext('2d'), g = glow.getContext('2d'), q = rough.getContext('2d');
+  for (const x of [c, b, g, q]) x.scale(K, K);
+  q.fillStyle = '#c0c0c0'; q.fillRect(0, 0, S, S);
   const base = new THREE.Color(o.base);
   c.fillStyle = o.base; c.fillRect(0, 0, S, S);
   b.fillStyle = '#808080'; b.fillRect(0, 0, S, S);
@@ -43,6 +45,20 @@ export function platingTextures(o) {
     c.fillStyle = '#' + k.getHexString(); c.fillRect(x, y, w, h);
     c.strokeStyle = o.seam; c.globalAlpha = o.rust ? 0.9 : 0.45; c.lineWidth = 1.5; c.strokeRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5); c.globalAlpha = 1;
     b.strokeStyle = '#3a3a3a'; b.lineWidth = 2; b.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    // each plate has its own finish, so the Sun slides across the hull unevenly
+    const ro = Math.round(150 + r() * 90 - (r() < 0.1 ? 70 : 0));
+    q.fillStyle = `rgb(${ro},${ro},${ro})`; q.fillRect(x, y, w, h);
+    q.strokeStyle = '#f0f0f0'; q.lineWidth = 1.5; q.strokeRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5);
+    // worn edge: a thin light line on the upper and left side of the plate
+    if (!o.rust) { c.fillStyle = 'rgba(255,255,255,0.10)'; c.fillRect(x + 2, y + 2, w - 4, 0.6); c.fillRect(x + 2, y + 2, 0.6, h - 4); }
+    // rivets and a sub-seam on the larger plates
+    if (w > 40 && h > 24) {
+      c.fillStyle = 'rgba(0,0,0,0.35)'; b.fillStyle = '#9a9a9a';
+      for (let i = x + 5; i < x + w - 4; i += 6) { c.fillRect(i, y + 3.2, 0.9, 0.9); c.fillRect(i, y + h - 4.2, 0.9, 0.9); b.fillRect(i, y + 3.2, 1, 1); b.fillRect(i, y + h - 4.2, 1, 1); }
+      if (r() < 0.5) { const k = r() < 0.5; c.fillStyle = 'rgba(0,0,0,0.22)'; b.fillStyle = '#5a5a5a';
+        if (k) { const xx = x + w * (0.3 + r() * 0.4); c.fillRect(xx, y + 3, 0.7, h - 6); b.fillRect(xx, y + 3, 1, h - 6); }
+        else { const yy = y + h * (0.3 + r() * 0.4); c.fillRect(x + 3, yy, w - 6, 0.7); b.fillRect(x + 3, yy, w - 6, 1); } }
+    }
     const lift = 128 + Math.round((r() - 0.5) * 26);
     b.fillStyle = `rgb(${lift},${lift},${lift})`; b.fillRect(x + 2, y + 2, w - 4, h - 4);
     // small fittings
@@ -67,7 +83,9 @@ export function platingTextures(o) {
     gr.addColorStop(0, `rgba(${150 + r() * 60 | 0},${60 + r() * 40 | 0},20,${0.25 + r() * 0.3})`); gr.addColorStop(1, 'rgba(120,50,20,0)');
     c.fillStyle = gr; c.fillRect(x - rad, y - rad, rad * 2, rad * 2);
   }
-  return { map: tex(col), bumpMap: tex(bump, true, false), emissiveMap: o.lights ? tex(glow) : null };
+  // fine scratches in the finish
+  for (let i = 0; i < 500; i++) { q.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '60,60,60'},0.12)`; q.fillRect(r() * S, r() * S, 4 + r() * 40, 0.5); }
+  return { map: tex(col), bumpMap: tex(bump, true, false), roughnessMap: tex(rough, true, false), emissiveMap: o.lights ? tex(glow) : null };
 }
 
 /** A strip of lit windows (for rims and wheels): u runs round, v across. */
@@ -93,16 +111,16 @@ export function glowTexture(inner = 0.0, power = 2) {
 // ------------------------------------------------------------------------------------------ materials
 export function hullMaterial(o) {
   const t = platingTextures(o);
-  return new THREE.MeshStandardMaterial({ map: t.map, bumpMap: t.bumpMap, bumpScale: o.bump ?? 0.8,
+  return new THREE.MeshStandardMaterial({ map: t.map, bumpMap: t.bumpMap, bumpScale: o.bump ?? 0.8, roughnessMap: t.roughnessMap,
     emissiveMap: t.emissiveMap, emissive: t.emissiveMap ? new THREE.Color(0xffffff) : new THREE.Color(0),
-    emissiveIntensity: o.lightPower ?? 1.6, metalness: o.metal ?? 0.7, roughness: o.rough ?? 0.46, flatShading: true });
+    emissiveIntensity: o.lightPower ?? 1.6, metalness: o.metal ?? 0.7, roughness: (o.rough ?? 0.46) * 1.45 });
 }
 export function glowMaterial(colour, power = 2) {
   const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(colour).multiplyScalar(power), toneMapped: false });
   return m;
 }
 export function plainMaterial(colour, o = {}) {
-  return new THREE.MeshStandardMaterial({ color: colour, metalness: o.metal ?? 0.6, roughness: o.rough ?? 0.5, flatShading: o.flat ?? true,
+  return new THREE.MeshStandardMaterial({ color: colour, metalness: o.metal ?? 0.6, roughness: o.rough ?? 0.5,
     emissive: o.emissive ?? 0, emissiveIntensity: o.power ?? 1 });
 }
 
@@ -110,14 +128,14 @@ export function plainMaterial(colour, o = {}) {
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _p = new THREE.Vector3();
 
 export class Builder {
-  constructor(uvScale = 40) { this.parts = new Map(); this.uvScale = uvScale; }
+  constructor(uvScale = 40, crease = 0.72) { this.parts = new Map(); this.uvScale = uvScale; this.crease = crease; }
 
   /** Add any geometry under a material, placed at (x, y, z) with Euler rotation and scale. */
   add(mat, geo, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, keepUV = false) {
     let g = geo.index ? geo.toNonIndexed() : geo.clone();
     _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), _s.set(sx, sy, sz));
     g.applyMatrix4(_m);
-    g.computeVertexNormals();
+    creaseNormals(g, this.crease);
     if (!keepUV) boxUV(g, this.uvScale);
     if (!this.parts.has(mat)) this.parts.set(mat, []);
     this.parts.get(mat).push(g);
@@ -186,12 +204,53 @@ export class Builder {
 
 function profile(s) {
   const { z, w, h, y = 0, x = 0, cut = 0.35, top = 1, bottom = 1 } = s;
+  if (s.n) {
+    // a rounded section: n points round a squared-off ellipse (round = 2 is an ellipse, higher is boxier)
+    const e = 2 / (s.round || 3), out = [];
+    for (let k = 0; k < s.n; k++) {
+      const a = (k / s.n) * Math.PI * 2 - Math.PI / 2 + Math.PI / s.n, ca = Math.cos(a), sa = Math.sin(a);
+      const px = Math.sign(ca) * Math.pow(Math.abs(ca), e), py = Math.sign(sa) * Math.pow(Math.abs(sa), e);
+      out.push([x + w * px * (py > 0 ? top : bottom), y + h * py, z]);
+    }
+    return out;
+  }
   const cw = w * cut, ch = h * cut, wt = w * top, wb = w * bottom;
   // counter-clockwise seen from -Z (the nose), starting at the right side
   return [
     [x + w, y - h + ch, z], [x + w, y + h - ch, z], [x + wt - cw, y + h, z], [x - wt + cw, y + h, z],
     [x - w, y + h - ch, z], [x - w, y - h + ch, z], [x - wb + cw, y - h, z], [x + wb - cw, y - h, z],
   ];
+}
+
+/**
+ * Smooth normals across gentle bends and sharp ones across hard edges, for a geometry of separate triangles.
+ * `cosLimit` is the cosine of the largest angle that is still smoothed.
+ */
+export function creaseNormals(g, cosLimit = 0.72) {
+  const p = g.attributes.position, n = p.count, tri = n / 3;
+  const fn = new Float32Array(tri * 3), key = new Array(n), at = new Map();
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let t = 0; t < tri; t++) {
+    a.fromBufferAttribute(p, t * 3); b.fromBufferAttribute(p, t * 3 + 1); c.fromBufferAttribute(p, t * 3 + 2);
+    b.sub(a); c.sub(a); b.cross(c);                       // length = twice the area: big faces weigh more
+    fn[t * 3] = b.x; fn[t * 3 + 1] = b.y; fn[t * 3 + 2] = b.z;
+  }
+  for (let i = 0; i < n; i++) {
+    const k = Math.round(p.getX(i) * 500) + ',' + Math.round(p.getY(i) * 500) + ',' + Math.round(p.getZ(i) * 500);
+    key[i] = k; let l = at.get(k); if (!l) at.set(k, l = []); l.push((i / 3) | 0);
+  }
+  const out = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const t = (i / 3) | 0, x = fn[t * 3], y = fn[t * 3 + 1], z = fn[t * 3 + 2], l = Math.hypot(x, y, z) || 1;
+    let sx = 0, sy = 0, sz = 0;
+    for (const u of at.get(key[i])) {
+      const ux = fn[u * 3], uy = fn[u * 3 + 1], uz = fn[u * 3 + 2], ul = Math.hypot(ux, uy, uz) || 1;
+      if ((x * ux + y * uy + z * uz) / (l * ul) >= cosLimit) { sx += ux; sy += uy; sz += uz; }
+    }
+    const sl = Math.hypot(sx, sy, sz) || 1;
+    out[i * 3] = sx / sl; out[i * 3 + 1] = sy / sl; out[i * 3 + 2] = sz / sl;
+  }
+  g.setAttribute('normal', new THREE.BufferAttribute(out, 3));
 }
 
 /** Give a geometry box-projected texture coordinates: 1 texture repeat per `scale` metres. */
@@ -214,4 +273,43 @@ export function flare(texture, colour, size) {
     depthWrite: false, transparent: true, toneMapped: false }));
   s.scale.set(size, size, 1);
   return s;
+}
+
+
+// ------------------------------------------------------------------------------------------ drive plumes
+const PLUME_VERT = `varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`;
+const PLUME_FRAG = `precision highp float; uniform vec3 uColour; uniform float uPower; uniform float uTime; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+void main(){
+  float along = vUv.y;                                   // 0 at the nozzle, 1 at the tip
+  float facing = pow(abs(dot(normalize(vN), normalize(vV))), 1.6);
+  float diamonds = 0.75 + 0.25 * sin(along * 26.0 - uTime * 30.0);
+  float flick = 0.9 + 0.1 * sin(uTime * 61.0 + along * 9.0);
+  float a = pow(1.0 - along, 1.7) * facing * diamonds * flick * uPower;
+  vec3 col = mix(uColour, vec3(1.0), pow(1.0 - along, 5.0) * 0.8);
+  gl_FragColor = vec4(col * a * 2.2, 1.0);
+}`;
+/** A cone of drive light along +Z from the origin. Scale z with the throttle; set material.uniforms.uPower. */
+export function plume(colour, radius, length) {
+  const g = new THREE.CylinderGeometry(radius * 0.18, radius, length, 24, 10, true);
+  g.translate(0, length / 2, 0); g.rotateX(Math.PI / 2);
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: PLUME_VERT, fragmentShader: PLUME_FRAG,
+    uniforms: { uColour: { value: new THREE.Color(colour) }, uPower: { value: 1 }, uTime: { value: 0 } },
+    blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+  m.userData.noShadow = true;
+  return m;
+}
+
+/** Words painted on a see-through plate (ship names, numbers). Returns a mesh `width` metres wide facing +Z. */
+export function nameplate(text, width, colour = '#d8e2ea') {
+  const c = canvas(1024, 160), g = c.getContext('2d');
+  g.font = '600 110px "Helvetica Neue", Arial, sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'center';
+  g.fillStyle = colour; g.globalAlpha = 0.85;
+  const w = Math.min(980, g.measureText(text).width);
+  g.fillText(text, 512, 84, 980);
+  const t = tex(c, false);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(width, width * 160 / 1024),
+    new THREE.MeshStandardMaterial({ map: t, transparent: true, metalness: 0.2, roughness: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  m.userData.noShadow = true; m.userData.inkWidth = w / 1024 * width;
+  return m;
 }
