@@ -1,7 +1,9 @@
 // Sound, made entirely in the browser from oscillators and shaped noise: there are no sound files in the repository,
 // so nothing is lifted from anywhere. The aim is a fuller space soundscape than before: a low bed for open space,
 // a hull hum and an open comms channel under everything, a drive that changes with the craft and the throttle, and
-// weapons, impacts and explosions with weight. A short generated reverb gives it air.
+// weapons, impacts and explosions with weight. Over all of it runs a procedural music score — a slow chord
+// progression in A minor with a sparse melody that is hushed on the command deck and the menus and swells, quickens
+// and grows a driving bass as the danger rises. A short generated reverb gives everything air.
 //
 // Routing: every voice -> master -> a limiter (so layers never clip) -> the speakers. A reverb send on the
 // explosions, launches and comms gives a tail without smearing the dry sound. A meter on the master lets a test, or
@@ -78,7 +80,54 @@ export class Sound {
     voice(58.3, 0.5, 'sawtooth', 0).connect(this.dread); voice(87.3, 0.3, 'sawtooth', 7).connect(this.dread); voice(233.1, 0.1, 'sine', 0).connect(this.dread);
     const pulse = c.createOscillator(), pg = c.createGain(); pulse.frequency.value = 1.6; pg.gain.value = 0; this.pulse = pg; pulse.connect(pg); pg.connect(this.dread.gain); pulse.start();
 
+    // --- the music: a slow chord progression in A minor with a sparse melody, scheduled a beat ahead. It is always
+    // playing, very soft on the deck and the menus, and it fills out and quickens as the danger rises. All of it is
+    // built from the same oscillators as everything else; nothing is a recording.
+    this.music = c.createGain(); this.music.gain.value = 0; this.music.connect(this.master);
+    this._mi = 0.14; this._miTarget = 0.14; this._beat = 0; this._nextNote = c.currentTime + 0.3;
+    this._startScheduler();
+
     this.inFlight = false; this.setMood(0, true);
+  }
+
+  // ---------------------------------------------------------------------------------------- the music score
+  _startScheduler() { if (this._sched || !this.ctx) return; this._sched = setInterval(() => this._schedule(), 90); }
+  /** Look a little ahead on the audio clock and schedule any notes that fall due; ease the intensity toward its target. */
+  _schedule() {
+    if (!this.ctx) return;
+    const c = this.ctx, ahead = c.currentTime + 0.25;
+    this._mi += (this._miTarget - this._mi) * 0.05;                          // intensity drifts, so the music swells and settles
+    const mi = this._mi;
+    this.music.gain.setTargetAtTime(0.04 + mi * 0.1, c.currentTime, 0.4);    // the whole layer rises with the action
+    const spb = 60 / (52 + mi * 46);                                         // beats per minute climb from ~52 (calm) to ~98 (action)
+    let guard = 0;
+    while (this._nextNote < ahead && guard++ < 16) { this._beatHit(this._beat++, this._nextNote, mi, spb); this._nextNote += spb; }
+  }
+  /** One beat of the score. A four-bar loop i–VI–III–VII (Am–F–C–G): the chord on the downbeat, a melody that fills in
+   *  with intensity, and a bass that pulses and a pluck that drives only once the fight is on. */
+  _beatHit(beat, t, mi, spb) {
+    const prog = [
+      { pad: [220, 261.6, 329.6], bass: 110.0, mel: [329.6, 392.0, 440.0] }, // Am
+      { pad: [174.6, 220, 261.6], bass: 87.3, mel: [349.2, 440.0, 523.3] },  // F
+      { pad: [261.6, 329.6, 392], bass: 130.8, mel: [392.0, 523.3, 659.3] }, // C
+      { pad: [196.0, 246.9, 293.7], bass: 98.0, mel: [392.0, 493.9, 587.3] },// G
+    ];
+    const inBar = beat % 4, ch = prog[(beat >> 2) % 4];
+    if (inBar === 0) for (const f of ch.pad) this._note('sine', f, spb * 4.1, 0.03 + mi * 0.012, t, 0.5);
+    const playMel = mi < 0.55 ? inBar === 0 || inBar === 2 : true;
+    if (playMel) this._note('triangle', ch.mel[(beat >> 1) % ch.mel.length], spb * 1.6, 0.038 + mi * 0.045, t, 0.6);
+    if (mi > 0.45) this._note('sawtooth', ch.bass / 2, spb * 0.85, 0.05 * mi, t, 0.05);          // the action bass
+    if (mi > 0.62 && inBar !== 0) this._note('square', ch.bass, spb * 0.28, 0.025 * mi, t, 0);   // an off-beat pluck that drives
+  }
+  /** One soft musical note with a gentle attack and a long tail, optionally sent to the reverb. */
+  _note(type, f, dur, gain, when, verb = 0) {
+    if (!this.ctx || gain <= 0) return;
+    const c = this.ctx, o = c.createOscillator(), g = c.createGain(), atk = Math.min(0.08, dur * 0.25);
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, when); g.gain.exponentialRampToValueAtTime(gain, when + atk); g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+    o.connect(g); g.connect(this.music);
+    if (verb) { const s = c.createGain(); s.gain.value = verb; g.connect(s); s.connect(this.verb); }
+    o.start(when); o.stop(when + dur + 0.05);
   }
 
   // ---------------------------------------------------------------------------------------- beds
@@ -88,6 +137,7 @@ export class Sound {
   setMood(danger, quiet = false) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
+    this._miTarget = quiet ? 0.14 : 0.32 + danger * 0.58;                    // music: hushed on the deck, full and quick under attack
     this.pad.gain.setTargetAtTime(quiet ? 0.07 : 0.045, t, 1.5);
     this.dread.gain.setTargetAtTime(danger * 0.22, t, danger ? 0.8 : 2.5);
     this.pulse.gain.setTargetAtTime(danger * 0.08, t, 1);
@@ -112,8 +162,8 @@ export class Sound {
   calm() {
     if (!this.ctx) return; const t = this.ctx.currentTime; this.inFlight = false;
     this.drive.gain.setTargetAtTime(0, t, 0.3); this.whine.gain.setTargetAtTime(0, t, 0.3);
-    this.hull.gain.setTargetAtTime(0, t, 1.5); this.channel.gain.setTargetAtTime(0, t, 1.5);
-    this.setMood(0, true);
+    this.hull.gain.setTargetAtTime(0.012, t, 2);      // a faint ship hum stays under the menus and the command deck
+    this.setMood(0, true);                            // setMood keeps the space drone and a trace of the open channel
   }
 
   /** Loudness of what is leaving the speakers right now, 0 to about 1. */
