@@ -58,7 +58,7 @@ export class Mission {
     if (st && st.tumble) this.station.w = st.tumble.slice();
     this.station.q = this._frameQ(this.station);
     const start = sc.start || {};
-    this.carrier = w.add(makeEntity(SPECS.carrier, { name: story.ship || 'HRV Windward', ...this.at(this.station, { along: -(start.behind ?? 20e3), up: start.up || 0, across: start.across || 0 }) }));
+    this.carrier = w.add(makeEntity(SPECS.carrier, { name: story.ship || 'RSN Windward', ...this.at(this.station, { along: -(start.behind ?? 20e3), up: start.up || 0, across: start.across || 0 }) }));
     this.carrier.q = this._frameQ(this.carrier);
     this.carrier.ctl = { throttle: 0, helm: false, order: 'manual' };
     this.cfg = { ship: this.carrier.name, station: this.station.name, site: P.site || null, alarm: 0 };
@@ -119,7 +119,7 @@ export class Mission {
     return out;
   }
 
-  /** Put the captain straight at the controls of a craft that is already out (a lifter's flight deck): no launch rail. */
+  /** Put the captain straight at the controls of a craft that is already out (a drop-ship's flight deck): no launch rail. */
   pilot(spec, name, where) {
     const f = this.fighter = this.world.add(makeEntity(SPECS[spec], { name, ...where }));
     f.q = this._frameQ(f);

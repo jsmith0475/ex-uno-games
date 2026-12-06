@@ -121,7 +121,7 @@ for (const [id, test, what] of [
   ['a2-keel', 'r.success', 'the keel: three sections towed into the Ark Yard'],
   ['a2-first-ark', 'r.success', 'the first ark flies and the Windward stays with her'],
   ['a3-first-lift', 'r.success && r.saved === 2400 && r.landed', 'the first lift: 2,400 aboard and the interceptor landed'],
-  ['a3-the-long-way-up', 'r.success && r.saved === 840', 'the long way up: a lifter flown to the docking arm'],
+  ['a3-the-long-way-up', 'r.success && r.saved === 840', 'the long way up: a drop-ship flown to the docking arm'],
   ['a3-requisition', 'r.success', 'requisition: Marguerite read, defended and boarded'],
   ['a3-the-offer&flags=raidersAboard:true', 'r.success && r.out.haleDeal === "hull"', 'the offer: Hale is promised a hull'],
   ['a3-the-last-lift&flags=haleDeal:hull,cruiserAlly:true', 'r.success && r.saved > 0 && r.landed', 'the last lift, with Halcyon and Hale\'s ships alongside'],
@@ -141,6 +141,7 @@ await page.evaluate(() => { const ids = __np.MISSIONS.map(m => m.id), done = {};
 await page.reload(); await page.waitForSelector('#s-cont', { timeout: 60000 }); await page.click('#s-cont'); await page.waitForSelector('.epilogue');
 const endText = await page.textContent('#screen');
 check(/opened the list/i.test(endText) && /Kestrel/.test(endText) && /19,955/.test(endText) && /THE END/.test(endText), 'after the last mission the deck shows the ending for this captain');
+check(/RSN WINDWARD/.test(endText) && !/HRV/.test(endText), 'an old save with HRV Windward still opens, migrated to RSN');
 check(await page.evaluate(() => document.querySelector('#s-list').getBoundingClientRect().bottom <= innerHeight), 'the ending fits on the screen with its buttons');
 await shot('10-ending');
 await page.click('#s-list'); await page.waitForSelector('.mrow');

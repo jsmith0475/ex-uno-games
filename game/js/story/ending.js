@@ -12,17 +12,18 @@ export function ending(c) {
     : opened <= 2 ? 'You were given a list of who could be saved, and you kept faith with it when it would have been easier not to.'
       : 'You were given a list of who could be saved. Sometimes you held to it and sometimes you could not, and you never found the rule for which.';
   const P = [];
-  P.push(`HRV Windward left with the fleet on 10 August 2097. Over eight years her captain brought ${fmt(c.saved)} people aboard, and lost ${fmt(c.lost)}.`);
-  if (f.haleDeal === 'hull') P.push('A thirteenth ark that appears on no council document sailed at the back of the line. The riggers named her Kestrel. Tomas Hale, harbour pilot, brought her out of the yard himself with three thousand one hundred people aboard.');
+  P.push(`RSN Windward left with the fleet on 10 August 2097, the day the Second Great Cataclysm took the Earth. Over eight years her captain brought ${fmt(c.saved)} people aboard, and lost ${fmt(c.lost)}.`);
+  P.push('Across System 1 fewer than seven hundred million people got away, in fleets beyond counting. In the years that followed they gave themselves a name: the Human Remnant.');
+  if (f.haleDeal === 'hull') P.push('A thirteenth ark that appears on no UNJSC document sailed at the back of the line. The riggers named her Kestrel. Tomas Hale, harbour pilot, brought her out of the yard himself with three thousand one hundred people aboard.');
   else if (f.haleDeal === 'carry') P.push('The Windward\'s hold carried Tomas Hale\'s people out, standing in shifts. Hale was not with them. He turned the Long Winter back toward the ice for the ones who would not come.');
   else if (f.haleDeal === 'none') P.push('Tomas Hale watched the fleet go from the Long Winter with three thousand one hundred people who had nowhere to be. He did not fire. He said only that someone should be there to see it.');
   if (f.saved_riggers === false) P.push('Joss Varga built thirteen keels for a captain he never forgave for Kestrel Ring, and never once built one badly.');
   else if (f.riggersListed) P.push('Joss Varga sailed in Ark One with the riggers who built her, on a manifest signed in your hand.');
   else if (f.riggersListed === false) P.push('Joss Varga built the arks and was on none of them. He stayed with the yard. The cradle lights were still on when the fleet lost sight of it.');
   if (f.yardPace === 'fast') P.push('The yard ran double shifts on your word and finished more hulls than anyone thought it could. There is a wall of names in the yard chapel. You know how many.');
-  if (f.cruiserAlly === true) P.push('The cruiser Halcyon was the last ship out, astern of the Windward, flying the flag of a country that had been under ice for six years. Eleven hundred people from Norfolk were aboard the arks because of her guns.');
+  if (f.cruiserAlly === true) P.push('The cruiser Halcyon was the last ship out, astern of the Windward, flying Royal Space Navy colours though no order had reached her in a year. Eleven hundred people from Norfolk were aboard the arks because of her guns.');
   else if (f.cruiserAlly === false) P.push('The cruiser Halcyon did not sail. Captain Sorensen kept her in her parking orbit with three hundred crew and thirty years of reactor, over a white Earth.');
-  if (f.lastSite === 'camp') P.push('At Canaveral you lifted the camp and left the list on the pad. The council relieved you of command, effective the day after departure, and then discovered there was no longer anywhere to send the letter.');
+  if (f.lastSite === 'camp') P.push('At Canaveral you lifted the camp and left the list on the pad. The UNJSC relieved you of command, effective the day after departure, and then discovered there was no longer anywhere to send the letter.');
   else if (f.lastSite === 'listed') P.push('At Canaveral you lifted the list and left the camp on the shelf. The arks have the engineers they were planned round. You have not been back to that part of the log.');
   if (f.requisition === 'seize') P.push('Ark Twelve flies on a drive that a schoolteacher called Inês Duarte and six hundred neighbours built a ship round. They were held for the list. The list did not reach them.');
   else if (f.requisition === 'yard') P.push('Ark Twelve flies on Marguerite\'s drive, and Marguerite\'s six hundred sailed in her as crew: a harbour town that built its own way off the Earth and then built yours.');

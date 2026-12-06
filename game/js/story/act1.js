@@ -15,11 +15,11 @@ export const ACT1 = [
     station: { name: 'Meridian Yard', spec: 'station' }, start: { behind: 4200 },
     where: 'Low Earth orbit, 420 km · 2 April 2089',
     intro: [
-      [XO, 'Captain on deck. Commander Okafor, your first officer. I served nine years under Captain Brandt. She retired on Tuesday; you are what the Remnant sent us.'],
+      [XO, 'Captain on deck. Commander Okafor, your first officer. I served nine years under Captain Brandt. She retired on Tuesday; you are what the fleet sent us.'],
       [XO, 'I will be honest with you because the ship deserves it. The crew does not know you yet. Fly her well today and that will be enough.'],
       [DECK, 'Lindqvist, hangar deck. Three Kites fuelled, two tugs, and one coffee machine that predates the war. Do not break any of them, Captain.'],
     ],
-    brief: ['Take HRV Windward out of Meridian Yard for her first flight under your command.', 'Bring her to the range buoy, fly an interceptor against three practice drones, and raise the orbit.',
+    brief: ['Take RSN Windward out of Meridian Yard for her first flight under your command.', 'Bring her to the range buoy, fly an interceptor against three practice drones, and raise the orbit.',
       'Everything you do today you will do again when it counts.'],
     setup(m) {
       m.buoy = m.spawn('buoy', { name: 'Range buoy', noHit: true }, m.at(m.station, { along: 26e3 }));
@@ -54,7 +54,7 @@ export const ACT1 = [
     where: 'High Earth orbit, 1,500 km · 19 November 2089', sky: { interloper: 0.012 },
     intro: [
       [SCI, 'Thank you for coming up, Captain. Three of my survey buoys have been reading a mass where there is no mass. I need their memory cores read from close by. Radio would take a week and I do not think we have weeks to argue.'],
-      [XO, 'For the log: Dr. Rao is aboard as a guest of the ship. The Remnant council has not approved this flight. I have decided not to ask them.'],
+      [XO, 'For the log: Dr. Rao is aboard as a guest of the ship. The UNJSC has not approved this flight. I have decided not to ask them.'],
     ],
     brief: ['Dr. Rao of the Farside Array has three survey buoys that disagree with the sky.', 'Take an interceptor out to each buoy and hold your nose on it until its memory is read.', 'Then decide what happens to what you find.'],
     setup(m) {
@@ -64,9 +64,9 @@ export const ACT1 = [
       launch('Launch in an interceptor (L)'),
       scan('Read all three survey buoys', () => m.buoys, { range: 1800, secs: 5 }),
       land('Land aboard the Windward'),
-      choice('data', SCI, 'It is real. A planet-sized body, dark, coming in from above the plane. It will pass inside the Moon\'s orbit in four months. Captain, I can send this to the council under seal, or I can send it to every dish on Earth tonight.', [
+      choice('data', SCI, 'It is real. A planet-sized body, dark, coming in from above the plane. It will pass inside the Moon\'s orbit in four months. Captain, I can send this to the UNJSC under seal, or I can send it to every dish on Earth tonight.', [
         { key: 'open', label: 'Send it to everyone. People have a right to the sky.', set: { openData: true },
-          reply: [[SCI, 'Then it is done. By morning every schoolchild will know its name.'], [XO, 'The council will not thank you. I think I might.']] },
+          reply: [[SCI, 'Then it is done. By morning every schoolchild will know its name.'], [XO, 'The UNJSC will not thank you. I think I might.']] },
         { key: 'sealed', label: 'Send it under seal. Panic will kill people before the thing arrives.', set: { openData: false },
           reply: [[SCI, 'Under seal, then. I hope the people who open it are braver than I am.'], [XO, 'Quiet buys time. Let us hope somebody spends it well.']] },
       ]),
@@ -110,7 +110,7 @@ export const ACT1 = [
       { when: m => m.si === 2, after: 6, say: [TAC, 'I will keep the watch.'] },
       { when: m => m.si === 3, after: 2, say: [XO, 'This band will be dirty for weeks. Burn forward and take us above it.'] },
     ],
-    panel: m => rows('HRV WINDWARD', '', [{ name: 'HULL', frac: m.carrier.hull / m.carrier.spec.hull, text: Math.round(100 * m.carrier.hull / m.carrier.spec.hull) + '%' },
+    panel: m => rows('RSN WINDWARD', '', [{ name: 'HULL', frac: m.carrier.hull / m.carrier.spec.hull, text: Math.round(100 * m.carrier.hull / m.carrier.spec.hull) + '%' },
       { name: 'STRIKES', frac: 0, text: String(m.stats.struck || 0) }]),
     debrief: (m, r) => r.success
       ? { title: 'After the pass', text: 'The Interloper is already falling away into the dark. It took nothing with it but the shape of the Moon\'s orbit, and that was enough. Dr. Rao\'s first estimate: the seasons will not come back.' }
@@ -214,13 +214,13 @@ export const ACT1 = [
     where: 'Earth orbit, 1,400 km · 30 June 2090', sky: { interloper: 0.003 },
     intro: [
       [SCI, 'I have finished the model, Captain. The Moon\'s new orbit changes the tides and the tilt. The ice comes down from both poles and it does not stop. Seven years, perhaps eight, before the last harbour closes.'],
-      [XO, 'The council has asked every captain to Assembly Point. A woman named Marsh is going to read something called the Noah Protocol. I am told it is short.'],
+      [XO, 'The UNJSC has asked every captain to Assembly Point. A woman named Marsh is going to read something called the Noah Protocol. I am told it is short.'],
     ],
-    brief: ['Every captain in the Human Remnant has been called to Assembly Point.', 'Bring the Windward in through the last of the rubble and hold beside the station.', 'Director Marsh will read the order. What you tell your crew afterwards is up to you.'],
+    brief: ['Every captain in the lift fleet has been called to Assembly Point.', 'Bring the Windward in through the last of the rubble and hold beside the station.', 'Administrator Marsh will read the order. What you tell your crew afterwards is up to you.'],
     steps: m => [
       reach('Bring the Windward to Assembly Point', () => m.station, { standoff: 2500 }),
       wait('Hear the order', 30, { warp: 1 }),
-      choice('crew', XO, 'You heard the number, Captain. Arks for two million, out of nine billion. The selection rules are sealed to captains. The crew will ask me what the rules are. What do I tell them?', [
+      choice('crew', XO, 'You heard the number, Captain. Seats for two million at this yard, one of many, and the selection rules sealed to captains. The crew will ask me what the rules are. What do I tell them?', [
         { key: 'truth', label: 'Tell them all of it. They will carry it better than a secret.', set: { crewKnows: true },
           reply: [[XO, 'All of it, then. Some of them will hate us for it. They will hate us less than if they found out later.']] },
         { key: 'later', label: 'Not yet. Let them have the work before they have the weight.', set: { crewKnows: false },
@@ -229,9 +229,9 @@ export const ACT1 = [
     ],
     beats: [
       { t: 2, say: [TAC, 'Forty-one ships on the board, Captain. I have never seen the whole fleet in one sky.'] },
-      { when: m => m.si === 1, say: [DIR, 'Captains of the Human Remnant. I am Helen Marsh. I will read this once. The Earth will not recover. We have, by Dr. Rao\'s count, until the summer of 2097.', 'radio'] },
+      { when: m => m.si === 1, say: [DIR, 'Captains of the lift fleet. I am Helen Marsh. I will read this once. The Earth will not recover. We have, by Dr. Rao\'s count, until the summer of 2097.', 'radio'] },
       { when: m => m.si === 1, after: 9, say: [DIR, 'We will build arks at the stable point behind the Moon. We will lift whoever we can from wherever the ice has not reached. On the tenth of August 2097 the fleet leaves, with whoever is aboard.', 'radio'] },
-      { when: m => m.si === 1, after: 19, say: [DIR, 'There will be seats for two million. I will not pretend that is a number anyone can live with. This is the Noah Protocol. It is now your orders.', 'radio'] },
+      { when: m => m.si === 1, after: 19, say: [DIR, 'There will be seats for two million here, and for fewer than seven hundred million across all the fleets. I will not pretend that is a number anyone can live with. This is the Noah Protocol. It is now your orders.', 'radio'] },
     ],
     debrief: (m) => ({ title: 'The Noah Protocol', text: (m.out.crew === 'truth'
       ? 'Okafor read the whole order to the crew in the hangar, with the bay doors open so they could see the Earth while she did it. Four people asked to be put ashore. The rest went back to work.'

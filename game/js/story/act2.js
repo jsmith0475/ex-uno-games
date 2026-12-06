@@ -22,11 +22,11 @@ export const ACT2 = [
     where: 'The stable point behind the Moon · 11 February 2091',
     intro: s => [
       [SCI, 'Sixty degrees behind the Moon on its orbit there is a place where the pulls of Earth and Moon balance. Anything left there stays. It is the only shipyard nobody has to hold in place.'],
-      [XO, 'It is also empty. No station, no dock, no light. The council wants four anchor beacons set before the first barges arrive.'],
+      [XO, 'It is also empty. No station, no dock, no light. The UNJSC wants four anchor beacons set before the first barges arrive.'],
       warm(s) ? [VARGA, 'Varga, with the rigging barges, two days behind you. You came for my people at Kestrel, Captain. Set the corners square and we will build you something on them.', 'radio']
         : [VARGA, 'Varga, with the rigging barges. I am here because nobody else left alive can rig a keel. Do not mistake that for anything else. Set the corners square.', 'radio'],
     ],
-    brief: ['The arks will be built at the stable point behind the Moon. Today there is nothing there.', 'Bring the Windward to the survey marker, then fly a tug to each of the four corners and hold there while the anchor beacon sets.', 'Everything the Remnant builds in the next six years hangs from these four points.'],
+    brief: ['The arks will be built at the stable point behind the Moon. Today there is nothing there.', 'Bring the Windward to the survey marker, then fly a tug to each of the four corners and hold there while the anchor beacon sets.', 'Everything the fleet builds in the next six years hangs from these four points.'],
     setup(m) {
       m.mark = m.spawn('buoy', { name: 'Survey marker', noHit: true }, m.at(m.station, {}));
       m.corners = [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([a, c], i) => m.spawn('buoy', { name: 'Corner ' + (i + 1), noHit: true }, m.at(m.station, { along: a * 2600, across: c * 2600, up: (i % 2 ? 300 : -300) })));
@@ -149,7 +149,7 @@ export const ACT2 = [
     intro: s => [
       [XO, 'A year and a half ago this was four beacons. Now there is a cradle a kilometre long, and three keel sections waiting on the barges to be put in it.'],
       warm(s) ? [VARGA, 'Each section is four thousand tonnes, Captain. My people could walk them in with hand lines if we had a month. We do not. I want your tug and your hands.', 'radio']
-        : [VARGA, 'Each section is four thousand tonnes. I would rather a rigger flew this, but the council says the Windward has the only tug with the legs. So. Do not scratch them.', 'radio'],
+        : [VARGA, 'Each section is four thousand tonnes. I would rather a rigger flew this, but the UNJSC says the Windward has the only tug with the legs. So. Do not scratch them.', 'radio'],
       [DECK, 'One section at a time, Captain. It will feel like towing a building, because it is one.'],
     ],
     brief: ['The first ark\'s keel is laid today: three sections, each the size of a city block.', 'Fly a tug to each section on the barge line, take hold of it, and bring it slowly into the yard cradle.', 'Varga will want a decision about his crews before you start.'],
@@ -160,9 +160,9 @@ export const ACT2 = [
     },
     steps: m => [
       wait('Stand by', 6, { warp: 1, silent: true }),
-      choice('pace', VARGA, 'Before you launch, Captain. The council wants this keel closed by the new year. I can do it if I run double shifts in the cradle. Tired riggers make mistakes, and out here a mistake is a funeral. Or I keep safe shifts and we close in March. The yard is yours to pace.', [
+      choice('pace', VARGA, 'Before you launch, Captain. The UNJSC wants this keel closed by the new year. I can do it if I run double shifts in the cradle. Tired riggers make mistakes, and out here a mistake is a funeral. Or I keep safe shifts and we close in March. The yard is yours to pace.', [
         { key: 'fast', label: 'Double shifts. Every week we lose is paid for on the ice.', set: { yardPace: 'fast' }, reply: [[VARGA, 'Double shifts. I will tell them it came from the captain.', 'radio']] },
-        { key: 'safe', label: 'Safe shifts. I will not build an ark out of dead riggers.', set: { yardPace: 'safe' }, reply: [[VARGA, 'Safe shifts. The council will shout. Let them come out here and shout.', 'radio']] },
+        { key: 'safe', label: 'Safe shifts. I will not build an ark out of dead riggers.', set: { yardPace: 'safe' }, reply: [[VARGA, 'Safe shifts. The UNJSC will shout. Let them come out here and shout.', 'radio']] },
       ]),
       launch('Launch in a tug (L)', 'tug'),
       grab('Tow the three keel sections into the yard cradle', () => m.sections, { capacity: 1, to: () => m.station, range: 430, toName: 'the yard cradle' }),
@@ -175,7 +175,7 @@ export const ACT2 = [
     ],
     panel: m => m.si >= 2 ? rows('ARK ONE KEEL', '', [{ name: 'SECTIONS', frac: (m.stats.recovered || 0) / 3, text: (m.stats.recovered || 0) + ' / 3' }]) : null,
     debrief: m => ({ title: 'A keel', text: 'Three sections lie end to end in the cradle: twelve hundred metres of spine for a ship that will carry forty thousand people. '
-      + (m.out.pace === 'fast' ? 'The cradle lights now burn round the clock. Varga has stopped sleeping on a schedule anybody can follow.' : 'The council sent a formal note about the March date. Okafor filed it under a coffee cup.')
+      + (m.out.pace === 'fast' ? 'The cradle lights now burn round the clock. Varga has stopped sleeping on a schedule anybody can follow.' : 'The UNJSC sent a formal note about the March date. Okafor filed it under a coffee cup.')
       + ' Work this size can be seen from a long way off, and not everyone looking at it has a seat.' }),
     result: m => ({ lines: [['Keel sections', (m.stats.recovered || 0) + ' / 3'], ['Yard shifts', m.out.pace === 'fast' ? 'double' : 'safe']] }),
   },
@@ -229,32 +229,32 @@ export const ACT2 = [
     where: 'Low Earth orbit, 420 km · 21 December 2093',
     intro: s => [
       [XO, 'Midwinter. From up here you used to be able to read the coast of a continent by its lights. Count them tonight, Captain. I did. It did not take long.'],
-      [TAC, 'Lift Site 2 on the Gulf of St. Lawrence closes with this lift. The harbour froze in October. Two lifters, eight hundred seats each, and the pad says there are more people at the fence than seats.'],
-      [DECK, 'A lifter\'s drive hates the cold. If one falters on the climb, a tug can clamp on and feed it power. I have a Mule rigged for it.'],
+      [TAC, 'Lift Site 2 on the Gulf of St. Lawrence closes with this lift. The harbour froze in October. Two drop-ships, eight hundred seats each, and the pad says there are more people at the fence than seats.'],
+      [DECK, 'A drop-ship\'s drive hates the cold. If one falters on the climb, a tug can clamp on and feed it power. I have a Mule rigged for it.'],
     ],
-    brief: ['The last lift from the Gulf of St. Lawrence is climbing to Terminal Two with two lifters.', 'Bring the Windward to the terminal and stand by in a tug. If a lifter\'s drive falters, clamp on above its hub and hold there while the tug feeds it power.', 'First, the pad wants an answer about how many people to load.'],
+    brief: ['The last lift from the Gulf of St. Lawrence is climbing to Terminal Two with two drop-ships.', 'Bring the Windward to the terminal and stand by in a tug. If a drop-ship\'s drive falters, clamp on above its hub and hold there while the tug feeds it power.', 'First, the pad wants an answer about how many people to load.'],
     setup(m) { m.convoy = liftConvoy(m, { names: ['Plover', 'Curlew'], site: m.sc.place.site, preroll: 420 }); m.stall = null; },
     steps: m => {
       const C = m.convoy, over = () => !C.flying().length, weak = () => C.lifters[1];
       return [
         wait('Stand by', 6, { warp: 1, silent: true }),
-        choice('load', 'Lift Site 2', 'Windward, Lift Site 2. Both lifters are at their rated eight hundred. There are three hundred more at the fence and this pad does not open again. I can put them aboard in the aisles. The drives will run hot. Your call, Captain: you are the escort.', [
+        choice('load', 'Lift Site 2', 'Windward, Lift Site 2. Both drop-ships are at their rated eight hundred. There are three hundred more at the fence and this pad does not open again. I can put them aboard in the aisles. The drives will run hot. Your call, Captain: you are the escort.', [
           { key: 'over', label: 'Load them. Everyone at the fence.', set: { overloaded: true }, then(mm) { for (const l of C.lifters) l.people = 950; },
             reply: [['Lift Site 2', 'Loading. Nine hundred and fifty each. God help the drives.', 'radio'], [DECK, 'I will have the Mule warm, Captain.']] },
-          { key: 'rated', label: 'Rated load. A lifter that falls saves nobody.', set: { overloaded: false },
+          { key: 'rated', label: 'Rated load. A drop-ship that falls saves nobody.', set: { overloaded: false },
             reply: [['Lift Site 2', 'Rated load. Understood. I will be the one to tell them.', 'radio']] },
         ]),
         reach('Bring the Windward to Terminal Two', () => m.station, { standoff: 3000, giveUp: mm => mm.time >= 156 }),
         launch('Launch in a tug (L)', 'tug', { skipIf: over }),
-        wait('Stand by the lifters as they climb', mm => C.tauOf(weak()) < 95 || over(), { warp: 2, aim: () => weak(), ref: () => weak(),
+        wait('Stand by the drop-ships as they climb', mm => C.tauOf(weak()) < 95 || over(), { warp: 2, aim: () => weak(), ref: () => weak(),
           craftGoal: mm => ({ ...mm.at(weak(), { up: 500 }), vmax: 600 }),
           end(mm) { const l = weak(); if (!l.alive) return; l.stalled = true; mm.stall = mm.time + (mm.out.load === 'over' ? 85 : 140);
-            mm.say('Lifter Curlew', mm.out.load === 'over' ? 'Windward, Curlew. Drive is over temperature and dropping out. We are holding on the reserve. Ninety seconds, no more.' : 'Windward, Curlew. Ice in the drive housing. We are holding on the reserve. Two minutes, perhaps a little more.', 'alert'); } }),
+            mm.say('Drop-ship Curlew', mm.out.load === 'over' ? 'Windward, Curlew. Drive is over temperature and dropping out. We are holding on the reserve. Ninety seconds, no more.' : 'Windward, Curlew. Ice in the drive housing. We are holding on the reserve. Two minutes, perhaps a little more.', 'alert'); } }),
         dock('Clamp on above Curlew\'s hub and feed her drive', () => weak(), { port: [0, 34, 0], range: 50, speed: 12, secs: 4, label: 'POWER LINK', deadline: mm => mm.stall,
           onDone(mm, ok) { const l = weak(); l.stalled = false;
-            if (ok) mm.say('Lifter Curlew', 'Drive is back. We are climbing. Whoever you are in that tug: thank you.', 'radio');
+            if (ok) mm.say('Drop-ship Curlew', 'Drive is back. We are climbing. Whoever you are in that tug: thank you.', 'radio');
             else if (l.alive) { l.alive = false; mm.world.emit('destroyed', { id: l.id, kind: 'lifter', name: l.name, pos: l.pos.slice() }); } } }),
-        wait('See the lifters dock', over, { warp: 4, ref: () => C.flying()[0], aim: () => C.flying()[0] }),
+        wait('See the drop-ships dock', over, { warp: 4, ref: () => C.flying()[0], aim: () => C.flying()[0] }),
         land('Land aboard the Windward'),
       ];
     },
@@ -269,10 +269,10 @@ export const ACT2 = [
     debrief: (m, r) => { const all = m.convoy.lifters.reduce((n, l) => n + l.people, 0), lostL = m.convoy.lifters.filter(l => !l.alive).length;
       return { title: !lostL && m.out.load === 'over' ? 'Everyone at the fence' : 'The last lift from the Gulf',
         text: (lostL ? `Curlew's drive failed before the tug could hold her. ${fmt(r.saved)} people reached Terminal Two; ${fmt(all - r.saved)} did not. ` : `${fmt(r.saved)} people reached Terminal Two. `)
-          + (m.out.load === 'over' ? (lostL ? 'The three hundred from the fence were split between the two lifters. Half of them were on Curlew.' : 'Three hundred of them had been outside the fence that afternoon.') : 'Three hundred people watched the last lifters leave the Gulf of St. Lawrence from behind a fence. The pad chief stayed with them.')
+          + (m.out.load === 'over' ? (lostL ? 'The three hundred from the fence were split between the two drop-ships. Half of them were on Curlew.' : 'Three hundred of them had been outside the fence that afternoon.') : 'Three hundred people watched the last drop-ships leave the Gulf of St. Lawrence from behind a fence. The pad chief stayed with them.')
           + ' Lift Site 2 is closed. The ice is at the forty-eighth parallel.' }; },
     result: m => { const saved = m.convoy.safe(), all = m.convoy.lifters.reduce((n, l) => n + l.people, 0);
-      return { success: saved > 0, saved, lost: all - saved, lines: [['People aboard', fmt(saved)], ['Lifters lost', String(m.convoy.lifters.filter(l => !l.alive).length)], ['Left at the fence', m.out.load === 'over' ? '0' : '300']] }; },
+      return { success: saved > 0, saved, lost: all - saved, lines: [['People aboard', fmt(saved)], ['Drop-ships lost', String(m.convoy.lifters.filter(l => !l.alive).length)], ['Left at the fence', m.out.load === 'over' ? '0' : '300']] }; },
   },
   // ------------------------------------------------------------------------------------------------ 13
   {
@@ -300,7 +300,7 @@ export const ACT2 = [
         : 'Windward. Hale. I have three more ships behind me and you have one. I did not come for your ark. Give me the ice barge. Six hundred tonnes of water keeps four thousand people alive on the ice till spring. Give it to me and we go.', [
         { key: 'give', label: 'Take the barge. Tell your people where it came from.', set: { gaveBarge: true },
           then(mm) { const b = mm.barges[0]; b.prey = false; b.given = true; b.noHit = true; b.name = 'Ice barge (Hale)'; },
-          reply: [[HALE, 'Then we are done here. For today. I will tell them.', 'raider'], [XO, 'The yard goes back on rations, Captain. Varga will have something to say. So will the council.']] },
+          reply: [[HALE, 'Then we are done here. For today. I will tell them.', 'raider'], [XO, 'The yard goes back on rations, Captain. Varga will have something to say. So will the UNJSC.']] },
         { key: 'refuse', label: 'No. That water is forty thousand seats. Turn round.', set: { gaveBarge: false },
           reply: [[HALE, 'Forty thousand seats, and none of them ours. Second group, go.', 'raider'], [TAC, 'Three more drives lighting up, Captain. They are coming in hot.', 'alert']] },
       ]),
@@ -315,7 +315,7 @@ export const ACT2 = [
     onLost: (m, e) => { if (e.kind === 'barge') m.say('Yard control', `The ${e.name.toLowerCase()} is gone.`, 'radio'); },
     panel: m => rows('SUPPLY BARGES', '', m.barges.map(b => ({ name: b.name.replace(' barge', '').replace(' (Hale)', '').toUpperCase(), frac: Math.max(0, b.hull / b.spec.hull), text: b.given ? 'given' : b.alive ? Math.round(100 * b.hull / b.spec.hull) + '%' : 'lost', lost: !b.alive, bad: b.hull < b.spec.hull * 0.35 }))),
     debrief: (m, r) => ({ title: m.out.barge === 'give' ? 'Six hundred tonnes' : 'The yard holds',
-      text: (m.out.barge === 'give' ? 'Hale\'s ships took the ice barge in tow and left without firing again. The yard went back to a litre a day. The council opened an inquiry into the captain of the Windward and then, quietly, closed it. Somewhere on the ice, four thousand people have water until spring.'
+      text: (m.out.barge === 'give' ? 'Hale\'s ships took the ice barge in tow and left without firing again. The yard went back to a litre a day. The UNJSC opened an inquiry into the captain of the Windward and then, quietly, closed it. Somewhere on the ice, four thousand people have water until spring.'
         : (m.barges[0].alive ? 'Both groups were driven off and the ice barge is still on its line. ' : 'Both groups were driven off, but the ice barge was holed and lost; nobody will drink it now. ') + 'Hale\'s last transmission was a list of names: the towns his crews came from. Reyes copied it down without being asked.')
         + (m.story.yardPace === 'fast' ? ' Two riggers died that week in the cradle, in an accident on the fourth hour of a second shift. The plating did not stop.' : '') }),
     result: (m, r) => ({ success: true, lost: m.story.yardPace === 'fast' ? 2 : 0, lines: [['Raiders driven off', r.drivenOff + (m.out.barge === 'give' ? ' / 3' : ' / 6')], ['Ice barge', m.out.barge === 'give' ? 'given to Hale' : m.barges[0].alive ? 'kept' : 'lost']] }),
@@ -329,9 +329,9 @@ export const ACT2 = [
       [XO, s.yardPace === 'fast' ? 'Ark One, Captain. Finished four months early, and I can tell you the name of each rigger that cost.' : 'Ark One, Captain. Finished three months late, with every rigger who started her still alive to see it.'],
       [SCI, 'Twelve hundred metres. Forty thousand berths. I have checked the arithmetic on two million seats many times. It needs forty-nine more of these, and three years.'],
       warm(s) ? [VARGA, 'She is ready for her trial burn. I would like the Windward beside her when she first moves, Captain. My people asked for you by name.', 'radio']
-        : [VARGA, 'She is ready for her trial burn. The council has assigned the Windward as escort. Try to keep up.', 'radio'],
+        : [VARGA, 'She is ready for her trial burn. The UNJSC has assigned the Windward as escort. Try to keep up.', 'radio'],
     ],
-    brief: ['Ark One is finished and leaves the cradle today for her first trial burn.', 'Bring the Windward alongside, then stay with her as she gets under way.', 'Varga has a request before she moves, and Director Marsh has something to say after.'],
+    brief: ['Ark One is finished and leaves the cradle today for her first trial burn.', 'Bring the Windward alongside, then stay with her as she gets under way.', 'Varga has a request before she moves, and Administrator Marsh has something to say after.'],
     setup(m) {
       m.station.stage = 0;
       const a = m.ark = m.spawn('ark', { name: 'Ark One', kinematic: true, noHit: true, off: 0, spd: 0, go: false });
@@ -346,7 +346,7 @@ export const ACT2 = [
         ? 'One thing before she moves, Captain. My riggers built every frame of her. Thirty-one of them came off Kestrel Ring with me. Their families are on no list. A captain\'s signature can put names on Ark One\'s manifest. I am asking you to sign.'
         : 'One thing before she moves. My riggers built every frame of her, and their families are on no list. A captain\'s signature can put names on her manifest. I would not ask you for water in a desert. I am asking you for this.', [
         { key: 'sign', label: 'I will sign. They built her; they sail in her.', set: { riggersListed: true },
-          reply: [[VARGA, warm(m.story) ? 'Then I owe you twice. I do not like owing. I will get used to it.' : 'Huh. I did not think you would. I will tell them who signed.', 'radio'], [XO, 'That is four hundred berths the council had promised elsewhere, Captain. For the log: I would have signed too.']] },
+          reply: [[VARGA, warm(m.story) ? 'Then I owe you twice. I do not like owing. I will get used to it.' : 'Huh. I did not think you would. I will tell them who signed.', 'radio'], [XO, 'That is four hundred berths the UNJSC had promised elsewhere, Captain. For the log: I would have signed too.']] },
         { key: 'refuse', label: 'The list is not mine to change. If I open it for you I open it for everyone.', set: { riggersListed: false },
           reply: [[VARGA, 'Everyone. Yes. That is the trouble with it, is it not. Cast her off.', 'radio'], [XO, 'He will finish the other arks, Captain. He is that kind of man. He will not forget either.']] },
       ]),
@@ -358,12 +358,12 @@ export const ACT2 = [
       { t: 2, say: ['Yard control', 'Windward, Yard. Cradle arms are open. She is all yours to walk out.', 'radio'] },
       { when: m => m.ark.spd > 30, say: [DECK, 'Look at her go. Forty thousand berths and she moves like she means it.'] },
       { when: m => m.si === 4, say: [DIR, 'All ships, this is Marsh. Ark One is under her own power. The lifts begin in the spring, from every site the ice has left us.', 'radio'] },
-      { when: m => m.si === 4, after: 9, say: [DIR, 'I am told there are people who will try to stop them. I am also told why. Captains: you will be asked to choose between a lifter and the people shooting at it. I cannot give you an order that makes that easier.', 'radio'] },
+      { when: m => m.si === 4, after: 9, say: [DIR, 'I am told there are people who will try to stop them. I am also told why. Captains: you will be asked to choose between a drop-ship and the people shooting at it. I cannot give you an order that makes that easier.', 'radio'] },
       { when: m => m.si === 4, after: 19, say: [XO, 'Two years and eight months, Captain. Then the fleet leaves with whoever is aboard.'] },
     ],
     panel: m => m.si >= 3 ? rows('ARK ONE', '', [{ name: 'TRIAL BURN', frac: Math.min(1, (m.stats.kept || 0) / 55), text: Math.round(m.ark.spd) + ' m/s' }]) : null,
     debrief: m => ({ title: 'Under her own power', text: 'Ark One ran her trial and came back to the yard under her own power. '
-      + (m.out.list === 'sign' ? 'Four hundred names went on to her manifest in the captain\'s hand: the riggers of the Ark Yard and their families. The council has asked for an explanation in writing.' : 'Her manifest is unchanged. Varga went back to the cradle the same hour and started on Ark Two.')
+      + (m.out.list === 'sign' ? 'Four hundred names went on to her manifest in the captain\'s hand: the riggers of the Ark Yard and their families. The UNJSC has asked for an explanation in writing.' : 'Her manifest is unchanged. Varga went back to the cradle the same hour and started on Ark Two.')
       + ' The lifts begin in March. The ice is at the Carolinas.' }),
     result: m => ({ saved: m.out.list === 'sign' ? 400 : 0, lines: [['Ark One', 'trial complete'], ['Riggers\' families', m.out.list === 'sign' ? 'on the manifest' : 'not listed']] }),
   },

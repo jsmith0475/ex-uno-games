@@ -23,7 +23,7 @@ export const SPECS = {
     fwdAcc: 26, revAcc: 20, latAcc: 18, maxRate: 60 * deg, angAcc: 160 * deg,
     gun: { speed: 900, life: 2.4, rate: 1.6, damage: 4, damageSmall: 7, spread: 0.02 },
   },
-  // 120 m GEM lifter: flown by its own gravity drive along a set path; 800 people each.
+  // 120 m GEM drop-ship: flown by its own gravity drive along a set path; 800 people each.
   lifter: { kind: 'lifter', length: 120, radius: 55, hull: 400, seats: 800 },
   // 30 m tug: slow, strong, no gun. Its grapple takes hold of anything small that it meets gently.
   tug: {
