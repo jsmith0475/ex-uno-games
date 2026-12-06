@@ -9,14 +9,17 @@
 //
 // Sound (desk/ui/sound.js): synthesised, quiet, on by default; the header's Sound button mutes it (remembered on this
 // browser). The audio starts on the first tap. The end report opens with an epilogue (desk/core/epilogue.js), and
-// each finished run (not practice) is added to a short history on this browser, shown on the briefing as Past runs
+// each finished run (not practice) is added to a short history on this browser, shown on the title menu as Past runs
 // with a button to replay its seed (desk/core/history.js).
 //
-// The briefing offers a practice run (desk/ui/tutorial.js); it is the first choice until one has been finished
-// or skipped on this browser.
+// Startup, as in Starwright: What's New (desk/core/whatsnew.js) when something is new to this browser, then the
+// title menu: Play (Continue when a save exists, Practice run, New run), Past runs, Learn (How to play, The world
+// of Ex Uno), Options (Sound) and About (About, What's New). The practice run (desk/ui/tutorial.js) is the first
+// choice until one has been finished or skipped on this browser. The header's Menu button holds the clock, saves
+// and goes back to the title menu.
 //
-// Address: ?seed=N for a given run (default: a new random seed each run). The run is saved to localStorage every
-// few seconds and after each decision; the briefing offers Continue when a save exists.
+// Address: ?seed=N for a given run (default: a new random seed each run); ?whatsnew=0 or 1 (see whatsnew.js). The
+// run is saved to localStorage every few seconds and after each decision; the menu offers Continue when a save exists.
 // Keys (ignored while a dialog is open): Space hold/resume, 1 and 2 clock rate, Left/Right or mouse back/forward
 // (MX buttons) step through the cases on the desk, C checks the record.
 import { el, svg, clear } from '../../../../kit/js/dom.js';
@@ -34,11 +37,14 @@ import { flView } from './flight-view.js';
 import { deskEpilogue } from '../core/epilogue.js';
 import { hsEntry, hsAdd, hsParse, HS_KEY } from '../core/history.js';
 import { sndCreate, sndDiff, SND_KEY } from './sound.js';
+import { WN_RELEASES, WN_KEY, wnUnseen, wnGroupByDay, wnParts } from '../core/whatsnew.js';
 
 const DK_SAVE_KEY = 'noah-protocol:desk:v1';
 const DK_TUTORED_KEY = 'noah-protocol:desk:practised';
 const DK_SPEEDS = [0, 120, 240];          // game minutes per real second: hold, 1x (a day in 12 s), 2x
 const DK_SPEED_NAMES = ['Hold', '1×', '2×'];
+const DK_REPO = 'https://github.com/jsmith0475/ex-uno-games';
+const DK_EXUNO = 'https://www.ex-uno.com';
 const DK_FICTION = 'Unofficial, fan-made preview, not an official Ex Uno release. Every person, case, number and event at this desk is invented for the demo and is not Ex Uno canon. Seat counts come from computed orbital windows to an invented fleet; the Lifts panel says what the windows model.';
 
 const dkFmtInt = n => Math.round(n).toLocaleString('en-GB');
@@ -74,18 +80,23 @@ export function startDesk(host) {
       svg('path', { d: 'M4 9h4l5-4v14l-5-4H4z', fill: 'currentColor' }),
       svg('path', { class: 'dk-sound-on', d: 'M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round' }),
       svg('path', { class: 'dk-sound-off', d: 'M16 9l5 6M21 9l-5 6', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round' })));
+  const menuBtn = el('button', { class: 'k-btn dk-menu-btn', type: 'button', data: { action: 'menu' },
+    attrs: { 'aria-label': 'Menu', title: 'Hold the clock and open the menu' }, on: { click: () => toMenu() } },
+    svg('svg', { viewBox: '0 0 24 24', width: 22, height: 22, 'aria-hidden': 'true', focusable: 'false' },
+      svg('path', { d: 'M4 7h16M4 12h16M4 17h16', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round' })));
   const head = el('header', { class: 'dk-head' },
     el('div', { class: 'dk-head-row' },
       el('span', { class: 'x-ring dk-ring', attrs: { 'aria-hidden': 'true' } }),
       el('div', { class: 'dk-title' }, el('h1', { text: 'Review desk' }), el('span', { class: 'k-label', text: 'Noah Protocol // Lift Site 01 · Kourou' })),
       el('div', { class: 'dk-clockbox' }, clock, days)),
-    el('div', { class: 'dk-head-row dk-head-row2' }, el('div', { class: 'dk-speeds' }, ...speedBtns), tally, soundBtn));
+    el('div', { class: 'dk-head-row dk-head-row2' }, el('div', { class: 'dk-speeds' }, ...speedBtns), tally, soundBtn, menuBtn));
 
   function toggleSound() {
     const off = !snd.muted();
     snd.setMuted(off); if (!off) snd.unlock();
     soundBtn.setAttribute('aria-pressed', off ? 'false' : 'true');
     try { localStorage.setItem(SND_KEY, off ? 'off' : 'on'); } catch (e) { /* private mode */ }
+    return off;
   }
 
   const stripLift = el('div', { class: 'dk-strip-lift' });
@@ -133,24 +144,112 @@ export function startDesk(host) {
     ui.dialog = null; veil.hidden = true; clear(veil); delete veil.dataset.kind;
   }
 
-  function briefing() {
+  // ---------------------------------------------------------------- startup and the title menu
+  const dkLink = (label, href) => el('a', { class: 'dk-link', text: label, attrs: { href, target: '_blank', rel: 'noopener noreferrer' } });
+  function wnSeen() { try { return localStorage.getItem(WN_KEY); } catch (e) { return null; } }
+  function wnMark() { try { localStorage.setItem(WN_KEY, WN_RELEASES[0].id); } catch (e) { /* private mode */ } }
+
+  function startup() {
+    const w = q.get('whatsnew');
+    const fresh = wnUnseen(wnSeen());
+    if (w === '1' || (w !== '0' && fresh.length)) whatsNew(fresh.length < WN_RELEASES.length ? fresh : []);
+    else title();
+  }
+
+  function whatsNew(fresh = []) {
+    wnMark();
+    const ids = new Set(fresh.map(x => x.id));
+    const body = el('div', { class: 'dk-dialog-body dk-scroll dk-whatsnew' },
+      fresh.length ? el('p', { class: 'dk-wn-count', text: `${fresh.length} new since your last visit.` })
+        : el('p', { class: 'k-dim', text: 'What this preview of The Noah Protocol holds, newest first.' }),
+      ...wnGroupByDay().map(g => el('section', { data: { day: g.date } },
+        el('h3', { class: 'k-label', text: g.label }),
+        ...g.entries.map(x => el('div', { class: 'dk-wn-entry' + (ids.has(x.id) ? ' new' : ''), data: { entry: x.id } },
+          el('b', null, x.title, ids.has(x.id) ? el('span', { class: 'k-chip dk-wn-new', data: { tone: 'info' }, text: 'New' }) : null),
+          el('p', null, ...wnParts(x.text).map(part => typeof part === 'string' ? part : dkLink(part.label, part.href))))))));
+    openDialog('whatsnew', el('div', { class: 'k-panel dk-dialog dk-wn', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': "What's New" } },
+      el('div', { class: 'k-panel-head' }, el('h2', { text: "What's New" })), body,
+      el('div', { class: 'dk-dialog-actions' },
+        el('button', { class: 'k-btn primary', type: 'button', data: { action: 'wn-done' }, on: { click: () => title() } }, 'Got it'))));
+  }
+
+  function title() {
+    if (ui.d && !ui.d.ended && !ui.d.tutorial) save();
+    setSpeed(0);
     const saved = dkReadSave();
     let tutored = false; try { tutored = !!localStorage.getItem(DK_TUTORED_KEY); } catch (e) { /* private mode */ }
-    const actions = [el('button', { class: 'k-btn' + (!saved && !tutored ? ' primary' : ''), type: 'button', data: { action: 'practice' }, on: { click: () => practice() } }, 'Practice run (5 min)')];
-    if (saved) actions.push(el('button', { class: 'k-btn primary', type: 'button', data: { action: 'continue' }, on: { click: () => { ui.d = saved; ui.snap = null; begin(); } } },
-      `Continue (${fmtDate(saved.t)})`));
-    actions.push(el('button', { class: 'k-btn' + (!saved && tutored ? ' primary' : ''), type: 'button', data: { action: 'new-run' }, on: { click: () => newRun() } }, 'New run'));
-    openDialog('start', el('div', { class: 'k-panel dk-dialog dk-brief', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Briefing' } },
-      el('div', { class: 'k-panel-head' }, el('h2', { text: 'Briefing // Review officer, Kourou' })),
-      el('div', { class: 'dk-dialog-body' },
-        el('p', { text: 'Kourou, 2 January 2097. The Second Great Cataclysm will end Earth on 10 August. The Human Remnant fleet waits in orbit, and this site\'s lifters carry people up to it.' }),
-        el('p', { text: 'You are the review officer. The lists settle most names, and the rest come to you as cases. Approve, and the people in a case join the line for a seat on a lift. Deny, and they stay. Every decision is final. A case left unanswered for five days is turned away.' }),
-        el('p', { text: 'You do not choose how many seats there are. Each lift flies in a real launch window to a fleet ship, and its seats for your cases come from the fuel that window leaves spare. The fleet ships leave in July and August, so seats grow scarce.' }),
-        el('p', { class: 'k-dim', text: 'A record check costs six hours of the clock and can find what a form hides. Watch exposure: if the town learns too much, the site is overrun and the run ends. Space holds the clock.' }),
+    const item = (action, label, note, primary, onClick, extra) => el('button', { class: 'k-btn dk-menu-item' + (primary ? ' primary' : ''), type: 'button', data: Object.assign({ action }, extra || {}),
+      on: { click: onClick } }, el('span', { class: 'dk-menu-label', text: label }), note ? el('span', { class: 'dk-menu-note', text: note }) : null);
+    const group = (id, name, ...kids) => el('section', { class: 'dk-menu-group', data: { group: id }, attrs: { 'aria-label': name } },
+      el('h3', { class: 'k-label dk-menu-head', text: name }), ...kids.filter(Boolean));
+    const soundOn = !snd.muted();
+    const soundItem = item('menu-sound', soundOn ? 'Sound: on' : 'Sound: off', 'quiet, synthesised', false, () => {
+      const off = toggleSound();
+      soundItem.querySelector('.dk-menu-label').textContent = off ? 'Sound: off' : 'Sound: on';
+    });
+    soundItem.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
+    openDialog('title', el('div', { class: 'dk-title-screen', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'The Noah Protocol' } },
+      el('div', { class: 'dk-title-top' },
+        el('span', { class: 'x-ring dk-title-ring', attrs: { 'aria-hidden': 'true' } }),
+        el('span', { class: 'k-label dk-title-kicker', text: 'Ex Uno // Age of Cataclysms // 2097' }),
+        el('h1', { class: 'dk-title-word', text: 'The Noah Protocol' }),
+        el('p', { class: 'dk-title-tag', text: 'Two hundred and nineteen days. Not enough seats. You decide who goes.' })),
+      el('nav', { class: 'dk-menu', attrs: { 'aria-label': 'Main menu' } },
+        group('play', 'Play',
+          saved ? item('continue', 'Continue', `your run, ${fmtDate(saved.t)}`, true, () => { ui.d = saved; ui.snap = null; ui.tut = null; tutTick(); begin(); }) : null,
+          item('practice', 'Practice run', 'five minutes, clock held', !saved && !tutored, () => practice()),
+          item('new-run', 'New run', '2 January to 10 August 2097', !saved && tutored, () => newRun())),
         dkPastRuns(dkReadHistory(), seed => newRun(seed)),
-        el('p', { class: 'k-dim dk-small', text: DK_FICTION })),
-      el('div', { class: 'dk-dialog-actions' }, ...actions)));
+        group('learn', 'Learn',
+          el('div', { class: 'dk-menu-row' },
+            item('how', 'How to play', null, false, () => howTo()),
+            item('world', 'The world of Ex Uno', null, false, () => world()))),
+        el('div', { class: 'dk-menu-row dk-menu-pair' },
+          group('options', 'Options', soundItem),
+          group('about', 'About', el('div', { class: 'dk-menu-row' },
+            item('about', 'About', null, false, () => about()),
+            item('whatsnew', "What's New", null, false, () => whatsNew()))))),
+      el('p', { class: 'k-dim dk-small dk-title-foot', text: DK_FICTION })));
   }
+
+  // A page reached from the title menu: its text, and Back to the menu.
+  function page(kind, heading, ...kids) {
+    openDialog(kind, el('div', { class: 'k-panel dk-dialog dk-page', data: { page: kind }, attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': heading } },
+      el('div', { class: 'k-panel-head' }, el('h2', { text: heading })),
+      el('div', { class: 'dk-dialog-body dk-scroll' }, ...kids),
+      el('div', { class: 'dk-dialog-actions' },
+        el('button', { class: 'k-btn primary', type: 'button', data: { action: 'back' }, on: { click: () => title() } }, 'Back to the menu'))));
+  }
+
+  function howTo() {
+    page('how', 'Briefing // Review officer, Kourou',
+      el('p', { text: 'Kourou, 2 January 2097. The Second Great Cataclysm will end Earth on 10 August. The Human Remnant fleet waits in orbit, and this site\'s lifters carry people up to it.' }),
+      el('p', { text: 'You are the review officer. The lists settle most names, and the rest come to you as cases. Approve, and the people in a case join the line for a seat on a lift. Deny, and they stay. Every decision is final. A case left unanswered for five days is turned away.' }),
+      el('p', { text: 'You do not choose how many seats there are. Each lift flies in a real launch window to a fleet ship, and its seats for your cases come from the fuel that window leaves spare. The fleet ships leave in July and August, so seats grow scarce.' }),
+      el('p', { text: 'A record check costs six hours of the clock and can find what a form hides. Watch exposure: if the town learns too much, the site is overrun and the run ends.' }),
+      el('h3', { class: 'k-label', text: 'Keys' }),
+      el('p', { class: 'k-dim', text: 'Space holds and resumes the clock, 1 and 2 set its speed, Left and Right step through the cases on the desk, C checks the record. On a phone, the tabs at the bottom switch between the desk, the lifts and the log.' }));
+  }
+
+  function world() {
+    page('world', 'The world of Ex Uno',
+      el('p', null, dkLink('Ex Uno', DK_EXUNO), ' is an open, fan-driven storytelling universe that calls itself "the 21st century\'s first true mythology". Its community helps shape the story, through films, lore and a shared glossary.'),
+      el('p', { text: 'Its history runs from the colonisation of the Solar System in the 2020s, through the space navies and the wars of the first space age, to the Age of Cataclysms of 2089 to 2097: a rogue planet called the Interloper, the birth of a new star, Utu, the Great Freeze, and the Second Great Cataclysm that ends Earth on 10 August 2097.' }),
+      el('p', { text: 'The Noah Protocol was the United Nations Joint Space Command\'s programme for choosing who would leave and carrying them to orbit, while those not chosen were kept unaware. Fewer than 700 million people got away. They became the Human Remnant.' }),
+      el('p', { class: 'k-dim', text: 'This game invents one desk inside that programme. The places, people, cases, craft and numbers are placeholders made up for the game, not Ex Uno canon.' }),
+      el('p', null, 'Lore, films and the community: ', dkLink('ex-uno.com', DK_EXUNO), '.'));
+  }
+
+  function about() {
+    page('about', 'About this preview',
+      el('p', { text: 'The Noah Protocol is an unofficial, fan-made game set in the Ex Uno universe, and a work in progress. It is not an official Ex Uno release and is not endorsed by its creators. Ex Uno, its names, story and look belong to Jon Hill, all rights reserved.' }),
+      el('p', { text: 'Made by Jerry Smith and written with Claude AI agents. The launch windows behind every seat are computed with real orbital mechanics, from the physics of his browser spaceflight game Starwright, with n-body gravity added.' }),
+      el('p', { text: 'Your runs are saved only in this browser. Nothing is sent anywhere.' }),
+      el('p', null, 'Source and feedback: ', dkLink('github.com/jsmith0475/ex-uno-games', DK_REPO), '. The Ex Uno universe: ', dkLink('ex-uno.com', DK_EXUNO), '.'),
+      el('p', { class: 'k-dim dk-small', text: DK_FICTION }));
+  }
+
+  function toMenu() { if (ui.flight) return; title(); }
 
   function cardDialog() {
     const c = ui.d.card;
@@ -215,6 +314,7 @@ export function startDesk(host) {
         ...R.notes.map(n => el('p', { class: 'dk-small', text: n })),
         el('p', { class: 'k-dim dk-small', text: DK_FICTION })),
       el('div', { class: 'dk-dialog-actions' },
+        el('button', { class: 'k-btn', type: 'button', data: { action: 'end-menu' }, on: { click: () => title() } }, 'Main menu'),
         el('button', { class: 'k-btn primary', type: 'button', data: { action: 'new-run' }, on: { click: () => newRun() } }, 'Another run'))));
   }
 
@@ -441,7 +541,7 @@ export function startDesk(host) {
       queue: ui.d ? ui.d.queue.length : 0, ended: ui.d && ui.d.ended, card: ui.d && ui.d.card && ui.d.card.kind,
       followups: ui.d && ui.d.followups ? ui.d.followups.filter(f => f.result === 'fired').length : 0,
       flight: ui.flight ? ui.flight.state() : null }),
-    setSpeed, skip, choose, check, newRun, practice, open: id => { ui.open = id; render(true); },
+    setSpeed, skip, choose, check, newRun, practice, title, whatsNew, open: id => { ui.open = id; render(true); },
     // Test hooks: bring the next lift in with an approach card (other cards answered with their first choice).
     forceApproach(kind = 'final') {
       const d = ui.d;
@@ -461,7 +561,7 @@ export function startDesk(host) {
     flyAuto: fast => { if (ui.flight) ui.flight.auto(fast); },
   };
   window.__desk = api;
-  briefing();
+  startup();
   requestAnimationFrame(frame);
   return api;
 }
@@ -493,7 +593,7 @@ function dkLiftRow(d, dep, who) {
 
 function dkReadHistory() { try { return hsParse(localStorage.getItem(HS_KEY)); } catch (e) { return []; } }
 
-// Past runs on this browser, for the briefing: newest first, the latest three in view and the rest folded away.
+// Past runs on this browser, for the title menu: newest first, the latest three in view and the rest folded away.
 function dkPastRuns(list, replay) {
   if (!list.length) return null;
   const row = h => el('li', { class: 'dk-run', data: { tone: h.tone, seed: h.seed } },

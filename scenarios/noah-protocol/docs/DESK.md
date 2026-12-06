@@ -16,7 +16,7 @@ and who was left. The Lift Operations console (`ui/`, `core/game.js`) is kept as
 | `desk/core/flight.js`, `desk/ui/flight-view.js` | The optional flying moment: relative-motion physics (pure), and its screen |
 | `desk/ui/tutorial.js` | The practice run: about five minutes, fixed cases, one coach instruction at a time |
 | `desk/core/epilogue.js` | The ending: `deskEpilogue(desk)` picks a tone from what the player did and writes three to six sentences |
-| `desk/core/history.js` | Past runs on this browser: pure helpers for the short history the briefing shows (at most 20) |
+| `desk/core/history.js` | Past runs on this browser: pure helpers for the short history the title menu shows (at most 20) |
 | `desk/ui/sound.js` | Sound, synthesised with Web Audio: room tone, stamps, card alert, launch rumble, lost-lift chord, end sting |
 | `tools/bundle.mjs --page desk` (`npm run build:desk`) | One file: `.build/noah-protocol-desk/index.html`, opens from disk or on a phone |
 | `core/rendezvous_nbody.js`, `core/nbody_table.js` | The n-body window provider and its propagated table (made by `tools/make_nbody_table.mjs`) |
@@ -97,7 +97,7 @@ the axis and under 0.15 m/s sideways; 90 s on the page. The stakes (`FL_DESK`) a
 
 ## Practice run
 
-The briefing offers a practice run first until one has been finished or skipped on that browser. It walks a new
+The title menu offers a practice run first until one has been finished or skipped on that browser. It walks a new
 player through approving, a record check that finds a forgery, a household, exposure, where seats come from, a lift
 leaving and a Navy card, then offers a real run. Practice cases do not expire, nothing arrives by itself, and nothing
 is saved.
@@ -112,7 +112,7 @@ filled or flown empty, people left in line, needs met or missed by name, househo
 checked or never checked, choices that came back, approaches flown. Thresholds are in `EP_RULES`, demo defaults.
 
 Each finished run (never practice) is added to a short history on this browser (`localStorage`
-`noah-protocol:desk:history:v1`, newest first, at most 20): date, seed, tone, saved of seats, needs met. The briefing
+`noah-protocol:desk:history:v1`, newest first, at most 20): date, seed, tone, saved of seats, needs met. The title menu
 shows it as Past runs, with Replay to start that seed again from 2 January.
 
 Sound is synthesised (Web Audio, no files) and quiet; it starts on the first tap, as phones require. The header's
@@ -132,3 +132,11 @@ Left/Right or mouse back/forward step through the cases. Phone: Desk, Lifts and 
 Every person, case, consequence, number and event is a demo default, not Ex Uno canon; Jon Hill may replace any of it.
 Names are built from the screen kit's lists of common names. Tuning numbers are in `DESK_RULES` and `DESK_NEEDS`;
 follow-up delays, chances and effects are in `deskScheduleFollowups` and `DESK_FOLLOWUPS`.
+
+## Startup: What's New and the title menu
+
+As in Starwright, the game opens on What's New when something is new to this browser (a first visit included), then
+on the title menu: Play (Continue, Practice run, New run), Past runs, Learn (How to play, The world of Ex Uno),
+Options (Sound) and About (About, What's New). The header's Menu button holds the clock, saves and returns to it.
+Entries live in `desk/core/whatsnew.js`: add one at the top for every change a player will notice.
+`?whatsnew=0` keeps the list away (the browser checks use it), `?whatsnew=1` always shows it.
