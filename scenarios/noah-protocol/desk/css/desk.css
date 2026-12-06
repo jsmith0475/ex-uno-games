@@ -285,3 +285,10 @@ body { background: var(--k-bg); overscroll-behavior: none; }
 .dk-menu-item[aria-pressed="false"] .dk-menu-label { color: var(--k-text-dim); }
 @media (min-height: 760px) and (min-width: 700px) { .dk-title-screen { justify-content: center; } .dk-title-foot { margin-top: 0; } }
 .dk-veil[data-kind="whatsnew"], .dk-veil[data-kind="how"], .dk-veil[data-kind="world"], .dk-veil[data-kind="about"] { background: var(--k-bg); }
+
+/* ---- the demo tour (desk/ui/demo.js): the desk plays itself; only the strip's Stop, Sound and Menu take a tap ---- */
+.dk-root[data-demo="yes"] .dk-main, .dk-root[data-demo="yes"] .dk-speeds, .dk-root[data-demo="yes"] .dk-tabs { pointer-events: none; }
+.dk-root[data-demo="yes"] .dk-coach-text { min-height: 4.35em; }
+.dk-option[data-demo-press="yes"], .dk-check-btn[data-demo-press="yes"] { outline: var(--k-bold) solid var(--k-accent); outline-offset: 2px;
+  background: color-mix(in srgb, var(--k-accent) 28%, var(--k-surface)); transition: background var(--k-fast, 120ms) linear; }
+.dk-demo-note { color: var(--k-accent); font-size: calc(var(--k-size) * 0.9); }

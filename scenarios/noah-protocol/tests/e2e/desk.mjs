@@ -417,6 +417,40 @@ await D.ctx.close();
   await L.ctx.close();
 }
 
+// ------------------------------------------------------------ the demo tour
+{
+  const M = await open({ width: 390, height: 844 }, 'fast=1');
+  await M.p.evaluate(() => { localStorage.setItem('noah-protocol:desk:v1', 'SENTINEL'); });
+  await M.p.reload(); await M.p.waitForTimeout(300);
+  ok(await vis(M.p, '[data-action="demo"]'), 'demo: the title menu offers the Demo tour');
+  await M.p.click('[data-action="demo"]'); await M.p.waitForTimeout(200);
+  let m = await st(M.p);
+  ok(m.demo === 'intro' && m.dialog === null && /Kourou, January 2097/.test(await M.p.textContent('.dk-coach-text')), 'demo: it starts on the desk with a caption');
+  const seenSteps = new Set(); let pressed = false, stamped = false;
+  for (let i = 0; i < 400; i++) {
+    m = await st(M.p); if (m.demo) seenSteps.add(m.demo);
+    pressed = pressed || !!(await M.p.$('[data-demo-press="yes"]'));
+    stamped = stamped || !!(await M.p.$('.dk-stamp'));
+    if (m.dialog === 'end') break;
+    await M.p.waitForTimeout(60);
+  }
+  ok(['intro', 'read', 'approve', 'check', 'decide', 'lifts', 'lapse'].every(x => seenSteps.has(x)), 'demo: it goes through every step (' + [...seenSteps].join(', ') + ')');
+  ok(pressed && stamped, 'demo: it shows buttons being pressed and a stamp');
+  ok(m.dialog === 'end' && m.ended && /stand-in officer played this run/.test(await M.p.textContent('.dk-end')) && await vis(M.p, '.dk-epilogue'), 'demo: it ends on the real end report, marked as the demo');
+  const kept = await M.p.evaluate(() => ({ save: localStorage.getItem('noah-protocol:desk:v1'), hist: localStorage.getItem('noah-protocol:desk:history:v1'), prac: localStorage.getItem('noah-protocol:desk:practised') }));
+  ok(kept.save === 'SENTINEL' && kept.hist === null && kept.prac === null, 'demo: the saved run, past runs and practice flag on this browser are untouched');
+  await shot(M.p, 'demo-end');
+  await M.p.click('[data-action="end-menu"]'); await M.p.waitForTimeout(200);
+  ok((await st(M.p)).dialog === 'title' && await M.p.evaluate(() => window.__desk.desk() === null), 'demo: Main menu goes back to the title and drops the demo desk');
+  await M.p.click('[data-action="demo"]'); await M.p.waitForTimeout(300);
+  await M.p.click('[data-action="demo-stop"]'); await M.p.waitForTimeout(200);
+  ok((await st(M.p)).dialog === 'title' && await M.p.evaluate(() => localStorage.getItem('noah-protocol:desk:v1')) === 'SENTINEL', 'demo: Stop the demo goes back to the title, save untouched');
+  await M.ctx.close();
+  const U = await open({ width: 1440, height: 900 }, 'demo=1&fast=1');
+  ok((await st(U.p)).demo !== null, 'demo: ?demo=1 starts the tour as the page loads');
+  await U.ctx.close();
+}
+
 await browser.close();
 ok(errs.length === 0, 'no page errors or console errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
 console.log(`\n${checks - problems.length}/${checks} checks passed`);
