@@ -7,7 +7,7 @@ import { Hud } from './ui/hud.js';
 import { Sound } from './ui/audio.js';
 import { Mission } from './sim/mission.js';
 import { MISSIONS, ACTS, newCampaign, storyFor, record, nextMission, introOf, daysLeft, load, save, kept, keep, recall, dropKept, KEPT_MAX } from './story/campaign.js';
-import { historyHtml, scienceHtml, liveNumbers, liveHtml } from './ui/pages.js';
+import { historyHtml, scienceHtml, aboutHtml, liveNumbers, liveHtml } from './ui/pages.js';
 import { drawMap } from './ui/map.js';
 import { iceLat, lightsAt } from './story/freeze.js';
 import { CAST } from './story/cast.js';
@@ -51,18 +51,45 @@ function setSky(scn) {
 }
 function backdrop(scn) { mission = new Mission(scn, { seed: opt.seed, story: storyFor(camp || newCampaign()) }); setSky(scn); view.reset(); view.mode = 'chase'; mapMode = false; flightEl.hidden = true; }
 
+// Small inline icons for the title menu, our own line work, drawn in the game's accent colour.
+const MENU_IC = {
+  play: '<polygon points="8 5 19 12 8 19" fill="currentColor" stroke="none"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
+  log: '<path d="M6 4h10a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2z"/><path d="M9 8h6M9 12h6"/>',
+  globe: '<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.6 2.6 2.6 13 0 16M12 4c-2.6 2.6-2.6 13 0 16"/>',
+  flask: '<path d="M9 3h6M10 3v6l-4.4 8.2A1.6 1.6 0 0 0 7 20h10a1.6 1.6 0 0 0 1.4-2.8L14 9V3"/><path d="M8 14.5h8"/>',
+  compass: '<circle cx="12" cy="12" r="8"/><polygon points="15.5 8.5 11 11 8.5 15.5 13 13" fill="currentColor" stroke="none"/>',
+  info: '<circle cx="12" cy="12" r="8"/><path d="M12 16v-4"/><path d="M12 8.5h.01"/>',
+  keys: '<rect x="3" y="7" width="18" height="10" rx="1.5"/><path d="M7 11h.01M11 11h.01M15 11h.01M8 14.5h8"/>',
+};
+const mIcon = k => `<svg class="mr-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${MENU_IC[k]}</svg>`;
+const mRow = (id, icon, label, desc, cls = '') => `<button class="menu-row ${cls}" id="${id}">${mIcon(icon)}<span class="mr-label">${label}</span><span class="mr-desc">${desc}</span></button>`;
+
 function titleScreen() {
   state = 'title'; demoOn = false; $('#demo').hidden = true; idleSince = performance.now();
   const saved = load(localStorage);
   backdrop((saved && nextMission(saved)) || MISSIONS[0]);
-  show('title', `<div class="card">
+  show('title', `<div class="card menu">
     <div class="eyebrow">AN EX UNO UNIVERSE FAN GAME · AN INTERACTIVE STORY</div>
     <h1>The Noah Protocol</h1>
-    <div class="rule"></div>
-    <p class="lead">2089. A dark world is falling toward the Moon. You have eight years, one ship, and seats for far too few. Fly her, fight for her, and decide who comes aboard.</p>
+    <p class="lead">2089. A dark world is falling toward the Moon. You have eight years, one ship, and seats for far too few.</p>
     ${saved ? `<p class="grade">${saved.ship.toUpperCase()} · ${saved.log.length} OF ${MISSIONS.length} MISSIONS · ${saved.saved.toLocaleString('en-US')} PEOPLE BROUGHT ABOARD</p>` : ''}
-    <div class="btns">${saved ? '<button class="go" id="s-cont">CONTINUE</button>' : ''}<button class="${saved ? '' : 'go'}" id="s-new">${saved ? 'NEW STORY' : 'BEGIN'}</button><button id="s-missions">MISSIONS</button><button id="s-log">SHIP'S LOG</button></div>
-    <div class="btns second"><button id="s-demo">WATCH A DEMO</button><button id="s-history">THE STORY SO FAR</button><button id="s-science">THE SCIENCE</button><button id="s-keys">HOW TO FLY</button></div>
+    <div class="mgroup"><div class="glabel">PLAY</div>
+      ${saved
+        ? mRow('s-cont', 'play', 'CONTINUE', 'resume your story', 'primary') + mRow('s-new', 'plus', 'NEW STORY', 'begin again from 2089')
+        : mRow('s-new', 'play', 'BEGIN', 'start the story in 2089', 'primary')}
+      ${mRow('s-missions', 'target', 'MISSIONS', 'the campaign, mission by mission')}
+      ${mRow('s-log', 'log', "SHIP'S LOG", 'past runs and kept stories')}
+    </div>
+    <div class="mgroup"><div class="glabel">LEARN AND TOUR</div>
+      ${mRow('s-history', 'globe', 'THE STORY SO FAR', 'how the world ends')}
+      ${mRow('s-science', 'flask', 'THE SCIENCE', 'the maths that moves the ships')}
+      ${mRow('s-demo', 'compass', 'WATCH A DEMO', 'a mission, flown by itself')}
+    </div>
+    <div class="mgroup"><div class="glabel">MORE</div>
+      <div class="mpair">${mRow('s-about', 'info', 'ABOUT EX UNO', '', 'half')}${mRow('s-keys', 'keys', 'HOW TO FLY', '', 'half')}</div>
+    </div>
     <p class="small">${FAN}</p></div>`);
   if (saved) $('#s-cont').onclick = () => { sound.start(); sound.click(); camp = saved; deck(); };
   $('#s-new').onclick = () => { sound.start(); sound.click(); if (saved && !$('#s-new').dataset.sure) { $('#s-new').dataset.sure = 1; $('#s-new').textContent = 'ERASE AND START AGAIN?'; return; } camp = newCampaign(); save(localStorage, camp); prologue(); };
@@ -71,6 +98,7 @@ function titleScreen() {
   $('#s-demo').onclick = () => { sound.start(); sound.click(); demo(); };
   $('#s-history').onclick = () => { sound.start(); sound.click(); readScreen(historyHtml(ACTS), titleScreen); };
   $('#s-science').onclick = () => { sound.start(); sound.click(); readScreen(scienceHtml(), titleScreen); };
+  $('#s-about').onclick = () => { sound.start(); sound.click(); readScreen(aboutHtml(), titleScreen); };
   $('#s-keys').onclick = () => { sound.start(); sound.click(); keysScreen(titleScreen); };
 }
 
