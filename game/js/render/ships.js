@@ -361,5 +361,145 @@ export function buildBuoy() {
   return g;
 }
 
+// ------------------------------------------------------------------------------------------ ice container (14 m)
+export function buildCrate() {
+  const M = mats(), b = new Builder(6);
+  b.box(M.armor, 6, 6, 12); b.box(M.dark, 6.6, 6.6, 1.2, 0, 0, -4); b.box(M.dark, 6.6, 6.6, 1.2, 0, 0, 4);
+  for (const [x, y] of [[1, 1], [1, -1], [-1, -1], [-1, 1]]) b.box(M.dark, 0.7, 0.7, 12.6, x * 3.1, y * 3.1, 0);
+  b.box(M.tealSoft, 4.4, 0.2, 3, 0, 3.05, 0); b.box(M.orange, 0.5, 0.5, 0.5, 0, 3.6, 5.6);
+  const beacon = flare(M.glow, TEAL, 9);
+  const g = b.build('crate'); g.add(beacon);
+  g.userData.update = (e, dt, t) => { beacon.material.opacity = e.delivered ? 0 : (Math.sin(t * 4 + e.id) > 0.5 ? 0.8 : 0.1); };
+  return g;
+}
+
+// ------------------------------------------------------------------------------------------ keel section (90 m)
+export function buildSection() {
+  const M = mats(), b = new Builder(40), r = rand(909);
+  b.loft(M.hull, [{ z: -45, w: 22, h: 14 }, { z: 45, w: 22, h: 14 }].map(q => ({ ...q, cut: 0.3 })));
+  for (let i = 0; i < 6; i++) { const z = -40 + i * 16; b.box(M.dark, 46, 3, 2.4, 0, 0, z); b.box(M.dark, 3, 30, 2.4, 0, 0, z); }
+  b.box(M.dark, 8, 8, 94, 0, -17, 0); b.box(M.armor, 30, 1.2, 80, 0, 14.4, 0);
+  for (let i = 0; i < 14; i++) b.box(r() < 0.5 ? M.dark : M.armor, 2 + r() * 6, 1 + r() * 2, 3 + r() * 8, (r() - 0.5) * 36, 15.5, (r() - 0.5) * 80);
+  for (const z of [-44, 44]) for (const x of [-18, 18]) b.box(M.orange, 1, 1, 1, x, 12, z);
+  const g = b.build('section');
+  for (const z of [-46, 46]) { const f = flare(M.glow, WARM, 26); f.position.set(0, 16, z); g.add(f); }
+  return g;
+}
+
+// ------------------------------------------------------------------------------------------ supply barge (110 m)
+export function buildBarge(e) {
+  const M = mats(), b = new Builder(30), r = rand(77 + ((e && e.id) || 0)), ice = e && /ice/i.test(e.name || '');
+  b.box(M.dark, 10, 8, 104, 0, 0, 0);                                           // spine
+  b.loft(M.hull, [{ z: -55, w: 5, h: 5 }, { z: -47, w: 11, h: 9 }, { z: -40, w: 11, h: 9 }].map(q => ({ ...q, n: 14, round: 4 })));   // tow cab
+  b.add(M.glass, new THREE.SphereGeometry(1, 16, 10), 0, 6, -48, 0, 0, 0, 5, 3, 5);
+  for (let i = 0; i < 5; i++) for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+    const z = -28 + i * 17;
+    if (ice) b.tube(M.armor, 9, 9, 15, sx * 14, sy * 12, z, 16); else b.box(r() < 0.5 ? M.armor : M.station, 17, 14, 15, sx * 14, sy * 11, z);
+    b.box(M.dark, 1.2, 26, 1.2, sx * 14, 0, z - 8.2);
+  }
+  b.tube(M.dark, 7, 10, 8, 0, 0, 55, 16); b.tube(M.blue, 6.4, 6.4, 0.3, 0, 0, 59.2, 16);
+  b.box(M.panel, 46, 0.3, 12, 0, 22, -20);
+  const g = b.build('barge');
+  for (const z of [-56, 58]) { const f = flare(M.glow, ice ? TEAL : WARM, 22); f.position.set(0, 9, z); g.add(f); }
+  return g;
+}
+
+// the long hull the ark and the half-built ark share
+const ARK_HULL = [{ z: -600, w: 26, h: 26 }, { z: -565, w: 68, h: 58 }, { z: -480, w: 104, h: 84 }, { z: -220, w: 120, h: 95 }, { z: 300, w: 120, h: 95 },
+  { z: 470, w: 102, h: 84 }, { z: 560, w: 82, h: 70 }, { z: 600, w: 70, h: 60 }].map(q => ({ ...q, n: 28, round: 3.2 }));
+
+// ------------------------------------------------------------------------------------------ the Ark Yard (cradle 1.4 km)
+export function buildYard(e) {
+  const M = mats(), b = new Builder(80), g = new THREE.Group();
+  g.name = 'yard';
+  // the cradle: four rails and a hoop every 170 m, open so that a hull can be walked in and out
+  const W = 330, H = 320, L = 700;
+  for (const [x, y] of [[1, 1], [1, -1], [-1, -1], [-1, 1]]) { b.box(M.station, 22, 22, 2 * L, x * W, y * H, 0); b.box(M.dark, 8, 8, 2 * L, x * (W - 24), y * (H - 24), 0); }
+  for (const [x, y] of [[1, 0], [-1, 0], [0, 1]]) b.box(M.station, 12, 12, 2 * L, x * W, y * H, 0);
+  const lights = [];
+  for (let i = 0; i <= 8; i++) {
+    const z = -L + i * 175;
+    b.box(M.station, 2 * W, 14, 14, 0, H, z); b.box(M.station, 2 * W, 14, 14, 0, -H, z); b.box(M.station, 14, 2 * H, 14, W, 0, z); b.box(M.station, 14, 2 * H, 14, -W, 0, z);
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) b.box(M.dark, 150, 8, 8, sx * (W - 52), sy * (H - 52), z, 0, 0, sx * sy * -0.785);
+        b.box(M.warm, 1.5, 1.5, 1.5, W - 8, H - 8, z); b.box(M.warm, 1.5, 1.5, 1.5, -W + 8, H - 8, z);
+    if (i % 2 === 0) lights.push([W - 8, H - 10, z], [-W + 8, H - 10, z]);
+    // gantry arms reaching in toward the hull
+    if (i % 2) for (const x of [-1, 1]) { b.box(M.dark, 90, 4, 4, x * (W - 45), -H + 60, z); b.box(M.armor, 10, 14, 10, x * (W - 92), -H + 60, z); }
+  }
+  // where the riggers live: a drum and its solar wings, on the sunward rail
+  b.tube(M.station, 34, 34, 230, W + 70, H - 20, -180, 24); b.tube(M.dark, 37, 37, 10, W + 70, H - 20, -180, 24); b.tube(M.dark, 37, 37, 10, W + 70, H - 20, -90, 24);
+  b.box(M.station, 60, 10, 10, W + 30, H - 20, -180); b.box(M.station, 60, 10, 10, W + 30, H - 20, -100);
+  for (const z of [-330, -30]) b.box(M.panel, 150, 0.6, 60, W + 130, H + 40, z, 0, 0, 0.35);
+  b.tube(M.dark, 2, 2, 160, W + 70, H + 80, -180, 6, 0); b.box(M.red, 2, 2, 2, W + 70, H + 162, -180);
+  const frame = b.build('cradle'); g.add(frame);
+  const band = new THREE.MeshBasicMaterial({ map: windowBand('#ffd9a0', 29, 3), color: new THREE.Color(WARM).multiplyScalar(1.5), toneMapped: false, side: THREE.DoubleSide });
+  band.map.repeat.set(4, 1);
+  const hb = new THREE.Mesh(new THREE.CylinderGeometry(34.4, 34.4, 60, 48, 1, true), band); hb.rotation.x = Math.PI / 2; hb.position.set(W + 70, H - 20, -230); g.add(hb);
+  for (const p of lights) { const f = flare(M.glow, WARM, 46); f.position.set(p[0], p[1], p[2]); g.add(f); }
+  // what is in the cradle, by stage: 1 to 3 keel sections, then ribs, then a half-plated hull
+  const keel = [0, 1, 2].map(i => { const k = new Builder(60); k.loft(M.hull, [{ z: -200, w: 46, h: 20 }, { z: 200, w: 46, h: 20 }].map(q => ({ ...q, cut: 0.3 })));
+    for (let j = 0; j < 9; j++) { k.box(M.dark, 96, 4, 4, 0, 0, -180 + j * 45); k.box(M.dark, 4, 50, 4, 0, 0, -180 + j * 45); }
+    k.box(M.dark, 14, 14, 404, 0, -28, 0);
+    const m = k.build('keel' + i); m.position.set(0, -118, -400 + i * 400); g.add(m); return m; });
+  const rb = new Builder(60);
+  for (let i = 0; i < 15; i++) { const z = -520 + i * 74, w = i < 2 ? 70 + i * 30 : i > 12 ? 100 - (i - 12) * 15 : 118, h = w * 0.8;
+    rb.add(M.dark, new THREE.TorusGeometry(1, 0.035, 6, 40), 0, 0, z, 0, 0, 0, w, h, 60); }
+  for (const [x, y] of [[0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7], [1, 0], [-1, 0], [0, 1]]) rb.box(M.dark, 5, 5, 1040, x * 116, y * 93, 0);
+  const ribs = rb.build('ribs'); g.add(ribs);
+  const pb = new Builder(90);
+  pb.loft(M.hull, ARK_HULL.filter(q => q.z <= -220).concat([{ z: -60, w: 120, h: 95, n: 28, round: 3.2 }]), false);
+  const plates = pb.build('plates'); g.add(plates);
+  const sparks = [0, 1, 2].map(i => { const f = flare(M.glow, 0xbfe4ff, 30); f.position.set((i - 1) * 90, 96 - Math.abs(i - 1) * 30, -40 + i * 60); g.add(f); return f; });
+  g.userData.update = (en, dt, t) => {
+    const st = en.stage === undefined ? 3 : en.stage;
+    keel.forEach((k, i) => { k.visible = st > i && st < 5; });
+    ribs.visible = st >= 3 && st < 5; plates.visible = st === 4;
+    sparks.forEach((f, i) => { f.visible = st >= 1 && st < 5; f.material.opacity = Math.sin(t * (7 + i * 3) + i * 2) > 0.86 ? 1 : 0; });
+  };
+  return g;
+}
+
+// ------------------------------------------------------------------------------------------ an ark (1.2 km, 40,000 berths)
+export function buildArk(e) {
+  const M = mats(), b = new Builder(90), g = new THREE.Group(), r = rand(404);
+  g.name = 'ark';
+  b.loft(M.hull, ARK_HULL);
+  b.add(M.dark, new THREE.SphereGeometry(1, 28, 14), 0, 0, -585, 0, 0, 0, 62, 54, 26);                 // prow shield
+  for (let i = 0; i < 26; i++) { const z = -430 + r() * 860, a = r() * 6.283;                           // hull works
+    b.box(r() < 0.5 ? M.dark : M.armor, 10 + r() * 30, 3 + r() * 5, 14 + r() * 50, Math.cos(a) * 117, Math.sin(a) * 92, z, 0, 0, a + Math.PI / 2); }
+  b.box(M.dark, 44, 16, 760, 0, 98, 20); b.box(M.armor, 30, 8, 420, 0, 108, -60);                       // dorsal spine
+  b.box(M.dark, 44, 12, 520, 0, -98, 60);
+  for (const s of [-1, 1]) for (const y of [-34, -8, 18, 44]) b.box(M.warm, 0.8, 2.2, 640, s * (119.5 - Math.abs(y - 5) * 0.16), y, 40);   // berth decks, lit
+  b.tube(M.dark, 3, 3, 150, 0, 180, -300, 8, 0); b.box(M.red, 3, 3, 3, 0, 256, -300);
+  // stern: four ring drives, the same family as the carrier's
+  const fx = new THREE.Group();
+  for (const [x, y] of [[1, 1], [1, -1], [-1, -1], [-1, 1]]) {
+    const cx = x * 62, cy = y * 48;
+    b.tube(M.dark, 30, 36, 60, cx, cy, 615, 24); b.ring(M.hull, 44, 9, cx, cy, 640, 40, 10);
+    b.ring(M.teal, 36, 2.2, cx, cy, 648, 48, 8);
+    const d = driveDisc(TEAL, 40); d.position.set(cx, cy, 650); fx.add(d);
+    const pl = plume(TEAL, 38, 420); pl.position.set(cx, cy, 652); fx.add(pl);
+  }
+  g.add(b.build('hull')); g.add(fx);
+  // two habitat rings turning opposite ways
+  const band = new THREE.MeshBasicMaterial({ map: windowBand('#ffd9a0', 51, 3), color: new THREE.Color(WARM).multiplyScalar(1.5), toneMapped: false, side: THREE.DoubleSide });
+  band.map.repeat.set(12, 1);
+  const rings = [-170, 150].map((z, k) => { const rbld = new Builder(70);
+    rbld.add(M.station, new THREE.TorusGeometry(265, 24, 10, 96), 0, 0, 0, 0, 0, 0, 1, 1, 1.5);
+    rbld.add(M.dark, new THREE.TorusGeometry(265, 27, 4, 96), 0, 0, 0, 0, 0, 0, 1, 1, 0.3);
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; rbld.box(M.station, 16, 150, 14, Math.sin(a) * 180, Math.cos(a) * 180, 0, 0, 0, -a); }
+    const m = rbld.build('ring' + k);
+    for (const rad of [289.3, 240.6]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, 16, 128, 1, true), band); c.rotation.x = Math.PI / 2; m.add(c); }
+    m.position.z = z; g.add(m); return m; });
+  for (const s of [-1, 1]) { const np = nameplate((e && e.name ? e.name : 'Ark One').toUpperCase(), 150); np.position.set(s * 120.6, 62, -330); np.rotation.y = s * Math.PI / 2; g.add(np); }
+  g.userData.update = (en, dt, t) => {
+    rings[0].rotation.z = t * 0.06; rings[1].rotation.z = -t * 0.06;
+    const th = en.throttle || 0;
+    for (const c of fx.children) { if (c.material.uniforms) { c.material.uniforms.uPower.value = 0.1 + 0.5 * th; c.material.uniforms.uTime.value = t; c.scale.z = 0.15 + 0.85 * th; } else c.material.opacity = 0.25 + 0.5 * th; }
+  };
+  return g;
+}
+
 export const BUILDERS = { carrier: buildCarrier, interceptor: buildInterceptor, lifter: buildLifter, raider: buildRaider, station: buildStation,
-  tug: buildTug, pod: buildPod, debris: buildDebris, wreck: buildWreck, buoy: buildBuoy };
+  tug: buildTug, pod: buildPod, debris: buildDebris, wreck: buildWreck, buoy: buildBuoy,
+  crate: buildCrate, section: buildSection, barge: buildBarge, yard: buildYard, ark: buildArk };

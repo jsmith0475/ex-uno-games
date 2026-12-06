@@ -109,10 +109,13 @@ await page.click('#s-cont'); await page.waitForSelector('#s-orders');
 check(/The Pass/i.test(await page.textContent('#screen')), 'continue goes to mission three');
 check((await np('Object.keys(localStorage)')).every(k => k.startsWith('exuno-noah.')), 'saved under the game\'s own storage names');
 
-// --- three more missions flown end to end by the crew
+// --- more missions from each act flown end to end by the crew
 for (const [id, test, what] of [
   ['a1-rescue', 'r.success && r.saved === 135', 'the rescue brings 135 people off Kestrel Ring'],
   ['a1-debris-field', 'r.success', 'the debris field: pods towed home'],
+  ['a2-ice-from-the-moon', 'r.success', 'ice from the Moon: containers caught in lunar orbit'],
+  ['a2-keel', 'r.success', 'the keel: three sections towed into the Ark Yard'],
+  ['a2-first-ark', 'r.success', 'the first ark flies and the Windward stays with her'],
   ['a3-first-lift', 'r.success && r.saved === 2400 && r.landed', 'the first lift: 2,400 aboard and the interceptor landed'],
 ]) {
   await page.goto(base + '?q=low&start=flight&auto=1&m=' + id); await state('flight');

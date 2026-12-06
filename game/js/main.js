@@ -5,7 +5,7 @@ import { View } from './render/view.js';
 import { Hud } from './ui/hud.js';
 import { Sound } from './ui/audio.js';
 import { Mission } from './sim/mission.js';
-import { MISSIONS, ACTS, newCampaign, storyFor, record, nextMission, daysLeft, load, save } from './story/campaign.js';
+import { MISSIONS, ACTS, newCampaign, storyFor, record, nextMission, introOf, daysLeft, load, save } from './story/campaign.js';
 import { CAST } from './story/cast.js';
 import { DT } from './sim/world.js';
 import { qRot, norm } from './physics/vec.js';
@@ -82,7 +82,7 @@ function deck() {
     ${lastDone ? `<div class="log"><div class="eyebrow">SHIP'S LOG</div><p><b>${esc(lastDone.title)}.</b> ${esc(lastDone.text)}</p></div>` : ''}
     ${next ? `<div class="eyebrow">ACT ${next.act} · ${esc(act.title.toUpperCase())} · MISSION ${next.n}</div>
       <h2>${esc(next.title)}</h2>
-      <div class="talk">${talk(next.intro || [])}</div>
+      <div class="talk">${talk(introOf(next, storyFor(camp)))}</div>
       <div class="btns"><button class="go" id="s-orders">ORDERS</button><button id="s-list">MISSIONS</button><button id="s-crew">CREW</button><button id="s-title">TITLE</button></div>`
     : `<h2>To be continued</h2><p class="lead">This is as far as the story has been built. The next chapters are on their way.</p>
       <div class="btns"><button class="go" id="s-list">MISSIONS</button><button id="s-crew">CREW</button><button id="s-title">TITLE</button></div>`}
@@ -117,9 +117,15 @@ function crewScreen() {
   else if (f.saved_riggers === false) notes.push('The dock arm of Kestrel Ring went dark. Joss Varga walked out of it alone.');
   else if (f.saved_families === false) notes.push('The habitat arc of Kestrel Ring went dark. Joss Varga knows who was first.');
   if (f.data) notes.push(f.data === 'open' ? 'You told the world about the Interloper.' : 'You sent the Interloper data under seal.');
+  if (f.camp) notes.push(f.camp === 'rescue' ? 'You missed the burn window to pick up the miners of Shackleton camp.' : 'You kept the burn window. Five of the twelve at Shackleton camp lived.');
+  if (f.pace) notes.push(f.pace === 'fast' ? 'The Ark Yard runs double shifts on your word.' : 'The Ark Yard keeps safe shifts on your word.');
+  if (f.crippled) notes.push(f.crippled === 'aboard' ? 'You took twenty people off a crippled raider. Tomas Hale remembers it.' : 'You left a crippled raider a beacon and a day of air.');
+  if (f.load) notes.push(f.load === 'over' ? 'You loaded everyone at the fence on the last lift from the Gulf.' : 'Three hundred people watched the last lift leave the Gulf from behind a fence.');
+  if (f.barge) notes.push(f.barge === 'give' ? 'You gave Hale the ice barge: water for four thousand people on the ice.' : 'You refused Hale the ice barge and held the yard.');
+  if (f.list) notes.push(f.list === 'sign' ? 'You signed the riggers and their families on to Ark One.' : 'You would not open the list for the riggers of the Ark Yard.');
   if (f.crew) notes.push(f.crew === 'truth' ? 'The crew know everything the order says.' : 'The crew have not been told what the order says.');
   show('', `<div class="card wide"><div class="eyebrow">${esc(camp.ship.toUpperCase())}</div><h2>Crew and people</h2>
-    <div class="talk">${CAST.map(c => `<div class="line"><b>${esc(c.name)}</b><span>${esc(c.role)}</span></div>`).join('')}</div>
+    <div class="talk">${CAST.filter(c => !c.from || camp.at >= c.from - 1).map(c => `<div class="line"><b>${esc(c.name)}</b><span>${esc(c.role)}</span></div>`).join('')}</div>
     ${notes.length ? `<div class="eyebrow" style="margin-top:14px">WHAT YOU HAVE DONE</div>${notes.map(n => `<p>${esc(n)}</p>`).join('')}` : ''}
     <div class="btns"><button class="go" id="s-back">BACK</button></div><p class="small">${FAN}</p></div>`);
   $('#s-back').onclick = () => { sound.click(); deck(); };

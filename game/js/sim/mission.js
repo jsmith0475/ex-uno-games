@@ -41,7 +41,10 @@ export class Mission {
     } else {
       const mv = this._moonVel(), n = norm(cross(w.moon, mv));
       if (this.primary === 'moon') {
-        const u = norm(rotateAbout(scale(norm(w.moon), -1), n, (P.phase ?? 40) * deg)), r = R_MOON + (P.alt ?? 120e3);
+        let ph = P.phase ?? 40;
+        if (P.sunlit) { const sd = norm(sub(w.sun, w.moon)); let best = -9;     // start over the day side
+          for (let a = 0; a < 360; a += 15) { const d = dot(norm(rotateAbout(scale(norm(w.moon), -1), n, a * deg)), sd); const fit = -Math.abs(d - 0.32); if (fit > best) { best = fit; ph = a; } } }   // low morning light: long shadows
+        const u = norm(rotateAbout(scale(norm(w.moon), -1), n, ph * deg)), r = R_MOON + (P.alt ?? 120e3);
         const u2 = P.polar ? norm(rotateAbout(u, norm(cross(n, u)), 0)) : u;
         const head = P.polar ? n : norm(cross(n, u2));
         pos = add(w.moon, scale(u2, r)); vel = add(mv, scale(head, Math.sqrt(GM_MOON / r)));
@@ -50,7 +53,7 @@ export class Mission {
       }
     }
     const st = sc.station;
-    this.station = w.add(makeEntity(SPECS[(st && st.spec) || 'buoy'], { name: (st && st.name) || 'Nav point', pos, vel, noHit: true, spin: 0,
+    this.station = w.add(makeEntity(SPECS[(st && st.spec) || 'buoy'], { name: (st && st.name) || P.name || 'Nav point', pos, vel, noHit: true, spin: 0,
       hidden: !st, model: st && st.model, anchor: true }));
     if (st && st.tumble) this.station.w = st.tumble.slice();
     this.station.q = this._frameQ(this.station);
@@ -83,6 +86,8 @@ export class Mission {
     if (this.primary === 'moon') return { name: 'Moon', pos: this.world.moon, vel: this._moonVel(), R: R_MOON, mu: GM_MOON };
     return { name: 'Earth', pos: [0, 0, 0], vel: [0, 0, 0], R: R_EARTH, mu: GM_EARTH, far: true };
   }
+  /** What the map is drawn round: the body below, or the yard itself when nothing is near. */
+  mapBody() { const p = this.primaryState(); return p.far ? { pos: this.station.pos, R: 9e3, local: true } : { pos: p.pos, R: p.R }; }
   /** Local frame at an entity: up (away from the primary), along its path, across. */
   frame(e) { const p = this.primaryState(); return orbitFrame(sub(e.pos, p.pos), sub(e.vel, p.vel)); }
   _frameQ(e) { const f = this.frame(e); return qLook(f.along, f.up); }
@@ -95,7 +100,7 @@ export class Mission {
     const e = this.world.add(makeEntity(SPECS[spec], { ...props, ...(where || {}) }));
     if (!props.q) e.q = this._frameQ(e);
     if (e.team === 'raider') { e.state = e.state || 'approach'; e.stateT = 0; e.jinkPhase = this.rng() * 6; this.raiders.push(e); }
-    if (e.kind === 'pod' || props.item) this.items.push(e);
+    if (e.kind === 'pod' || e.kind === 'crate' || e.kind === 'section' || props.item) this.items.push(e);
     if (e.kind === 'debris') this.hazards.push(e);
     return e;
   }
@@ -233,7 +238,7 @@ export class Mission {
       if (this.station.spin !== undefined) this.station.spin += dt * 0.105;
       if (!this.sc.station || !this.sc.station.tumble) this.station.q = this._frameQ(this.station);
       for (const mv of this.movers) mv.place(this, mv.e, dt);
-      for (const it of this.items) if (it.heldBy && it.alive) { const h = it.heldBy; it.pos = add(h.pos, qRot(h.q, [0, -4, 16 + it.slot * 14])); it.vel = h.vel.slice(); it.q = h.q.slice(); }
+      for (const it of this.items) if (it.heldBy && it.alive) { const h = it.heldBy; it.pos = add(h.pos, qRot(h.q, [0, -4, 16 + it.slot * 14 + (it.spec.radius > 20 ? it.spec.radius + 6 : 0)])); it.vel = h.vel.slice(); it.q = h.q.slice(); }
       if (this.flags.launching) this._ride(this.fighter, dt);
       if (this.phase === 'landing' || (this.phase === 'done' && this.landing)) this._land(dt);
     });
@@ -558,33 +563,34 @@ export function scan(text, targets, { range = 2500, secs = 5, cone = 0.14, by = 
     progress(m) { const t = this.aim(m); return t ? `READING ${Math.round(100 * t.scan / secs)}%` : ''; },
     hint(m, k) { return `Close to ${fmtKm(range)} and hold the sight on it · ${k('Tab')} next`; } };
 }
-/** With the tug: take hold of each item (meet it gently) and bring it to the ship's port bay. */
-export function grab(text, items, { capacity = 2 } = {}) {
+/** With the tug: take hold of each item (meet it gently) and bring it to the ship's port bay, or to `to(m)` if given. */
+export function grab(text, items, { capacity = 2, to = null, range = 260, toName = null } = {}) {
+  const dest = m => { if (to) { const t = to(m); return { pos: t.pos, vel: t.vel, ent: t }; } const c = m.carrier; return { pos: add(c.pos, qRot(c.q, c.spec.hangarApproach)), vel: c.vel, ent: c }; };
   return { text, warp: 2,
     begin(m) { this.list = items(m); m.stats.recovered = m.stats.recovered || 0; },
     open(m) { return this.list.filter(e => e.alive && !e.delivered); },
     held(m) { return this.list.filter(e => e.alive && e.heldBy && !e.delivered); },
-    aim(m) { const h = this.held(m), free = this.open(m).filter(e => !e.heldBy); return (h.length >= capacity || !free.length) ? m.carrier : nearest(m.player, free); },
-    craftGoal(m, f) { const t = this.aim(m);
-      if (t === m.carrier) return { pos: add(t.pos, qRot(t.q, t.spec.hangarApproach)), vel: t.vel, vmax: 700 };
-      return t ? { pos: t.pos, vel: t.vel, vmax: 600, standoff: 0 } : null; },
+    aim(m) { const h = this.held(m), free = this.open(m).filter(e => !e.heldBy); return (h.length >= capacity || !free.length) ? dest(m).ent : nearest(m.player, free); },
+    craftGoal(m, f) { const t = this.aim(m), d = dest(m);
+      if (t === d.ent) return { pos: d.pos, vel: d.vel, vmax: 700, standoff: to ? range * 0.5 : 0 };
+      return t ? { pos: t.pos, vel: t.vel, vmax: 600, standoff: t.spec.radius > 20 ? t.spec.radius * 0.6 : 0 } : null; },
     tick(m) {
       const f = m.fighter;
       if (f && f.alive && !f.kinematic && f.spec.grapple) {
         const G = f.spec.grapple, held = this.held(m);
-        for (const e of this.open(m)) if (!e.heldBy && held.length < capacity && dist(e.pos, f.pos) < G.range && len(sub(e.vel, f.vel)) < G.speed) {
+        for (const e of this.open(m)) if (!e.heldBy && held.length < capacity && dist(e.pos, f.pos) < G.range + (e.spec.radius > 20 ? e.spec.radius : 0) && len(sub(e.vel, f.vel)) < G.speed) {
           e.heldBy = f; e.slot = held.length; e.kinematic = true; held.push(e); m.world.emit('grab', { id: e.id, name: e.name }); if (e.onGrab) e.onGrab(m); }
-        const gate = add(m.carrier.pos, qRot(m.carrier.q, m.carrier.spec.hangarApproach));
-        if (held.length && dist(gate, f.pos) < 260 && len(sub(f.vel, m.carrier.vel)) < 60) for (const e of held) {
+        const d = dest(m);
+        if (held.length && dist(d.pos, f.pos) < range && len(sub(f.vel, d.vel)) < 60) for (const e of held) {
           e.delivered = true; e.heldBy = null; e.hidden = true; e.noHit = true; m.stats.recovered++; m.world.emit('deliver', { id: e.id, name: e.name }); if (e.onDeliver) e.onDeliver(m); }
       }
       for (const e of this.list) if (e.alive && !e.delivered && e.until && m.time > e.until) { e.alive = false; e.lostToTime = true; m.world.emit('destroyed', { id: e.id, kind: 'pod', name: e.name, pos: e.pos.slice(), quiet: true }); }
       return this.open(m).length === 0;
     },
-    hint(m, k) { const h = this.held(m).length; return h >= capacity || (h && !this.open(m).some(e => !e.heldBy)) ? `Bring them to the port side of ${m.cfg.ship}, slower than 60 m/s` : `Meet it gently: inside 60 m, slower than 18 m/s, and the grapple takes hold`; } };
+    hint(m, k) { const h = this.held(m).length; return h >= capacity || (h && !this.open(m).some(e => !e.heldBy)) ? `Bring ${h > 1 ? 'them' : 'it'} to ${toName || 'the port side of ' + m.cfg.ship}, slower than 60 m/s` : `Meet it gently: inside 60 m, slower than 18 m/s, and the grapple takes hold`; } };
 }
 /** Bring the small craft to a port on something that may be turning, and hold there until the clamps close. */
-export function dock(text, to, { port = [0, 0, 0], range = 45, speed = 8, secs = 2.5, deadline = null, onDone = null } = {}) {
+export function dock(text, to, { port = [0, 0, 0], range = 45, speed = 8, secs = 2.5, deadline = null, onDone = null, label = 'CLAMPS' } = {}) {
   const where = m => { const t = to(m), off = qRot(t.q, port); return { pos: add(t.pos, off), vel: add(t.vel, cross(qRot(t.q, t.w || [0, 0, 0]), off)), t }; };
   return { text, warp: 1, aim: m => to(m), ref: m => to(m), where,
     begin() { this.held = 0; },
@@ -595,7 +601,7 @@ export function dock(text, to, { port = [0, 0, 0], range = 45, speed = 8, secs =
       if (this.held >= secs) { m.portMark = null; m.world.emit('dock', { id: p.t.id }); if (onDone) onDone(m, true); return true; }
       if (deadline && m.time > deadline(m)) { m.portMark = null; if (onDone) onDone(m, false); return 'fail'; } },
     left(m) { return deadline ? Math.max(0, deadline(m) - m.time) : null; },
-    progress(m) { return this.held > 0 ? `CLAMPS ${Math.round(100 * this.held / secs)}%` : ''; },
+    progress(m) { return this.held > 0 ? `${label} ${Math.round(100 * this.held / secs)}%` : ''; },
     hint(m, k) { return `Fly to the round mark and stay with it: inside ${range} m, slower than ${speed} m/s`; } };
 }
 /** Shoot each of a list of things (practice drones, rubble). */
@@ -617,6 +623,14 @@ export function orbit(text, test, { face = 'pro' } = {}) {
 /** Let time pass, or wait for something. */
 export function wait(text, until, { warp = 8, silent = false, ...rest } = {}) {
   return { text, warp, silent, ...rest, tick(m) { return typeof until === 'number' ? m.time - this.t0 >= until : !!until(m, this); } };
+}
+/** Keep the ship within `range` of something that is under way, for `secs` seconds in all. */
+export function escort(text, whom, { range = 6000, secs = 60, behind = 2500 } = {}) {
+  return { text, warp: 4, begin() { this.kept = 0; }, aim: m => whom(m), ref: m => whom(m),
+    shipGoal(m) { const t = whom(m); return { ...m.at(t, { along: -behind, across: 900 }), ref: t }; },
+    tick(m, dt) { if (dist(whom(m).pos, m.carrier.pos) < range) this.kept += dt; m.stats.kept = this.kept; return this.kept >= secs; },
+    progress(m) { return `IN STATION ${Math.round(100 * this.kept / secs)}%`; },
+    hint(m, k) { return dist(whom(m).pos, m.carrier.pos) < range ? `Hold here beside her · ${k('H')} helm` : `Close to within ${fmtKm(range)} and match her speed · ${k('H')} helm`; } };
 }
 /** Fly home and land in the port bay. */
 export function land(text) {

@@ -37,6 +37,13 @@ export const SPECS = {
   debris: { kind: 'debris', length: 20, radius: 12, hull: 14 },
   wreck: { kind: 'wreck', length: 420, radius: 220, hull: 1e9 },
   buoy: { kind: 'buoy', length: 12, radius: 8, hull: 1e9 },
+  // Cargo and yard work (Act 2).
+  crate: { kind: 'crate', length: 14, radius: 8, hull: 60 },
+  section: { kind: 'section', length: 90, radius: 34, hull: 2000 },
+  barge: { kind: 'barge', length: 110, radius: 45, hull: 420 },
+  // The Ark Yard at the stable point behind the Moon, and what it builds.
+  yard: { kind: 'yard', length: 1500, radius: 700, hull: 1e9 },
+  ark: { kind: 'ark', length: 1300, radius: 600, hull: 9000 },
   // Lift terminal: wheel station 520 m across.
   station: { kind: 'station', length: 520, radius: 270, hull: 1e9 },
 };
