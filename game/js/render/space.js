@@ -160,12 +160,35 @@ const MOON_FRAG = `
 precision highp float;
 uniform vec3 uSun; uniform vec3 uCenter; varying vec3 vObj; varying vec3 vWorld;
 ${NOISE}
+vec3 hash3(vec3 p){ return vec3(hash(p), hash(p + 17.3), hash(p + 41.7)); }
+// craters at one size: returns (height, rim light) and pushes the normal toward or away from each bowl
+vec2 craters(vec3 p, float s, inout vec3 bend){
+  vec3 q = p * s, c = floor(q); vec2 o = vec2(0.0);
+  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) for (int k = -1; k <= 1; k++){
+    vec3 cell = c + vec3(float(i), float(j), float(k)); vec3 h = hash3(cell);
+    if (h.x < 0.45) continue;
+    vec3 ctr = cell + 0.25 + 0.5 * h; float rad = 0.16 + 0.26 * h.y; vec3 d = q - ctr; float t = length(d) / rad;
+    if (t > 1.5) continue;
+    float bowl = smoothstep(1.0, 0.25, t), rim = smoothstep(0.75, 1.0, t) * smoothstep(1.5, 1.0, t);
+    o += vec2(rim * 0.5 - bowl, rim);
+    bend += normalize(d + 1e-5) * (bowl * smoothstep(0.2, 0.9, t) * 1.3 - rim * 0.9) / s * 9.0;
+  }
+  return o;
+}
 void main(){
   vec3 p = normalize(vObj); vec3 N = normalize(vWorld - uCenter);
+  float px = length(fwidth(p));                              // how much Moon one pixel covers
   float mare = smoothstep(0.45, 0.62, fbm(p * 2.2 + 5.0));
-  float cr = fbm(p * 14.0);
-  vec3 a = mix(vec3(0.46, 0.45, 0.43), vec3(0.20, 0.20, 0.21), mare) * (0.8 + 0.4 * cr);
-  gl_FragColor = vec4(a * max(dot(N, uSun), 0.0) * 1.4 + a * 0.004, 1.0);
+  vec3 bend = vec3(0.0); vec2 cr = vec2(0.0);
+  cr += craters(p, 7.0, bend) * 1.0;
+  cr += craters(p + 3.1, 19.0, bend) * 0.7 * smoothstep(0.05, 0.012, px);
+  cr += craters(p + 7.7, 61.0, bend) * 0.5 * smoothstep(0.016, 0.004, px);
+  cr += craters(p + 1.3, 190.0, bend) * 0.35 * smoothstep(0.005, 0.0012, px);
+  float dust = fbm(p * 40.0) * 0.6 + fbm(p * 300.0) * 0.4 * smoothstep(0.004, 0.001, px);
+  vec3 a = mix(vec3(0.46, 0.45, 0.43), vec3(0.19, 0.19, 0.20), mare) * (0.72 + 0.4 * dust) * (1.0 + 0.22 * cr.y - 0.10 * max(-cr.x, 0.0));
+  vec3 Nb = normalize(N + (bend - N * dot(bend, N)) * 0.9);
+  float lit = max(dot(Nb, uSun), 0.0) * smoothstep(-0.02, 0.06, dot(N, uSun));
+  gl_FragColor = vec4(a * lit * 1.45 + a * 0.004, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -208,7 +231,7 @@ export class Space {
     this.scene.add(this.air);
     // the Moon
     this.uMoonC = new THREE.Vector3();
-    this.moon = new THREE.Mesh(new THREE.SphereGeometry(R_MOON * KM, 48, 24), new THREE.ShaderMaterial({ vertexShader: EARTH_VERT, fragmentShader: MOON_FRAG,
+    this.moon = new THREE.Mesh(new THREE.SphereGeometry(R_MOON * KM, 192, 96), new THREE.ShaderMaterial({ vertexShader: EARTH_VERT, fragmentShader: MOON_FRAG,
       defines: { OCT: 4 }, uniforms: { uSun: { value: this.uSun }, uCenter: { value: this.uMoonC } } }));
     this.scene.add(this.moon);
     // the Interloper, drawn only in the missions where it is in the sky; size is its width in radians
@@ -265,7 +288,8 @@ export class Space {
     c.position.set(eye[0] * KM, eye[1] * KM, eye[2] * KM);
     c.quaternion.copy(quat);
     if (c.fov !== fov || c.aspect !== aspect) { c.fov = fov; c.aspect = aspect; c.updateProjectionMatrix(); }
-    const alt = Math.hypot(eye[0], eye[1], eye[2]) * KM - RE;
+    const altE = Math.hypot(eye[0], eye[1], eye[2]) * KM - RE;
+    const alt = Math.max(0.05, Math.min(altE, Math.hypot(eye[0] - moon[0], eye[1] - moon[1], eye[2] - moon[2]) * KM - R_MOON * KM));
     const near = Math.max(1, alt * 0.3);
     if (Math.abs(c.near - near) / near > 0.2) { c.near = near; c.updateProjectionMatrix(); }
     this.earth.quaternion.set(earthQ[0], earthQ[1], earthQ[2], earthQ[3]);

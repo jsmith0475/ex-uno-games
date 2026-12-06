@@ -27,7 +27,8 @@ export function liftConvoy(m, { names, site, climb = 750, preroll = 270, blend =
   };
   const place = (mm, e, dt) => {
     if (!e.alive) return;
-    const t = tau(), p = point(e.slot, t);
+    if (e.stalled) e.delay = (e.delay || 0) + dt;
+    const t = tau() + (e.delay || 0), p = point(e.slot, t);
     e.vel = dt > 0 ? scale(sub(p.pos, e.pos), 1 / dt) : mm.station.vel.slice();
     e.pos = p.pos; e.q = qLook(p.along, p.up);
     if (t <= 0 && !e.docked) { e.docked = true; e.noHit = true; mm.world.emit('dock', { id: e.id }); }
@@ -39,6 +40,7 @@ export function liftConvoy(m, { names, site, climb = 750, preroll = 270, blend =
   });
   return { lifters, tau, seats,
     flying: () => lifters.filter(l => l.alive && !l.docked),
+    tauOf: l => tau() + (l.delay || 0),
     safe: () => lifters.filter(l => l.alive && l.docked).reduce((n, l) => n + l.people, 0),
     panel: () => ({ head: 'LIFTERS', right: tau() > 0 ? 'dock in ' + Math.floor(Math.max(0, tau()) / 60) + ':' + String(Math.round(Math.max(0, tau())) % 60).padStart(2, '0') : 'docked',
       rows: lifters.map(l => ({ name: l.short.toUpperCase(), frac: l.hull / l.spec.hull, text: l.alive ? (l.docked ? 'aboard' : String(l.people)) : 'lost', lost: !l.alive, bad: l.hull < l.spec.hull * 0.35 })) }) };

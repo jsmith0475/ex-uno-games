@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Mission } from '../../js/sim/mission.js';
-import { MISSIONS, ACTS, newCampaign, storyFor, record, nextMission, daysLeft, load, save, SAVE_KEY } from '../../js/story/campaign.js';
+import { MISSIONS, ACTS, newCampaign, storyFor, record, nextMission, introOf, daysLeft, load, save, SAVE_KEY } from '../../js/story/campaign.js';
 import { CAST } from '../../js/story/cast.js';
 import { DT } from '../../js/sim/world.js';
 import { SPECS } from '../../js/sim/specs.js';
@@ -25,14 +25,18 @@ const flown = new Map();
 const crewRun = id => { if (!flown.has(id)) flown.set(id, fly(byId(id))); return flown.get(id); };
 
 test('the story is in order: numbered missions, dated from 2089 toward 10 August 2097', () => {
-  assert.ok(MISSIONS.length >= 7);
+  assert.ok(MISSIONS.length >= 15);
+  assert.deepEqual(MISSIONS.map(m => m.n), MISSIONS.map((m, i) => i + 1), 'missions are numbered in order with none missing');
   let last = 0;
   for (const sc of MISSIONS) {
     assert.ok(ACTS.some(a => a.n === sc.act), sc.id + ' act');
     const t = Date.parse(sc.date + 'Z'); assert.ok(t > last, sc.id + ' date order'); last = t;
     assert.ok(daysLeft(sc.date) > 0 && daysLeft(sc.date) < 3100, sc.id + ' days left');
     for (const k of ['title', 'where']) assert.equal(typeof sc[k], 'string', sc.id + ' ' + k);
-    assert.ok(sc.intro.length >= 2 && sc.brief.length >= 2, sc.id + ' has people talking before it and orders');
+    for (const story of [{}, { saved_riggers: false, brotherSaved: true, crewKnows: false, raidersAboard: true, yardPace: 'fast' }]) {
+      const intro = introOf(sc, story); assert.ok(intro.length >= 2 && intro.every(l => l && typeof l[0] === 'string' && typeof l[1] === 'string'), sc.id + ' has people talking before it');
+    }
+    assert.ok(sc.brief.length >= 2, sc.id + ' has orders');
     assert.equal(typeof sc.debrief, 'function');
   }
   assert.equal(new Set(MISSIONS.map(m => m.id)).size, MISSIONS.length);
@@ -51,7 +55,7 @@ for (const sc of MISSIONS) test(`flown by the crew: ${sc.n}. ${sc.title}`, () =>
 });
 
 test('with nobody flying, no mission is won', () => {
-  for (const id of ['a1-the-pass', 'a1-rescue', 'a3-first-lift']) {
+  for (const id of ['a1-the-pass', 'a1-rescue', 'a2-ice-from-the-moon', 'a2-the-first-raid', 'a3-first-lift']) {
     const m = fly(byId(id), { helm: false, limit: 1300 });
     assert.ok(!(m.result && m.result.success), id + ' was won by doing nothing');
   }
@@ -66,6 +70,19 @@ test('the captain\'s choices change what happens and are remembered', () => {
   const c = newCampaign();
   record(c, byId('a1-something-in-the-dark'), b.result, byId('a1-something-in-the-dark').debrief(b, b.result));
   assert.equal(storyFor(c).data, b.out.data);
+});
+
+test('what the captain did before changes who speaks and what it costs later', () => {
+  const stake = byId('a2-stake-the-yard');
+  assert.notEqual(introOf(stake, { saved_riggers: true })[2][1], introOf(stake, { saved_riggers: false })[2][1], 'Varga remembers Kestrel Ring');
+  const sling = byId('a2-the-slingshot'), stop = fly(sling, { pick: 0 }), go = fly(sling, { pick: 1 });
+  assert.equal(stop.result.saved, 12); assert.equal(stop.out.iceLate, true);
+  assert.equal(go.result.saved, 0); assert.equal(go.result.lost, 7); assert.ok(go.result.time < stop.result.time, 'keeping the window is quicker');
+  const guard = byId('a2-guard-the-yard'), give = fly(guard, { pick: 0 }), refuse = fly(guard, { pick: 1, story: { yardPace: 'fast' } });
+  assert.equal(give.result.drivenOff, 3); assert.equal(refuse.result.drivenOff, 6, 'refusing Hale brings the second group');
+  assert.equal(refuse.result.lost, 2, 'double shifts cost two riggers');
+  const dark = byId('a2-dark-cities'), over = fly(dark, { pick: 0 }), rated = fly(dark, { pick: 1 });
+  assert.equal(over.result.saved, 1900); assert.equal(rated.result.saved, 1600);
 });
 
 test('the campaign counts people once, moves on, and survives a save', () => {

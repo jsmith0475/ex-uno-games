@@ -1,6 +1,7 @@
 // The campaign: the order of the story, what the game remembers between missions (choices, people saved, the
 // ship), and saving it in the browser. No drawing here, so it can be tested without a screen.
 import { ACT1 } from './act1.js';
+import { ACT2 } from './act2.js';
 import { ACT3 } from './act3.js';
 
 export const ACTS = [
@@ -8,7 +9,7 @@ export const ACTS = [
   { n: 2, title: 'The Freeze', years: '2091 to 2094', line: 'The ice comes down. The Human Remnant builds its arks behind the Moon.' },
   { n: 3, title: 'The Lifts', years: '2095 to 2097', line: 'Whoever can be lifted is lifted. Whoever is left behind does not forgive it.' },
 ];
-export const MISSIONS = [...ACT1, ...ACT3];
+export const MISSIONS = [...ACT1, ...ACT2, ...ACT3];
 export const DEPARTURE = '2097-08-10';
 export const SAVE_KEY = 'exuno-noah.campaign.v1';
 
@@ -31,6 +32,8 @@ export function record(c, sc, result, debrief) {
   if (i === c.at) c.at = i + 1;
   return c;
 }
+/** What is said on the command deck before a mission. It can depend on what the captain did before. */
+export function introOf(sc, story = {}) { return (typeof sc.intro === 'function' ? sc.intro(story) : sc.intro) || []; }
 export function nextMission(c) { return MISSIONS[c.at] || null; }
 export function daysLeft(dateStr) { return Math.round((Date.parse(DEPARTURE + 'T00:00:00Z') - Date.parse(dateStr.slice(0, 10) + 'T00:00:00Z')) / 86400000); }
 

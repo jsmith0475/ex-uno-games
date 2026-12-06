@@ -196,7 +196,7 @@ export class View {
    * @param {object} [o] { title: true } for the slow title-screen camera
    */
   frame(mission, dt, o = {}) {
-    const w = mission.world, focus = mission.player, kind = focus.kind === 'carrier' ? 'carrier' : 'interceptor';
+    const w = mission.world, focus = mission.player, kind = focus.kind;
     const cam = CAM[kind] || CAM.interceptor;
     const origin = focus.pos;
     // --- entities
@@ -232,16 +232,18 @@ export class View {
     this.camQ.slerp(_q, 1 - Math.exp(-dt * cam.follow));
     const c = this.camera;
     if (this.mode === 'map') {
-      // high above the Earth, looking down at the whole of the action
-      const R = Math.hypot(origin[0], origin[1], origin[2]);
-      const up = _v.set(origin[0] / R, origin[1] / R, origin[2] / R);
+      // high above whatever the scene circles (or above the yard itself), looking down at the whole of the action
+      const B = mission.mapBody(), bp = B.pos, rel = B.local ? bp : [origin[0] - bp[0], origin[1] - bp[1], origin[2] - bp[2]];
+      const R = Math.hypot(rel[0], rel[1], rel[2]);
+      const up = _v.set(rel[0] / R, rel[1] / R, rel[2] / R);
       const m = this.map;
-      const east = _v2.set(focus.vel[0], focus.vel[1], focus.vel[2]).normalize();
+      const pv = mission.primaryState().vel;
+      const east = _v2.set(focus.vel[0] - pv[0], focus.vel[1] - pv[1], focus.vel[2] - pv[2]).normalize();
       const north = new THREE.Vector3().crossVectors(up, east).normalize();
       const dir = new THREE.Vector3().copy(up).multiplyScalar(Math.sin(m.pitch)).addScaledVector(east, -Math.cos(m.pitch) * Math.cos(m.yaw)).addScaledVector(north, Math.cos(m.pitch) * Math.sin(m.yaw));
-      const D = R_EARTH * m.dist;
-      this.eye = [dir.x * D, dir.y * D, dir.z * D];
-      _m.lookAt(new THREE.Vector3(...this.eye), new THREE.Vector3(origin[0] * 0.55, origin[1] * 0.55, origin[2] * 0.55), up);
+      const D = B.R * m.dist, k = B.local ? 0 : 0.55;
+      this.eye = [bp[0] + dir.x * D, bp[1] + dir.y * D, bp[2] + dir.z * D];
+      _m.lookAt(new THREE.Vector3(...this.eye), new THREE.Vector3(bp[0] + (B.local ? 0 : rel[0] * k), bp[1] + (B.local ? 0 : rel[1] * k), bp[2] + (B.local ? 0 : rel[2] * k)), up);
       c.quaternion.setFromRotationMatrix(_m);
       c.position.set(this.eye[0] - origin[0], this.eye[1] - origin[1], this.eye[2] - origin[2]);
     } else {
@@ -325,11 +327,11 @@ export class View {
     // --- orbit lines, far scene
     if (w.time - this.orbitT > 0.5 || w.time < this.orbitT) {
       this.orbitT = w.time;
-      this._orbit(this.orbitMine, focus);
-      this._orbit(this.orbitTheirs, mission.station);
+      this._orbit(this.orbitMine, focus, mission);
+      this._orbit(this.orbitTheirs, mission.station, mission);
     }
-    this.orbitTheirs.visible = !o.title && (this.mode === 'map' || focus.kind === 'carrier');
-    this.orbitMine.visible = !o.title;
+    if (o.title || mission.primaryState().far) this.orbitTheirs.visible = this.orbitMine.visible = false;
+    else if (this.mode !== 'map' && focus.kind !== 'carrier') this.orbitTheirs.visible = false;
     // on the title the ship sits to the right of the words
     if (o.title && !this._shifted) { c.setViewOffset(this.w, this.h, -this.w * 0.2, -this.h * 0.04, this.w, this.h); this._shifted = true; }
     else if (!o.title && this._shifted) { c.clearViewOffset(); this._shifted = false; }
@@ -338,12 +340,13 @@ export class View {
     this.composer.render();
   }
 
-  _orbit(line, e) {
-    const el = elements(e.pos, e.vel);
+  _orbit(line, e, mission) {
+    const p = mission.primaryState(), c = p.pos;
+    const el = elements([e.pos[0] - c[0], e.pos[1] - c[1], e.pos[2] - c[2]], [e.vel[0] - p.vel[0], e.vel[1] - p.vel[1], e.vel[2] - p.vel[2]], p.mu);
     if (!(el.e < 1) || !(el.a > 0)) { line.visible = false; return; }
     line.visible = true;
     const pts = orbitPoints(el, 360), a = line.geometry.attributes.position;
-    for (let i = 0; i <= 360; i++) a.setXYZ(i, pts[i][0] * KM, pts[i][1] * KM, pts[i][2] * KM);
+    for (let i = 0; i <= 360; i++) a.setXYZ(i, (pts[i][0] + c[0]) * KM, (pts[i][1] + c[1]) * KM, (pts[i][2] + c[2]) * KM);
     a.needsUpdate = true;
   }
 

@@ -18,7 +18,7 @@ listed in [game/docs/PLACEHOLDERS.md](game/docs/PLACEHOLDERS.md).
 
 ## What is playable now
 
-Act 1 of three, and the first mission of Act 3. Your progress is saved in the browser.
+Acts 1 and 2 of three, and the first mission of Act 3: fifteen missions. Your progress is saved in the browser.
 
 | | Mission | What you do |
 | --- | --- | --- |
@@ -28,12 +28,21 @@ Act 1 of three, and the first mission of Act 3. Your progress is saved in the br
 | 4 | Rescue at Kestrel Ring | Dock a tug to a tumbling wreck, twice, and choose who is first |
 | 5 | The Debris Field | Tow six escape pods home before their air runs out |
 | 6 | The Order | Carry the council to the fleet and hear the Noah Protocol read |
+| 7 | Stake the Yard, 2091 | Set four anchor beacons at the empty point behind the Moon |
+| 8 | Ice from the Moon | Catch ice containers thrown up from the Moon's south pole |
+| 9 | The Slingshot | Burn round the Moon to throw the ice home, or stop for twelve stranded miners |
+| 10 | Keel | Tow the first ark's keel into the yard and set the pace of the work |
+| 11 | The First Raid | Hold off the people who have no seat, then decide what to do with one of their ships |
+| 12 | Dark Cities | See the last lift out of a frozen harbour; keep a failing lifter alive with a tug |
+| 13 | Guard the Yard | Their captain asks for water instead of shooting. Answer him |
+| 14 | The First Ark | Stay beside Ark One on her first burn |
 | 15 | First Lift, March 2095 | Guard three lifters and 2,400 people against raiders |
 
 - Fly it yourself, or press **H** at any time and the crew flies that step while you watch. Orders also has
   **Watch it flown**. The decisions are always yours.
 - **M** opens the orbital map. **How to fly** lists every key.
-- Missions take two to nine minutes each. Acts 2 and 3 are being built.
+- Missions take two to nine minutes each. What you decide early changes who speaks to you later, and how.
+  The rest of Act 3 and the departure are being built.
 
 ## What is real and what is invented
 
@@ -45,7 +54,7 @@ Act 1 of three, and the first mission of Act 3. Your progress is saved in the br
 - Ships and the station are original designs, made in code. The game has no picture, model or sound files.
 
 Known limits today: ships do not collide with each other, the Earth is a plain sphere for gravity, and the story stops
-after Act 1.
+after mission 15.
 
 ## For developers
 
