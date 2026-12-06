@@ -31,7 +31,7 @@ async function open(viewport, q = 'seed=7', ctx0) {
   const ctx = ctx0 || await browser.newContext({ viewport, deviceScaleFactor: DSF, hasTouch: viewport.width < 700 });
   const p = await ctx.newPage();
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
-  await p.goto('file://' + page0 + '?' + q); await p.waitForTimeout(400);
+  await p.goto('file://' + page0 + '?' + q + (/whatsnew=/.test(q) ? '' : '&whatsnew=0')); await p.waitForTimeout(400);
   return { ctx, p };
 }
 const st = p => p.evaluate(() => window.__desk.state());
@@ -41,8 +41,16 @@ const vis = (p, sel) => p.$eval(sel, n => { const r = n.getBoundingClientRect();
 // ------------------------------------------------------------ phone
 const { ctx, p } = await open({ width: 390, height: 844 });
 ok(await p.$('[data-action="new-run"]') !== null && await p.$('[data-action="continue"]') === null, 'phone: fresh browser offers New run only');
-ok((await p.textContent('.dk-brief')).includes('not an official Ex Uno release'), 'briefing carries the fiction note');
-await shot(p, 'phone-1-briefing');
+ok((await p.textContent('.dk-title-screen')).includes('not an official Ex Uno release'), 'title menu carries the fiction note');
+ok(await p.evaluate(() => document.documentElement.scrollWidth) <= 390, 'phone: title menu has no sideways overflow');
+for (const [action, kind, words] of [['how', 'how', /review officer/], ['world', 'world', /Human Remnant/], ['about', 'about', /unofficial, fan-made/], ['whatsnew', 'whatsnew', /practice run/]]) {
+  await p.tap(`[data-action="${action}"]`); await p.waitForTimeout(100);
+  const pg = await st(p);
+  ok(pg.dialog === kind && words.test(await p.textContent('.dk-veil')), `title menu: ${action} opens its page`);
+  await p.tap(kind === 'whatsnew' ? '[data-action="wn-done"]' : '[data-action="back"]'); await p.waitForTimeout(100);
+  ok((await st(p)).dialog === 'title', `title menu: back from ${action}`);
+}
+await shot(p, 'phone-1-title');
 await p.tap('[data-action="new-run"]'); await p.waitForTimeout(300);
 await p.evaluate(() => window.__desk.setSpeed(0));
 let s = await st(p);
@@ -155,7 +163,7 @@ await shot(p, 'phone-6-end');
 
 // the finished run is in Past runs after a reload (without ?seed, so a new run would get a random seed), and
 // Replay starts its seed
-await p.goto('file://' + page0); await p.waitForTimeout(400);
+await p.goto('file://' + page0 + '?whatsnew=0'); await p.waitForTimeout(400);
 const hist = await p.evaluate(() => window.__desk.history());
 ok(hist.length === 1 && hist[0].seed === 7 && await vis(p, '.dk-runs .dk-run[data-seed="7"]') && await p.$('[data-action="continue"]') === null,
   `phone: the finished run is in Past runs after a reload (${hist.length ? hist[0].label + ', saved ' + hist[0].saved + ' of ' + hist[0].seats : 'none'})`);
@@ -277,9 +285,35 @@ await ctx.close();
   await F.ctx.close();
 }
 
+// ------------------------------------------------------------ startup: What's New, then the title menu
+{
+  const W = await open({ width: 390, height: 844 }, 'seed=7');
+  const wp = W.p;
+  await wp.goto('file://' + page0 + '?seed=7'); await wp.waitForTimeout(400);
+  let ws = await st(wp);
+  ok(ws.dialog === 'whatsnew' && (await wp.$$('.dk-wn-entry')).length >= 5, "startup: a first visit opens What's New");
+  await shot(wp, 'startup-1-whatsnew');
+  await wp.tap('[data-action="wn-done"]'); await wp.waitForTimeout(150);
+  ok((await st(wp)).dialog === 'title', 'startup: Got it goes to the title menu');
+  await wp.reload(); await wp.waitForTimeout(400);
+  ok((await st(wp)).dialog === 'title', "startup: once seen, What's New stays away and the game opens on the title menu");
+  await wp.evaluate(() => localStorage.setItem('noah-protocol:whatsnew:v1', 'deeper-cases')); await wp.reload(); await wp.waitForTimeout(400);
+  ok((await st(wp)).dialog === 'whatsnew' && (await wp.$$('.dk-wn-entry.new')).length === 4 && /4 new since/.test(await wp.textContent('.dk-veil')), 'startup: a returning player sees what is new marked New');
+  await W.ctx.close();
+}
+
 // ------------------------------------------------------------ desktop
 const D = await open({ width: 1440, height: 900 }, 'seed=11');
 await D.p.click('[data-action="new-run"]'); await D.p.waitForTimeout(300);
+{
+  await D.p.evaluate(() => window.__desk.setSpeed(1)); await D.p.waitForTimeout(600);
+  await D.p.click('[data-action="menu"]'); await D.p.waitForTimeout(150);
+  const m = await st(D.p); const t0 = m.t; await D.p.waitForTimeout(500);
+  ok(m.dialog === 'title' && m.speed === 0 && (await st(D.p)).t === t0 && await vis(D.p, '[data-action="continue"]'), 'desktop: Menu holds the clock and shows the title with Continue');
+  await D.p.click('[data-action="continue"]'); await D.p.waitForTimeout(150);
+  const c = await st(D.p);
+  ok(c.dialog === null && c.speed === 1 && Math.abs(c.t - t0) < 30, 'desktop: Continue from the title picks the run up where it was');
+}
 ok(await vis(D.p, '.dk-desk') && await vis(D.p, '.dk-line') && await vis(D.p, '.dk-logp') && !(await vis(D.p, '.dk-tabs')), 'desktop: desk, lifts and log side by side, no tab bar');
 await D.p.keyboard.press('Space'); s = await st(D.p);
 ok(s.speed === 0, 'desktop: Space holds the clock');

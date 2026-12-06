@@ -1,4 +1,4 @@
-/* The Noah Protocol (private demo): layout of the dossier desk (desk/ui/desk-app.js). Colours, faces and lines come
+/* The Noah Protocol (unofficial fan-made preview): layout of the dossier desk (desk/ui/desk-app.js). Colours, faces and lines come
    only from the theme's --k-* custom properties (kit/exuno/theme/archive.js) and the archive paint
    (kit/exuno/css/archive.css). dk-* classes only. Phone first: one column with a tab bar; from 1000 px the line and
    the log sit beside the desk. */
@@ -227,3 +227,40 @@ body { background: var(--k-bg); overscroll-behavior: none; }
 .dk-run-replay { flex: none; min-height: 44px; min-width: 64px; padding: 0 12px; }
 .dk-runs-more summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--k-text-dim); font-size: calc(var(--k-size) * 0.88); }
 .dk-runs-more[open] summary { margin-bottom: 4px; }
+
+/* ---- the header's Menu button ---- */
+.dk-menu-btn { flex: none; width: 44px; height: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+
+/* ---- startup: What's New (desk/core/whatsnew.js) and the title menu ---- */
+.dk-veil[data-kind="title"] { background: var(--k-bg); align-items: stretch; padding: 0; overflow-y: auto; }
+.dk-title-screen { position: relative; width: min(720px, 100%); margin: 0 auto; min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column;
+  gap: calc(var(--k-pad) * 1.25); padding: calc(var(--k-pad) * 2) var(--k-pad) calc(var(--k-pad) * 1.5 + env(safe-area-inset-bottom)); }
+.dk-title-top { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: calc(var(--k-pad) * 0.5); padding-top: 8px; }
+.dk-title-ring { width: 72px; height: 72px; }
+.dk-title-kicker { color: var(--k-accent); font-size: calc(var(--k-size) * 0.75); letter-spacing: 0.2em; }
+.dk-title-word { font-family: var(--k-font-display); font-weight: var(--k-weight-display); text-transform: uppercase; letter-spacing: 0.1em; line-height: 1.05;
+  font-size: clamp(30px, 8.5vw, 58px); color: var(--k-text); text-shadow: 0 0 24px color-mix(in srgb, var(--k-accent) 35%, transparent); }
+.dk-title-tag { color: var(--k-text-dim); font-size: calc(var(--k-size) * 1.02); max-width: 30em; line-height: 1.45; }
+.dk-menu { display: flex; flex-direction: column; gap: var(--k-pad); }
+.dk-menu-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
+.dk-menu-head { color: var(--k-accent); }
+.dk-menu-row { display: flex; gap: 6px; }
+.dk-menu-row > * { flex: 1; min-width: 0; }
+.dk-menu-pair { gap: var(--k-pad); }
+.dk-menu-item { min-height: 52px; padding: 8px 14px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; text-align: left; }
+.dk-menu-label { font-family: var(--k-font-display); font-weight: var(--k-weight-display); letter-spacing: 0.04em; font-size: calc(var(--k-size) * 1.02); }
+.dk-menu-note { font-size: calc(var(--k-size) * 0.78); opacity: 0.8; }
+.dk-menu .dk-runs { border-top: none; padding-top: 0; }
+.dk-title-foot { text-align: center; margin-top: auto; line-height: 1.45; }
+@media (max-width: 520px) { .dk-menu-pair { flex-direction: column; } }
+.dk-link { color: var(--k-accent); }
+.dk-wn-count { color: var(--k-accent); }
+.dk-whatsnew section { display: flex; flex-direction: column; gap: 8px; }
+.dk-wn-entry b { display: flex; align-items: center; gap: 8px; font-family: var(--k-font-display); font-weight: var(--k-weight-display); letter-spacing: 0.03em; margin-bottom: 2px; }
+.dk-wn-entry p { color: var(--k-text-dim); line-height: 1.5; font-size: calc(var(--k-size) * 0.92); }
+.dk-wn-entry.new { border-left: var(--k-thin) solid var(--k-accent); padding-left: 10px; margin-left: -12px; }
+.dk-wn-new { font-size: calc(var(--k-size) * 0.68); }
+.dk-menu-item[aria-pressed] { background: var(--k-surface); color: var(--k-text); border-color: var(--k-line-faint); box-shadow: none; }
+.dk-menu-item[aria-pressed="false"] .dk-menu-label { color: var(--k-text-dim); }
+@media (min-height: 760px) and (min-width: 700px) { .dk-title-screen { justify-content: center; } .dk-title-foot { margin-top: 0; } }
+.dk-veil[data-kind="whatsnew"], .dk-veil[data-kind="how"], .dk-veil[data-kind="world"], .dk-veil[data-kind="about"] { background: var(--k-bg); }
