@@ -4,7 +4,13 @@
 //
 //   startDesk(host) -> api (also window.__desk, the test hook)
 //   api: desk(), state(), setSpeed(i), skip(minutes), open(dossierId), choose(optionId), check(), newRun(seed), practice(),
-//        forceApproach(kind), flight(), flyAuto(fast)   (test hooks for the optional flying moment)
+//        forceApproach(kind), flight(), flyAuto(fast)   (test hooks for the optional flying moment),
+//        sound() (the sound's state), history() (past runs on this browser)
+//
+// Sound (desk/ui/sound.js): synthesised, quiet, on by default; the header's Sound button mutes it (remembered on this
+// browser). The audio starts on the first tap. The end report opens with an epilogue (desk/core/epilogue.js), and
+// each finished run (not practice) is added to a short history on this browser, shown on the briefing as Past runs
+// with a button to replay its seed (desk/core/history.js).
 //
 // The briefing offers a practice run (desk/ui/tutorial.js); it is the first choice until one has been finished
 // or skipped on this browser.
@@ -13,7 +19,7 @@
 // few seconds and after each decision; the briefing offers Continue when a save exists.
 // Keys (ignored while a dialog is open): Space hold/resume, 1 and 2 clock rate, Left/Right or mouse back/forward
 // (MX buttons) step through the cases on the desk, C checks the record.
-import { el, clear } from '../../../../kit/js/dom.js';
+import { el, svg, clear } from '../../../../kit/js/dom.js';
 import { registerTheme, applyTheme } from '../../../../kit/js/theme.js';
 import archiveTheme from '../../../../kit/exuno/theme/archive.js';
 import { personBadge } from '../../../../kit/js/personcard.js';
@@ -25,6 +31,9 @@ import { newDesk, advance, decide, checkRecord, answerCard, addCase, raiseCard, 
 import { DESK_TAGS } from '../core/dossiers.js';
 import { TUT_STEPS } from './tutorial.js';
 import { flView } from './flight-view.js';
+import { deskEpilogue } from '../core/epilogue.js';
+import { hsEntry, hsAdd, hsParse, HS_KEY } from '../core/history.js';
+import { sndCreate, sndDiff, SND_KEY } from './sound.js';
 
 const DK_SAVE_KEY = 'noah-protocol:desk:v1';
 const DK_TUTORED_KEY = 'noah-protocol:desk:practised';
@@ -39,7 +48,13 @@ export function startDesk(host) {
   const q = new URLSearchParams(location.search);
   // Windows from the n-body provider; ?provider=stub keeps the analytic stub (two-body + secular J2) for comparison.
   const provider = q.get('provider') === 'stub' ? createStubProvider() : createNbodyProvider();
-  const ui = { tut: null, d: null, speed: 1, resume: 1, open: null, sig: '', last: 0, lastSave: 0, acc: 0, dialog: null, stamp: null, flight: null };
+  const ui = { snap: null, tut: null, d: null, speed: 1, resume: 1, open: null, sig: '', last: 0, lastSave: 0, acc: 0, dialog: null, stamp: null, flight: null };
+
+  let soundOff = false; try { soundOff = localStorage.getItem(SND_KEY) === 'off'; } catch (e) { /* private mode */ }
+  const snd = sndCreate({ muted: soundOff });
+  // Phones allow sound only after a tap: make the audio context on the first one (and resume it after).
+  const unlockSound = () => snd.unlock();
+  for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) document.addEventListener(ev, unlockSound, { capture: true, passive: true });
 
   const root = el('div', { class: 'k-root dk-root', data: { tab: 'desk', screen: 'noah-desk' } });
   clear(host).appendChild(root);
@@ -53,12 +68,25 @@ export function startDesk(host) {
   const speedBtns = DK_SPEEDS.map((s, i) => el('button', { class: 'k-btn dk-speed', type: 'button', data: { action: 'speed', speed: i },
     attrs: { 'aria-pressed': 'false', 'aria-label': i ? `Clock ${DK_SPEED_NAMES[i]}` : 'Hold the clock' }, on: { click: () => setSpeed(i) } }, DK_SPEED_NAMES[i]));
   const tally = el('span', { class: 'k-value dk-tally' });
+  const soundBtn = el('button', { class: 'k-btn dk-sound', type: 'button', data: { action: 'sound' },
+    attrs: { 'aria-label': 'Sound', 'aria-pressed': soundOff ? 'false' : 'true', title: 'Sound on or off' }, on: { click: () => toggleSound() } },
+    svg('svg', { viewBox: '0 0 24 24', width: 22, height: 22, 'aria-hidden': 'true', focusable: 'false' },
+      svg('path', { d: 'M4 9h4l5-4v14l-5-4H4z', fill: 'currentColor' }),
+      svg('path', { class: 'dk-sound-on', d: 'M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round' }),
+      svg('path', { class: 'dk-sound-off', d: 'M16 9l5 6M21 9l-5 6', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round' })));
   const head = el('header', { class: 'dk-head' },
     el('div', { class: 'dk-head-row' },
       el('span', { class: 'x-ring dk-ring', attrs: { 'aria-hidden': 'true' } }),
       el('div', { class: 'dk-title' }, el('h1', { text: 'Review desk' }), el('span', { class: 'k-label', text: 'Noah Protocol // Lift Site 01 · Kourou' })),
       el('div', { class: 'dk-clockbox' }, clock, days)),
-    el('div', { class: 'dk-head-row dk-head-row2' }, el('div', { class: 'dk-speeds' }, ...speedBtns), tally));
+    el('div', { class: 'dk-head-row dk-head-row2' }, el('div', { class: 'dk-speeds' }, ...speedBtns), tally, soundBtn));
+
+  function toggleSound() {
+    const off = !snd.muted();
+    snd.setMuted(off); if (!off) snd.unlock();
+    soundBtn.setAttribute('aria-pressed', off ? 'false' : 'true');
+    try { localStorage.setItem(SND_KEY, off ? 'off' : 'on'); } catch (e) { /* private mode */ }
+  }
 
   const stripLift = el('div', { class: 'dk-strip-lift' });
   const expoBar = el('span', { class: 'dk-meter-fill' });
@@ -109,7 +137,7 @@ export function startDesk(host) {
     const saved = dkReadSave();
     let tutored = false; try { tutored = !!localStorage.getItem(DK_TUTORED_KEY); } catch (e) { /* private mode */ }
     const actions = [el('button', { class: 'k-btn' + (!saved && !tutored ? ' primary' : ''), type: 'button', data: { action: 'practice' }, on: { click: () => practice() } }, 'Practice run (5 min)')];
-    if (saved) actions.push(el('button', { class: 'k-btn primary', type: 'button', data: { action: 'continue' }, on: { click: () => { ui.d = saved; begin(); } } },
+    if (saved) actions.push(el('button', { class: 'k-btn primary', type: 'button', data: { action: 'continue' }, on: { click: () => { ui.d = saved; ui.snap = null; begin(); } } },
       `Continue (${fmtDate(saved.t)})`));
     actions.push(el('button', { class: 'k-btn' + (!saved && tutored ? ' primary' : ''), type: 'button', data: { action: 'new-run' }, on: { click: () => newRun() } }, 'New run'));
     openDialog('start', el('div', { class: 'k-panel dk-dialog dk-brief', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Briefing' } },
@@ -119,12 +147,14 @@ export function startDesk(host) {
         el('p', { text: 'You are the review officer. The lists settle most names, and the rest come to you as cases. Approve, and the people in a case join the line for a seat on a lift. Deny, and they stay. Every decision is final. A case left unanswered for five days is turned away.' }),
         el('p', { text: 'You do not choose how many seats there are. Each lift flies in a real launch window to a fleet ship, and its seats for your cases come from the fuel that window leaves spare. The fleet ships leave in July and August, so seats grow scarce.' }),
         el('p', { class: 'k-dim', text: 'A record check costs six hours of the clock and can find what a form hides. Watch exposure: if the town learns too much, the site is overrun and the run ends. Space holds the clock.' }),
+        dkPastRuns(dkReadHistory(), seed => newRun(seed)),
         el('p', { class: 'k-dim dk-small', text: DK_FICTION })),
       el('div', { class: 'dk-dialog-actions' }, ...actions)));
   }
 
   function cardDialog() {
     const c = ui.d.card;
+    snd.play('alert');
     openDialog('card', el('div', { class: 'k-panel dk-dialog dk-event', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': c.title } },
       el('div', { class: 'k-panel-head' }, el('h2', { text: c.title })),
       el('div', { class: 'dk-dialog-body' }, el('p', { text: c.text })),
@@ -152,6 +182,8 @@ export function startDesk(host) {
 
   function endDialog() {
     const R = deskReport(ui.d);
+    const ep = deskEpilogue(ui.d);
+    snd.room(false); snd.play('end', { tone: ep.tone });
     const names = (list, cls) => list.length ? el('p', { class: 'dk-names ' + (cls || '') }, list.map(p => `${fullName(p)} (${p.age})`).join(', ')) : el('p', { class: 'k-dim', text: 'None.' });
     const left = [...R.denied, ...R.expired, ...R.refused];
     const backs = R.cameBack.length ? [el('h3', { class: 'k-label', text: 'What came back' }),
@@ -163,8 +195,11 @@ export function startDesk(host) {
     openDialog('end', el('div', { class: 'k-panel dk-dialog dk-end', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'After the Cataclysm' } },
       el('div', { class: 'k-panel-head' }, el('h2', { text: R.reason === 'overrun' ? `Kourou overrun // ${fmtDate(R.date)}` : 'The Second Great Cataclysm // 10 Aug 2097' })),
       el('div', { class: 'dk-dialog-body dk-scroll' },
+        el('section', { class: 'dk-epilogue', data: { tone: ep.tone }, attrs: { 'aria-label': 'Epilogue' } },
+          el('span', { class: 'k-label dk-epilogue-label', text: ep.label }),
+          el('p', { class: 'dk-epilogue-text', text: ep.text })),
         el('p', { class: 'dk-end-big' }, el('span', { class: 'k-value dk-ok', text: String(R.saved.length) }), ' reached the fleet from your desk. ',
-          el('span', { class: 'k-value dk-alert', text: String(left.length + R.stranded.length + R.taken.length) }), ' never flew.'),
+          el('span', { class: 'k-value dk-alert', text: String(left.length + R.stranded.length + R.taken.length) }), ' did not: turned away, never answered, or never given a seat.'),
         el('p', { class: 'k-dim', text: `${R.cases} cases crossed the desk. ${R.lifts} ${R.lifts === 1 ? 'lift' : 'lifts'} flew from Kourou with ${R.seatsFlown} review ${R.seatsFlown === 1 ? 'seat' : 'seats'}. ${R.split === 1 ? 'One household was' : `${R.split} households were`} split.` +
           (R.flown ? ` You flew ${R.flown} approach${R.flown === 1 ? '' : 'es'} by hand and docked ${R.flownDocked === R.flown ? (R.flown === 1 ? 'it' : 'all of them') : R.flownDocked}.` : '') }),
         el('h3', { class: 'k-label', text: 'What the fleet asked you to find' }), needs,
@@ -186,12 +221,13 @@ export function startDesk(host) {
   // ---------------------------------------------------------------- run control
   function newRun(seed) {
     const s = seed != null ? seed : (Number(q.get('seed')) || (Date.now() % 100000));
-    ui.d = newDesk({ seed: s, provider }); ui.open = null; ui.tut = null;
-    begin();
+    ui.d = newDesk({ seed: s, provider }); ui.open = null; ui.tut = null; ui.snap = null;
+    snd.unlock(); begin();
   }
   function practiced() { try { localStorage.setItem(DK_TUTORED_KEY, '1'); } catch (e) { /* private mode */ } }
   function practice() {
-    ui.d = newDesk({ seed: 1, provider, tutorial: true }); ui.open = null;
+    ui.d = newDesk({ seed: 1, provider, tutorial: true }); ui.open = null; ui.snap = null;
+    snd.unlock(); snd.room(true);
     ui.tut = { i: 0, entered: -1, cases: {}, mark: {}, shown: '' };
     closeDialog(); ui.sig = ''; setSpeed(0); render(true);
   }
@@ -228,7 +264,7 @@ export function startDesk(host) {
     }
     clear(coachBtns).append(...btns);
   }
-  function begin() { closeDialog(); ui.sig = ''; setSpeed(1); save(); render(true); if (ui.d.ended) endDialog(); else if (ui.d.card) cardDialog(); }
+  function begin() { closeDialog(); ui.sig = ''; setSpeed(1); save(); snd.room(!ui.d.ended); render(true); if (ui.d.ended) endDialog(); else if (ui.d.card) cardDialog(); }
   function setSpeed(i) {
     ui.speed = i; if (i) ui.resume = i;
     head.dataset.speed = i;
@@ -237,7 +273,13 @@ export function startDesk(host) {
   function save() { if (ui.d && ui.d.tutorial) return; try { localStorage.setItem(DK_SAVE_KEY, JSON.stringify(ui.d)); ui.lastSave = performance.now(); } catch (e) { /* private mode */ } }
   function afterAdvance(r) {
     if (r.stopped === 'card') { ui.resume = ui.speed || ui.resume; setSpeed(0); cardDialog(); }
-    if (r.stopped === 'end') { setSpeed(0); try { localStorage.removeItem(DK_SAVE_KEY); } catch (e) { /* ignore */ } endDialog(); }
+    if (r.stopped === 'end') { setSpeed(0); try { localStorage.removeItem(DK_SAVE_KEY); } catch (e) { /* ignore */ } recordRun(); endDialog(); }
+  }
+  // A finished run (not practice) goes on this browser's short history of past runs.
+  function recordRun() {
+    const entry = hsEntry(ui.d, deskEpilogue(ui.d), new Date().toISOString());
+    if (!entry) return;
+    try { localStorage.setItem(HS_KEY, JSON.stringify(hsAdd(dkReadHistory(), entry))); } catch (e) { /* private mode */ }
   }
   function skip(minutes) { const r = advance(ui.d, provider, minutes); afterAdvance(r); render(true); return r; }
 
@@ -246,6 +288,7 @@ export function startDesk(host) {
     decide(ui.d, dos.id, optionId);
     const opt = dos.options.find(o => o.id === optionId);
     ui.open = null; save(); render(true);
+    snd.play(dos.noSeat ? 'file' : opt.take.length ? 'approve' : 'deny');
     stamp(dos.noSeat ? 'FILED' : opt.take.length ? 'APPROVED' : 'DENIED', dos.noSeat ? 'info' : opt.take.length ? 'ok' : 'alert');
   }
   function check() {
@@ -298,6 +341,9 @@ export function startDesk(host) {
       d.departures.length, d.departures.filter(x => x.status !== 'scheduled').length, d.log.length, Math.floor(d.t / 120), root.dataset.tab].join('|');
     if (!force && sig === ui.sig) return;
     ui.sig = sig;
+    // Sound for what changed: lifts leaving with your people, lifts lost, alerts in the log.
+    const ch = sndDiff(ui.snap, d); ui.snap = ch.snap;
+    for (const cue of ch.cues) snd.play(cue);
     renderDesk(); renderLine(); renderLog();
   }
 
@@ -410,6 +456,8 @@ export function startDesk(host) {
       return d.card ? d.card.kind : null;
     },
     flight: () => ui.flight ? ui.flight.state() : null,
+    sound: () => snd.state(),
+    history: () => dkReadHistory(),
     flyAuto: fast => { if (ui.flight) ui.flight.auto(fast); },
   };
   window.__desk = api;
@@ -441,6 +489,30 @@ function dkLiftRow(d, dep, who) {
         text: { scheduled: 'Scheduled', flying: 'Flying', docked: 'Docked', lost: 'Lost' }[dep.status] })),
     el('div', { class: 'k-dim dk-small' }, `${fmtDateTime(dep.launch)} · ${ship.orbitName} (${ship.orbit.altKm} km, ${ship.orbit.incDeg}°) · needs ${dkFmtInt(dep.dv)} of ${dkFmtInt(cls.dvMax)} m/s → ${dep.seats} seat${dep.seats === 1 ? "" : "s"}` + (extra ? ` (${extra})` : '') + (dep.escort ? '' : ' · no escort')),
     who.length ? el('div', { class: 'dk-small', text: who.map(p => fullName(p)).join(', ') }) : el('div', { class: 'k-dim dk-small', text: dep.status === 'scheduled' ? 'Nobody in line for these seats yet.' : 'None of your people aboard.' }));
+}
+
+function dkReadHistory() { try { return hsParse(localStorage.getItem(HS_KEY)); } catch (e) { return []; } }
+
+// Past runs on this browser, for the briefing: newest first, the latest three in view and the rest folded away.
+function dkPastRuns(list, replay) {
+  if (!list.length) return null;
+  const row = h => el('li', { class: 'dk-run', data: { tone: h.tone, seed: h.seed } },
+    el('div', { class: 'dk-run-text' },
+      el('span', { class: 'dk-run-tone', text: h.label || h.tone }),
+      el('span', { class: 'dk-small', text: `Saved ${h.saved} of ${h.seats} seats · needs met ${h.needsMet}/${h.needsTotal}` + (h.reason === 'overrun' ? ' · overrun' : '') }),
+      el('span', { class: 'k-dim dk-small', text: `${dkFmtDay(h.at)} · seed ${h.seed}` })),
+    el('button', { class: 'k-btn dk-run-replay', type: 'button', data: { action: 'replay', seed: h.seed },
+      attrs: { 'aria-label': `Replay seed ${h.seed}` }, on: { click: () => replay(h.seed) } }, 'Replay'));
+  const more = list.slice(3);
+  return el('section', { class: 'dk-runs', attrs: { 'aria-label': 'Past runs' } },
+    el('h3', { class: 'k-label', text: `Past runs on this browser (${list.length})` }),
+    el('ul', { class: 'dk-runs-list' }, ...list.slice(0, 3).map(row)),
+    more.length ? el('details', { class: 'dk-runs-more' }, el('summary', { text: `${more.length} older` }), el('ul', { class: 'dk-runs-list' }, ...more.map(row))) : null,
+    el('p', { class: 'k-dim dk-small', text: 'Replay starts that seed again from 2 January. Your choices will take it somewhere new.' }));
+}
+function dkFmtDay(iso) {
+  const t = new Date(iso);
+  return isNaN(t) ? '' : t.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 function dkReadSave() {

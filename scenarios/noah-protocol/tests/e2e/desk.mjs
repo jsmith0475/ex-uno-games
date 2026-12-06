@@ -8,7 +8,9 @@
 // card stops the clock and an answer resumes it; save and Continue; choices that come back (a follow-up card or
 // case); the end report and what came back; no sideways overflow on the
 // phone and the tab bar switches panels; the fiction notes are on screen; the practice run from start to finish; the
-// optional flying moment (the card, the flight screen on a phone, thrusters, guidance, a scripted good approach, keys).
+// optional flying moment (the card, the flight screen on a phone, thrusters, guidance, a scripted good approach, keys);
+// sound (the mute toggle works and is remembered; audio starts on the first tap; stamps sound), the epilogue at the
+// end, and Past runs on the briefing after a reload, with Replay starting that seed.
 // Pictures go to DESK_SHOTS.
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -46,6 +48,10 @@ await p.evaluate(() => window.__desk.setSpeed(0));
 let s = await st(p);
 ok(s.dialog === null && s.pending >= 2, `phone: run started with ${s.pending} cases on the desk`);
 ok(await vis(p, '.dk-dossier') && (await p.$$('.dk-option')).length >= 2, 'phone: a dossier with at least two choices');
+let snd = await p.evaluate(() => window.__desk.sound());
+ok(!snd.available || (snd.ctx !== 'none' && !snd.muted && snd.room), `phone: the first tap starts the audio and the room tone (${snd.available ? snd.ctx : 'no Web Audio'})`);
+const sb = await p.$eval('[data-action="sound"]', n => { const r = n.getBoundingClientRect(); return { on: n.getAttribute('aria-pressed'), label: n.getAttribute('aria-label'), w: r.width, h: r.height, right: r.right }; });
+ok(sb.on === 'true' && sb.label === 'Sound' && sb.w >= 44 && sb.h >= 44 && sb.right <= 390, 'phone: a Sound toggle in the header, on by default, at least 44 px');
 ok(/seat/.test(await p.textContent('.dk-strip')), 'phone: next lift shows its seats');
 ok(await p.evaluate(() => document.documentElement.scrollWidth) <= 390, 'phone: no sideways overflow');
 await shot(p, 'phone-2-desk');
@@ -72,6 +78,7 @@ const q0 = (await st(p)).queue;
 const id0 = (await st(p)).open;
 await p.tap('.dk-option[data-kind="approve"]'); await p.waitForTimeout(120);
 ok(await p.$('.dk-stamp') !== null, 'phone: approving stamps the case');
+ok((await p.evaluate(() => window.__desk.sound())).counts.approve >= 1, 'phone: approving plays the approve stamp');
 s = await st(p);
 ok(s.queue > q0 && s.open !== id0, `phone: approved people joined the line (${q0} -> ${s.queue}) and the next case opened`);
 await p.waitForTimeout(700);
@@ -99,6 +106,12 @@ s = await st(p);
 ok(s.dialog === null && s.speed > 0, 'phone: answering the card resumes the clock');
 await p.evaluate(() => window.__desk.setSpeed(0));
 
+// mute, remembered across a reload
+await p.tap('[data-action="sound"]'); await p.waitForTimeout(100);
+snd = await p.evaluate(() => window.__desk.sound());
+ok(snd.muted && await p.getAttribute('[data-action="sound"]', 'aria-pressed') === 'false' && await p.evaluate(() => localStorage.getItem('noah-protocol:desk:sound')) === 'off', 'phone: the Sound toggle mutes');
+await shot(p, 'phone-5d-muted');
+
 // save and continue
 const tSave = (await st(p)).t;
 await p.evaluate(() => window.__desk.setSpeed(0));
@@ -109,6 +122,9 @@ await p.tap('[data-action="continue"]'); await p.waitForTimeout(200);
 await p.evaluate(() => window.__desk.setSpeed(0));
 s = await st(p);
 ok(Math.abs(s.t - tSave) < 600, `phone: Continue picks up near the saved time (${Math.round(s.t - tSave)} min later)`);
+ok(await p.getAttribute('[data-action="sound"]', 'aria-pressed') === 'false' && (await p.evaluate(() => window.__desk.sound())).muted, 'phone: mute is remembered after a reload');
+await p.tap('[data-action="sound"]'); await p.waitForTimeout(100);
+ok(!(await p.evaluate(() => window.__desk.sound())).muted && await p.evaluate(() => localStorage.getItem('noah-protocol:desk:sound')) === 'on', 'phone: the Sound toggle turns it back on');
 
 // to the end; note any choice that came back (a follow-up card, or a case about an earlier one)
 let fuCard = null, fuCase = null;
@@ -130,7 +146,27 @@ ok(/What came back/.test(await p.textContent('.dk-end')), 'phone: the report lis
 const endText = await p.textContent('.dk-end');
 ok(/reached the fleet/.test(endText) && /Turned away/.test(endText) && /What the fleet asked/.test(endText), 'phone: the report names who was saved and who was left');
 ok(await p.evaluate(() => document.documentElement.scrollWidth) <= 390, 'phone: report fits without sideways overflow');
+const epi = await p.$eval('.dk-epilogue', n => ({ y: n.getBoundingClientRect().top, label: n.querySelector('.dk-epilogue-label').textContent, text: n.querySelector('.dk-epilogue-text').textContent })).catch(() => null);
+const listY = await p.$eval('.dk-end .dk-needs', n => n.getBoundingClientRect().top).catch(() => 0);
+const nSent = epi ? epi.text.split(/(?<=[.])\s+/).length : 0;
+ok(epi && nSent >= 3 && nSent <= 6 && epi.y < listY && !/\u2014/.test(epi.text), `phone: the report opens with an epilogue (${epi ? epi.label : 'none'}, ${nSent} sentences) above the lists`);
+ok((await p.evaluate(() => window.__desk.sound())).counts.end === 1, 'phone: the end of the run plays its sting once');
 await shot(p, 'phone-6-end');
+
+// the finished run is in Past runs after a reload (without ?seed, so a new run would get a random seed), and
+// Replay starts its seed
+await p.goto('file://' + page0); await p.waitForTimeout(400);
+const hist = await p.evaluate(() => window.__desk.history());
+ok(hist.length === 1 && hist[0].seed === 7 && await vis(p, '.dk-runs .dk-run[data-seed="7"]') && await p.$('[data-action="continue"]') === null,
+  `phone: the finished run is in Past runs after a reload (${hist.length ? hist[0].label + ', saved ' + hist[0].saved + ' of ' + hist[0].seats : 'none'})`);
+await p.$eval('.dk-runs', n => n.scrollIntoView());
+await shot(p, 'phone-7-past-runs');
+const rb = await p.$eval('[data-action="replay"]', n => { const r = n.getBoundingClientRect(); return { w: r.width, h: r.height, right: r.right }; });
+ok(rb.h >= 44 && rb.w >= 44 && rb.right <= 390 && await p.evaluate(() => document.documentElement.scrollWidth) <= 390, 'phone: Past runs fit the phone, Replay at least 44 px');
+await p.tap('[data-action="replay"][data-seed="7"]'); await p.waitForTimeout(300);
+s = await st(p);
+const rd = await p.evaluate(() => { const d = window.__desk.desk(); return { seed: d.seed, ended: d.ended, decided: d.dossiers.filter(x => x.status !== 'pending').length }; });
+ok(rd.seed === 7 && !rd.ended && rd.decided === 0 && s.dialog === null && s.pending >= 2, 'phone: Replay starts that seed from the beginning');
 await ctx.close();
 
 // ------------------------------------------------------------ practice run (phone)
@@ -176,6 +212,7 @@ await ctx.close();
   await shot(tp, 'practice-6-end');
   ok(await tp.evaluate(() => document.documentElement.scrollWidth) <= 390, 'practice: no sideways overflow');
   ok(await tp.evaluate(k => localStorage.getItem(k), 'noah-protocol:desk:v1') === null, 'practice: nothing saved');
+  ok((await tp.evaluate(() => window.__desk.history())).length === 0, 'practice: not recorded in Past runs');
   await tp.tap('[data-action="practice-done"]'); await tp.waitForTimeout(200);
   ts = await st(tp);
   ok(ts.tut === null && !(await vis(tp, '.dk-coach')) && ts.pending >= 2 && !tp.isClosed(), 'practice: Start a real run begins a normal run');

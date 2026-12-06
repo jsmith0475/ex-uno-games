@@ -28,7 +28,7 @@ body { background: var(--k-bg); overscroll-behavior: none; }
 .dk-clock { color: var(--k-accent); white-space: nowrap; font-size: calc(var(--k-size) * 0.9); }
 .dk-days { color: var(--k-alert); white-space: nowrap; font-size: calc(var(--k-size) * var(--k-scale)); }
 .dk-speeds { display: flex; gap: calc(var(--k-pad) * 0.4); }
-.dk-speed { min-width: 3.2em; min-height: 36px; }
+.dk-speed { min-width: 3.2em; min-height: 44px; }
 .dk-head[data-speed="0"] .dk-speed[data-speed="0"] { background: var(--k-warn); border-color: var(--k-warn); color: var(--k-on-accent); }
 .dk-tally { font-size: calc(var(--k-size) * 0.8); color: var(--k-text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 
@@ -153,6 +153,8 @@ body { background: var(--k-bg); overscroll-behavior: none; }
 /* ---- wide screens: the line and the log beside the desk ---- */
 @media (max-width: 420px) {
   .dk-title h1 { font-size: calc(var(--k-size) * var(--k-scale)); white-space: nowrap; }
+  .dk-head-row2 { flex-wrap: nowrap; gap: calc(var(--k-pad) * 0.6); }
+  .dk-head-row2 .dk-tally { white-space: normal; line-height: 1.25; font-size: calc(var(--k-size) * 0.75); }
 }
 @media (min-width: 1000px) {
   .dk-main { grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr); padding: var(--k-pad); }
@@ -195,3 +197,33 @@ body { background: var(--k-bg); overscroll-behavior: none; }
 .dk-fl-thrust[data-firing="yes"] { background: var(--k-accent); border-color: var(--k-accent); color: var(--k-on-accent); }
 .dk-fl-note { line-height: 1.4; }
 @media (max-height: 760px) { .dk-fl-body > p:first-child { display: none; } }
+
+/* ---- sound toggle (desk/ui/sound.js) ---- */
+.dk-sound { flex: none; width: 44px; height: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.dk-sound[aria-pressed="true"] { background: var(--k-surface-raised); color: var(--k-accent); border-color: var(--k-line); }
+.dk-sound[aria-pressed="false"] { color: var(--k-text-dim); }
+.dk-sound[aria-pressed="true"] .dk-sound-off, .dk-sound[aria-pressed="false"] .dk-sound-on { display: none; }
+.dk-head-row2 .dk-tally { flex: 1; text-align: right; }
+
+/* ---- the end: epilogue (desk/core/epilogue.js) ---- */
+.dk-epilogue { display: flex; flex-direction: column; gap: 6px; padding: calc(var(--k-pad) * 0.75) var(--k-pad);
+  border-left: var(--k-bold) solid var(--k-accent); background: color-mix(in srgb, var(--k-accent) 8%, var(--k-surface)); }
+.dk-epilogue[data-tone="overrun"], .dk-epilogue[data-tone="sky"] { border-left-color: var(--k-alert); }
+.dk-epilogue[data-tone="compromised"] { border-left-color: var(--k-warn); }
+.dk-epilogue[data-tone="steady"] { border-left-color: var(--k-ok); }
+.dk-epilogue-label { color: var(--k-accent); font-size: calc(var(--k-size) * 0.78); }
+.dk-epilogue-text { line-height: 1.6; font-size: calc(var(--k-size) * 1.02); }
+
+/* ---- past runs on the briefing (desk/core/history.js) ---- */
+.dk-runs { display: flex; flex-direction: column; gap: 6px; border-top: var(--k-hair) solid var(--k-line-faint); padding-top: calc(var(--k-pad) * 0.75); }
+.dk-runs-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.dk-run { display: flex; align-items: center; gap: calc(var(--k-pad) * 0.75); padding: 4px 0 4px calc(var(--k-pad) * 0.75);
+  border-left: var(--k-thin) solid var(--k-line-faint); }
+.dk-run[data-tone="overrun"], .dk-run[data-tone="sky"] { border-left-color: var(--k-alert); }
+.dk-run[data-tone="compromised"] { border-left-color: var(--k-warn); }
+.dk-run[data-tone="steady"] { border-left-color: var(--k-ok); }
+.dk-run-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35; }
+.dk-run-tone { font-family: var(--k-font-display); font-weight: var(--k-weight-display); letter-spacing: 0.03em; }
+.dk-run-replay { flex: none; min-height: 44px; min-width: 64px; padding: 0 12px; }
+.dk-runs-more summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--k-text-dim); font-size: calc(var(--k-size) * 0.88); }
+.dk-runs-more[open] summary { margin-bottom: 4px; }
