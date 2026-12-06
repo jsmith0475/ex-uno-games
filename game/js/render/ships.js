@@ -258,8 +258,8 @@ export function buildStation() {
   }
   b.tube(M.dark, 6, 9, 130, 0, 100, 0, 10, 0);
   b.box(M.red, 3, 3, 3, 0, 167, 0);
+  b.box(M.dark, 400, 4, 4, 0, 96, 0);          // one spar straight through the mast carries both solar wings, so they read as attached
   for (const s of [-1, 1]) {
-    b.box(M.dark, 150, 4, 4, s * 120, 96, 0);
     b.box(M.panel, 120, 1, 46, s * 150, 96, 34); b.box(M.panel, 120, 1, 46, s * 150, 96, -34);
     b.box(M.dark, 2, 2, 120, s * 150, 96, 0);
   }

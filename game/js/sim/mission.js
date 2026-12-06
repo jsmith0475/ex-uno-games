@@ -543,6 +543,43 @@ export class Mission {
       }
       if (dist(h.pos, c.pos) > 60e3) { h.alive = false; h.hidden = true; }
     }
+    this._bumpBodies();
+  }
+
+  // A craft cannot pass through a solid body. We resolve the player's own craft against the substantial bodies
+  // (stations, arks, the yard, wrecks and other ships): push it back to just touching, cancel the speed going into
+  // the hull so it slides along instead, and count a hard contact as a crash that damages the hull. Only the player's
+  // craft is resolved; scripted craft keep to their paths. The crew's helm holds well clear, so in normal play this
+  // only bites when someone drives into something.
+  _bumpBodies() {
+    // Only the carrier is resolved. The small craft (interceptor, tug) must nuzzle up to the yard, the arks and the
+    // lifters to dock, tow and land, so giving them a hard shell would block their own work; the carrier is the big
+    // ship a player drives into things.
+    const c = this.carrier;
+    if (!c.alive || c.kinematic) return;
+    for (const { p, pr, half, big } of [{ p: c, pr: 60, half: 190, big: 45 }]) {
+      for (const o of this.world.entities) {
+        if (o === p || o === this.carrier && p !== this.carrier || o === this.fighter || !o.alive || o.hidden || o.heldBy) continue;
+        const or = o.spec.radius;
+        if (or < big) continue;                         // only substantial bodies have a presence worth resolving
+        let cp = p.pos;                                 // the long carrier is tested against its centre line (a capsule)
+        if (half > 0) { const l = qRot([-p.q[0], -p.q[1], -p.q[2], p.q[3]], sub(o.pos, p.pos)); cp = add(p.pos, qRot(p.q, [0, 0, clamp(l[2], -half, half)])); }
+        const rel = sub(cp, o.pos), dl = len(rel), reach = pr + or;
+        if (dl >= reach || dl < 1e-6) continue;
+        const n = scale(rel, 1 / dl);                   // unit normal, from the body out toward the craft
+        p.pos = addScaled(p.pos, n, reach - dl);        // lift the craft back out to just touching
+        const into = dot(sub(p.vel, o.vel), n);         // closing speed relative to the body (negative = into the hull)
+        if (into < 0) {
+          p.vel = addScaled(p.vel, n, -into);           // cancel the inward speed; any sideways speed is kept
+          const vc = -into;
+          if (vc > 10) {                                // a hard contact is a crash: damage grows with the closing speed
+            this.world.damage(p, Math.min(1200, (vc - 10) * 8), null);
+            this.world.emit('bump', { id: p.id, kind: p.kind, pos: cp.slice(), vc });
+            this.stats.bumped = (this.stats.bumped || 0) + 1;
+          }
+        }
+      }
+    }
   }
 
   _watch() {

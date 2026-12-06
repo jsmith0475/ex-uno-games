@@ -401,6 +401,7 @@ function onEvents(list) {
     else if (ev.type === 'aboard') { hud.banner('On the bridge', 2); view.mode = 'chase'; }
     else if (ev.type === 'step' && !ev.failed) sound.click();
     else if (ev.type === 'alarm') { sound.alarm(); hud.banner('Contacts', 3, 'alert'); if (warp > mission.maxWarp()) warp = 1; }
+    else if (ev.type === 'bump') { const mine = ev.id === mission.player.id; sound.boom(false); if (mine) hud.banner((ev.vc > 40 ? 'Collision' : 'Hull contact'), 2.6, 'alert'); }
     else if (ev.type === 'breakoff') hud.banner('Raider breaking off', 2.5);
     else if (ev.type === 'dock') sound.chime();
     else if (ev.type === 'launch') sound.launch();
