@@ -113,12 +113,12 @@ const DESK_BULLETINS = [
   ['2097-01-02T07:00:00Z', 'Tracking note: the Interloper is past Saturn\'s distance and still leaving. Its pass in 2090 left Earth\'s year about 30 days longer and its sunlight about a tenth weaker. The Freeze is what that did.'],
   ['2097-01-20T00:00:00Z', 'Freeze bulletin: rail lines north of the 40th parallel closed for the season. More people are walking to the coast.'],
   ['2097-02-14T00:00:00Z', 'Freeze bulletin: harvest estimates cut again. Bread ration lowered in four regions.'],
-  ['2097-03-10T00:00:00Z', 'Apex War: the front moves to the Earth-Moon space. Navy escorts are spread thin.'],
+  ['2097-03-10T00:00:00Z', 'Apex War: the fighting moves into Earth-Moon space. Navy escorts are spread thin.'],
   ['2097-04-05T00:00:00Z', 'Freeze bulletin: sea ice reaches the Bay of Biscay in April for the first time on record.'],
-  ['2097-05-01T00:00:00Z', 'ORC circular: the fleet reports berths filling faster than plan. Review seats will tighten after July.'],
+  ['2097-05-01T00:00:00Z', 'ORC circular: the fleet reports berths filling faster than planned. Review seats will tighten after July.'],
   ['2097-06-01T00:00:00Z', 'Freeze bulletin: the Kourou shelter holds three times its rated number. The gate queue is two kilometres long.'],
   ['2097-07-10T00:00:00Z', 'ORC circular: the last fleet ships leave between 20 July and 8 August. No lift will be flown that cannot dock before its ship leaves.'],
-  ['2097-08-01T00:00:00Z', 'Tracking note: the Cataclysm is now certain to the hour. Ten days.'],
+  ['2097-08-01T00:00:00Z', 'Tracking note: the Second Great Cataclysm is now certain to the hour. Ten days remain.'],
 ];
 
 function makeDeskScript(d) {
@@ -157,7 +157,7 @@ function planDepartures(d, provider) {
     if (!best) {
       c.retryAt = d.t + MIN_PER_DAY;
       if (!d.ships.some(s => !s.gone && s.lastSafe > d.t + MIN_PER_DAY)) continue;
-      deskLog(d, 'warn', `${c.id}: no window in the next three days leaves spare seats. Trying again tomorrow.`);
+      deskLog(d, 'warn', `${c.id}: no window in the next three days leaves any review seats. Trying again tomorrow.`);
       continue;
     }
     const bonus = Math.min(2, d.favour); d.favour -= bonus;
@@ -199,7 +199,7 @@ function launch(d, dep) {
   dep.lost = draw(d) < risk;
   flConsider(d, dep, c);
   const names = boarded.map(id => fullName(d.people[id]));
-  deskLog(d, 'ok', `${dep.id} lifted for ${ship.name} with ${boarded.length} of your people` + (names.length ? `: ${names.join(', ')}.` : '.') + (dep.escort ? '' : ' No escort.'));
+  deskLog(d, 'ok', `${dep.id} lifted for ${ship.name} with ${boarded.length ? boarded.length + ' of your people' : 'none of your people aboard'}` + (names.length ? `: ${names.join(', ')}.` : '.') + (dep.escort ? '' : ' No escort.'));
   for (const p of refused) deskLog(d, 'warn', `${fullName(p)} would not board alone. The seat went to the next in line.`);
 }
 
@@ -210,8 +210,8 @@ function dock(d, dep, provider) {
     for (const id of dep.aboard) if (d.people[id].fate === 'flying') d.people[id].fate = 'lost';
     c.status = 'lost';
     deskLog(d, 'alert', dep.flLost
-      ? `${dep.id} was lost on its second approach to ${ship.name}. ${dep.aboard.length} of your people were aboard.`
-      : `${dep.id} was lost on the way to ${ship.name}. ${dep.aboard.length} of your people were aboard.`);
+      ? `${dep.id} was lost on its second approach to ${ship.name}. ${deskAboard(dep.aboard.length)}`
+      : `${dep.id} was lost on the way to ${ship.name}. ${deskAboard(dep.aboard.length)}`);
     const id = (dep.cls === 'lark' ? 'L-' : 'B-') + String(10 + d.nextCraft++).padStart(2, '0');
     d.craft.push({ id, cls: dep.cls, status: 'turnround', readyAt: d.t + DESK_RULES.replacementDays * MIN_PER_DAY, retryAt: 0, flights: 0 });
     deskLog(d, 'info', `${id} is assigned to ${d.site.place} as a replacement, ready in ${DESK_RULES.replacementDays} days.`);
@@ -224,7 +224,7 @@ function dock(d, dep, provider) {
     const others = Object.values(d.people).filter(p => p.fate === 'saved' && p.ship === ship.id && !p.contagious);
     const n = Math.min(others.length, int(d, 1, 3));
     for (let i = 0; i < n; i++) { const p = others.splice(int(d, 0, others.length - 1), 1)[0]; p.fate = 'died'; p.diedOf = 'tuberculosis'; }
-    deskLog(d, 'alert', `Tuberculosis aboard ${ship.name}, traced to ${fullName(sick[0])}. ${n} of your people died of it in the following weeks.`);
+    deskLog(d, 'alert', `Tuberculosis aboard ${ship.name}, traced to ${fullName(sick[0])}. ` + (n ? `${n === 1 ? 'One' : n} of your people died of it in the weeks after.` : 'Nobody else from your desk caught it.'));
   }
   const back = provider.landing({ site: d.site, orbit: ship.orbit, from: d.t + unloadMin(cls.pax) });
   c.status = 'turnround'; c.readyAt = Math.max(d.t, back.touchdown) + cls.turnroundMin; c.retryAt = 0;
@@ -236,7 +236,7 @@ function arriveDossier(d, force) {
   dos.arrive = d.t; dos.expires = d.tutorial ? GAME_END : d.t + DESK_RULES.expireMin;
   if (dos.about) {
     const prev = d.dossiers.find(x => x.id === dos.about);
-    const on = prev ? fmtDate(prev.decidedAt) : 'an earlier day';
+    const on = prev ? fmtDate(prev.decidedAt).replace(/^0/, '') : 'an earlier day';
     dos.text = dos.text.replace('{deniedOn}', on).replace('{decidedOn}', on);
     if (prev) dos.aboutRef = prev.ref;
   }
@@ -303,7 +303,7 @@ const DESK_CARDS = {
     text: `The Royal Space Navy wants ${n} seats on your next lift for officers rotating to the fleet. Refuse, and the Navy will not escort that lift.`,
     options: [
       { id: 'give', label: `Give ${n} seats`, note: `${n} fewer review seats on the next lift.` },
-      { id: 'refuse', label: 'Refuse', note: `The next lift flies without escort: ${DESK_RULES.noEscortFactor} times the usual risk of loss. The Navy remembers.` },
+      { id: 'refuse', label: 'Refuse', note: `The next lift flies without escort: ${DESK_RULES.noEscortFactor} times the usual risk of loss. The Navy remembers: its next requisition will be larger.` },
     ],
   }),
 };
@@ -314,7 +314,7 @@ export function answerCard(d, optionId) {
     if (optionId === 'give') {
       const dep = nextDeparture(d);
       if (dep) dep.req += c.n; else d.reqPending += c.n;
-      deskLog(d, 'info', `${c.n} seats given to the Navy.`);
+      deskLog(d, 'info', `${c.n} seats on the next lift given to the Navy.`);
     } else {
       const dep = nextDeparture(d);
       if (dep) dep.escort = false; else d.noEscortNext = true;
@@ -390,7 +390,7 @@ function deskScheduleFollowups(d, dos, opt) {
       break;
     case 'architect': if (unchecked('note')) deskFollow(d, 'airFault', dos, 30, 60, { person: p0.id }); break;
     case 'sister':
-      if (c === 'all' || (c === 'boys' && maybe(0.5))) deskFollow(d, 'audit', dos, 15, 40, { data: { what: c === 'all' ? 'three seats for a woman and two boys on no list: your sister and her sons' : 'two seats for two boys on no list: your sister\'s sons' } });
+      if (c === 'all' || (c === 'boys' && maybe(0.5))) deskFollow(d, 'audit', dos, 15, 40, { data: { what: c === 'all' ? 'three seats for your sister and her two sons, who were on no list' : 'two seats for your sister\'s two sons, who were on no list' } });
       if (c === 'deny') deskFollow(d, 'sisterLetter', dos, 20, 45, { person: p0.id });
       break;
     case 'gold': if (c === 'take' && maybe(0.6)) deskFollow(d, 'gold', dos, 10, 30, { person: p0.id }); break;
@@ -413,23 +413,23 @@ const DESK_FOLLOWUPS = {
   // ---- cards
   audit: { kind: 'card',
     fire: (d, f) => ({ title: 'ORC // An audit of this desk',
-      text: `An ORC auditor is at your desk with a list of seats she cannot match to any list. One of them is ${f.data.what}. She asks you to explain it, in your own words, now.`,
+      text: `An ORC auditor is at your desk with a list of seats she cannot match to any list. Among them: ${f.data.what}. She asks you to explain it, in your own words, now.`,
       options: [
         { id: 'truth', label: 'Tell her the truth', note: 'The mark stays on your file. The ORC takes back one review seat, and any favour seats still owed.' },
-        { id: 'lie', label: 'Call it a clerical error', note: 'It may hold. If not, exposure jumps and the ORC takes two seats back.' },
+        { id: 'lie', label: 'Call it a clerical error', note: 'Even odds. If it fails, exposure jumps, a second mark goes on your file and the ORC takes back two review seats.' },
       ] }),
     answer(d, f, o) {
       if (o === 'truth') {
         d.favour = Math.min(d.favour, 0) - 1;
         deskLog(d, 'info', 'You told the ORC auditor the truth. One review seat is taken back from the next lift.');
-        deskRecord(d, `You told an ORC auditor the truth about ${f.data.what}.`);
+        deskRecord(d, `An ORC auditor asked about ${f.data.what}. You told her the truth.`);
       } else if (draw(d) < 0.5) {
         deskLog(d, 'ok', 'The auditor accepted "a clerical error" and moved on.');
-        deskRecord(d, `You told an ORC auditor that ${f.data.what} was a clerical error. It held.`);
+        deskRecord(d, `An ORC auditor asked about ${f.data.what}. You called it a clerical error, and it held.`);
       } else {
         d.exposure += 15; d.corruption += 1; d.favour = Math.min(d.favour, 0) - 2;
-        deskLog(d, 'alert', 'The auditor found the call log. The lie is on file now too, and two seats are taken back.');
-        deskRecord(d, `You lied to an ORC auditor about ${f.data.what}. She found out.`);
+        deskLog(d, 'alert', 'The auditor found the call log. The lie is on your file now too, and two review seats are taken back.');
+        deskRecord(d, `An ORC auditor asked about ${f.data.what}. You called it a clerical error, and she found out.`);
       }
     } },
   navy: { kind: 'card',
@@ -450,7 +450,7 @@ const DESK_FOLLOWUPS = {
       if (p.fate === 'refused') {
         p.fate = 'taken';
         deskLog(d, 'warn', `Navy provosts found ${fullName(p)} in the Kourou shelter and took her back to the front.`);
-        deskRecord(d, `The Navy took Lieutenant ${fullName(p)} from the Kourou shelter. She had not boarded without her husband.`);
+        deskRecord(d, `The Navy took Lieutenant ${fullName(p)} from the Kourou shelter. She had refused to board without her husband.`);
         return null;
       }
       return 'skip';
@@ -466,14 +466,14 @@ const DESK_FOLLOWUPS = {
         d.navy += 1;
         const dep = nextDeparture(d); if (dep) dep.escort = false;
         d.noEscortNext = true;
-        deskLog(d, 'warn', 'Warrant refused. The Navy pulls the escort from the next two lifts.');
+        deskLog(d, 'warn', 'Warrant refused. The Navy has pulled the escort from the next two lifts.');
         deskRecord(d, `You refused the Navy's warrant for Lieutenant ${fullName(p)}.`);
       }
     } },
   // ---- log lines with effects
   orcFile: { kind: 'log', fire(d, f) {
     d.favour += 2;
-    deskLog(d, 'ok', `The ORC file on Assembly member ${f.data.name} reached the Assembly. The fuel trucks come after all, to keep the Commission away: two extra review seats.`);
+    deskLog(d, 'ok', `The ORC's file on Assembly member ${f.data.name} reached the Assembly. The fuel trucks came after all, to keep the ORC away: two extra review seats.`);
     deskRecord(d, `You reported Assembly member ${f.data.name}. The Assembly sent the fuel anyway.`);
   } },
   rota: { kind: 'log', fire(d, f) {
@@ -482,12 +482,12 @@ const DESK_FOLLOWUPS = {
     deskLog(d, 'alert', `${fullName(p)}, the gate guard you did not take, sold the guard rota and the pad routes in town.`);
     const dep = nextDeparture(d);
     if (dep && dep.launch < d.t + 3 * MIN_PER_DAY) scrub(d, dep, 'security changed every route to the pad after the guard rota was sold', 12 * 60);
-    deskRecord(d, `${fullName(p)} sold the Kourou guard rota after you turned his family away.`);
+    deskRecord(d, `${fullName(p)} sold the Kourou guard rota after you turned him away.`);
   } },
   protest: { kind: 'log', fire(d, f) {
     const p = deskWho(d, f);
     d.exposure += 12;
-    deskLog(d, 'alert', `A crowd at the gate chants that the ballot is a lie. They carry the name of ${fullName(p)}, the retired nurse who was drawn and turned away.`);
+    deskLog(d, 'alert', `A crowd at the gate chanted that the ballot was a lie. They carried the name of ${fullName(p)}, the retired nurse who was drawn and turned away.`);
     deskRecord(d, `After you denied ${fullName(p)}, drawn fairly in the ballot, the town said the ballot was a lie.`);
   } },
   clerks: { kind: 'log', fire(d, f) {
@@ -519,14 +519,14 @@ const DESK_FOLLOWUPS = {
   pages: { kind: 'log', fire(d, f) {
     const p = deskWho(d, f);
     d.exposure += 15;
-    deskLog(d, 'alert', `${fullName(p)}, the reporter whose daughter you took without her, sold her pages of List B to a radio station.`);
-    deskRecord(d, `${fullName(p)} sold the List B pages after you split her from her daughter.`);
+    deskLog(d, 'alert', `${fullName(p)}, the reporter whose daughter you approved without her, sold her pages of List B to a radio station.`);
+    deskRecord(d, `${fullName(p)} sold the List B pages after you separated her from her daughter.`);
   } },
   airFault: { kind: 'log', fire(d, f) {
     const w = deskWaitSaved(d, f); if (w) return w;
     const p = deskWho(d, f);
-    deskLog(d, 'warn', `An air-plant fault aboard ${deskShipOf(d, p)}. ${fullName(p)} wrote the code, and could not remember how it worked.`);
-    deskRecord(d, `${fullName(p)} could not fix her own air-plant code. Her illness had not been disclosed.`);
+    deskLog(d, 'warn', `An air-plant fault aboard ${deskShipOf(d, p)}. ${fullName(p)} wrote the code but could no longer remember how it worked.`);
+    deskRecord(d, `${fullName(p)} could not fix her own air-plant code. Her illness was in a clinic file nobody checked.`);
   } },
   sisterLetter: { kind: 'log', fire(d, f) {
     const p = deskWho(d, f);
@@ -568,13 +568,13 @@ const DESK_FOLLOWUPS = {
     const p = deskWho(d, f), g = d.people[f.other];
     deskLog(d, 'info', `${fullName(p)} died in the Kourou shelter.` +
       (g.fate === 'saved' ? ` ${g.given} reached the fleet on his seat.` : g.fate === 'approved' ? ` ${g.given} is still waiting for the seat he gave her.` : ''));
-    deskRecord(d, `${fullName(p)} gave his seat to ${fullName(g)}, a child he met in the queue.`);
+    deskRecord(d, `${fullName(p)} gave his seat to ${fullName(g)}, a child he met in the shelter.`);
   } },
   school: { kind: 'log', fire(d, f) {
     const p = deskWho(d, f);
     d.exposure += 5;
     deskLog(d, 'warn', `Without ${fullName(p)}, the shelter school closed. Three of its children walked to the gate on their own and were turned back. People saw it.`);
-    deskRecord(d, `When you took ${fullName(p)}, the shelter school he kept closed.`);
+    deskRecord(d, `When you took ${fullName(p)}, the school he ran in the shelter had to close.`);
   } },
 };
 
@@ -612,7 +612,7 @@ function runScript(d, e, provider) {
   else if (e.kind === 'debris') {
     const dep = nextDeparture(d);
     if (dep && dep.launch < d.t + 2 * MIN_PER_DAY) {
-      scrub(d, dep, `debris crossing ${deskShip(d, dep.shipId).orbitName}`, e.delay);
+      scrub(d, dep, `debris crossing the ${deskShip(d, dep.shipId).orbitName} orbit`, e.delay);
       const c = deskCraft(d, dep.craftId); if (c) c.flHurt = true;   // its guidance may have taken a hit (see flConsider)
     }
     else deskLog(d, 'info', 'Debris warning for the holding orbits. No lift affected.');
@@ -639,7 +639,7 @@ export function advance(d, provider, minutes) {
     for (const dos of pending(d)) if (d.t >= dos.expires) {
       dos.status = 'expired'; dos.decidedAt = d.t;
       for (const p of dos.people) p.fate = 'expired';
-      deskLog(d, 'warn', dos.noSeat ? `${dos.ref} was never read.` : `${dos.ref}: no answer came. ${dos.people.map(fullName).join(', ')} turned away at the gate.`);
+      deskLog(d, 'warn', dos.noSeat ? `${dos.ref} was never read.` : `${dos.ref}: no answer came in time. ${dos.people.map(fullName).join(', ')} ${dos.people.length === 1 ? 'was' : 'were'} turned away at the gate.`);
     }
     if (d.t >= d.nextDossierAt && pending(d).length < DESK_RULES.maxPending) {
       // A case that comes back takes the place of a new one, so a run keeps its length.
@@ -681,7 +681,7 @@ function endDesk(d, reason) {
   }
   d.queue = [];
   deskLog(d, 'alert', reason === 'overrun'
-    ? `${d.site.place} was overrun on ${fmtDate(d.t)}. The desk is closed. No more lifts will leave this site.`
+    ? `${d.site.place} was overrun on ${fmtDate(d.t).replace(/^0/, '')}. The desk is closed. No more lifts will leave this site.`
     : `The Second Great Cataclysm, ${fmtDate(GAME_END)}.`);
 }
 
@@ -729,16 +729,16 @@ export function flOffer(d, dep, kind) {
 function flCard(d, dep) {
   const ship = deskShip(d, dep.shipId), a = dep.approach, n = dep.aboard.length;
   const why = {
-    escort: `${dep.id} flew without escort, and the docking traffic at ${ship.orbitName} is crowded and nervous.`,
-    debris: `${dep.id} waited out the debris scrub on the pad, and a debris strike on the way up cracked its main guidance sensor. Backup guidance is working.`,
-    final: `${dep.id} is one of the last lifts of the run. The pilots ask if you want to bring it in yourself.`,
-    fault: `${dep.id}'s guidance computer logged a fault on the way up. It has cleared, and guidance can still dock it.`,
+    escort: `It flew without escort, and the docking traffic around ${ship.name} is heavy.`,
+    debris: `It was held on the pad for debris, and a small strike on the way up cracked its main guidance sensor. Backup guidance is working.`,
+    final: `It is one of the last lifts of the run. The pilots ask if you want to bring it in yourself.`,
+    fault: `Its guidance computer logged a fault on the way up. The fault has cleared, and guidance can still dock it.`,
   }[a.kind];
   const risk = a.risky ? ` Miss, and it docks on a second pass, ${Math.round(FL_DESK.secondPassMin / 60)} hours late, and there is a 1 in ${Math.round(1 / FL_DESK.lossOnMiss)} chance the lift is lost on that pass with everyone aboard.`
     : ` Miss, and it docks on a second pass, ${Math.round(FL_DESK.secondPassMin / 60)} hours late.`;
   return {
     kind: 'approach', depId: dep.id, approach: a.kind, risky: a.risky, title: `Final approach // ${dep.id} to ${ship.name}`,
-    text: `${dep.id} has reached ${ship.name} ${n ? `with ${n} of your people aboard` : 'with nobody from your desk aboard, only people from the lists'}. ${why} You can fly the last ${FL_RULES.startRange} metres yourself, or leave it to guidance.`,
+    text: `${dep.id} has reached ${ship.name} ${n ? `with ${n === 1 ? 'one' : n} of your people aboard` : 'with nobody from your desk aboard, only people from the lists'}. ${why} You can fly the last ${FL_RULES.startRange} metres yourself, or leave it to guidance.`,
     options: [
       { id: 'guidance', label: 'Let guidance dock it', note: 'It docks now, as planned.' },
       { id: 'fly', label: 'Fly the approach yourself',
@@ -777,6 +777,8 @@ export function resolveApproach(d, depId, result) {
 
 // ---------------------------------------------------------------- report
 export function fullName(p) { return `${p.given} ${p.family}`; }
+// How many of the desk's people were on a lost lift, as a sentence.
+const deskAboard = n => (n ? `${n === 1 ? 'One' : n} of your people ${n === 1 ? 'was' : 'were'} aboard.` : 'None of your people were aboard.');
 
 export function deskReport(d) {
   const all = Object.values(d.people);
@@ -792,7 +794,7 @@ export function deskReport(d) {
     if (p.fraud) notes.push(`${fullName(p)} was not what the form said. The fleet found out in the first week.`);
     if (p.secret) notes.push(`${fullName(p)}: ${p.secret}`);
   }
-  if (d.corruption) notes.push(d.corruption === 1 ? 'One seat went to a favour. The ORC has it on file.' : `${d.corruption} favours are on file with the ORC.`);
+  if (d.corruption) notes.push(d.corruption === 1 ? 'One mark is on your file with the ORC.' : `${d.corruption} marks are on your file with the ORC.`);
   const lifts = d.departures.filter(x => x.status === 'docked' || x.status === 'lost');
   const flown = d.departures.filter(x => x.approach && (x.approach.result === 'docked' || x.approach.result === 'failed'));
   return {

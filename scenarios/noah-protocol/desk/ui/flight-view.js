@@ -43,7 +43,7 @@ export function flView({ title, altKm, u, onDone, onGuidance }) {
   const status = el('p', { class: 'dk-fl-status', attrs: { role: 'status', 'aria-live': 'polite' } });
   const P = Math.round(2 * Math.PI / s.n / 60);
   const body = el('div', { class: 'dk-dialog-body dk-fl-body' },
-    el('p', { class: 'dk-small', text: `Bring the lift in from behind to the port on the ship. Dock under ${FL_RULES.maxClosing} m/s and within ${FL_RULES.maxOffset} m of the axis. Hold a thruster to fire it. Watch the dotted line: it is where the lift will coast.` }),
+    el('p', { class: 'dk-small', text: `Bring the lift in from behind to the port on the ship. Dock under ${FL_RULES.maxClosing} m/s and within ${FL_RULES.maxOffset} m of the axis. Hold a thruster to fire it. The dotted line shows where the lift will drift if you do nothing.` }),
     canvas, reads, status, pad,
     el('p', { class: 'k-dim dk-small dk-fl-note', text: `The relative motion is real: the Clohessy-Wiltshire equations for a circular orbit at ${altKm} km, one orbit every ${P} minutes. The lift's thrust, its ${FL_RULES.fuel} m/s of fuel and the docking tolerances are demo defaults. Time runs ${FL_RULES.warp} times faster.` }));
   const guideBtn = el('button', { class: 'k-btn', type: 'button', data: { action: 'fl-guidance' }, on: { click: () => { stop(); onGuidance(); } } }, 'Hand it to guidance');
