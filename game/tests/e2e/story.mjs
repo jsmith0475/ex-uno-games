@@ -29,7 +29,7 @@ const base = `http://127.0.0.1:${server.address().port}/`;
 
 const require = createRequire(join(process.env.PW || join(ROOT, 'node_modules'), 'x.js'));
 const { chromium } = require('playwright');
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errors = [], asked = [];
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
@@ -142,6 +142,16 @@ await shot('10-ending');
 await page.click('#s-list'); await page.waitForSelector('.mrow');
 check((await page.$$('.mrow')).length === 25 && /DEPARTURE/.test(await page.textContent('#screen')), 'all 25 missions are listed, with the day of departure');
 
+// sound: the score and the loudest cue really reach the output
+const heard = await page.evaluate(async () => {
+  const s = window.__np.sound; s.start(); s.setMuted(false);
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const peak = async ms => { let m = 0; const t = performance.now(); while (performance.now() - t < ms) { m = Math.max(m, s.level()); await wait(15); } return m; };
+  await wait(2500); const bed = await peak(500); s.boom(true); const boom = await peak(500);
+  return { running: s.ctx.state === 'running', bed, boom };
+});
+if (heard.running) { check(heard.bed > 0.003, 'the score is audible (level ' + heard.bed.toFixed(3) + ')'); check(heard.boom > heard.bed * 1.5, 'an explosion is louder than the score (level ' + heard.boom.toFixed(3) + ')'); }
+else console.log('  note  this browser would not start sound, so sound was not checked');
 check(errors.length === 0, 'no errors in the browser console' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
 check(asked.length === 0, 'the page asked for nothing outside its own folder' + (asked.length ? ': ' + asked.slice(0, 3).join(' ') : ''));
 console.log(`\n${pass} passed, ${fail} failed`);

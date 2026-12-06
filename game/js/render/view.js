@@ -114,6 +114,28 @@ export class View {
     this.flashes = [];
     for (let i = 0; i < 24; i++) { const f = flare(this.glow, 0xffffff, 1); f.visible = false; this.scene.add(f); this.flashes.push({ s: f, life: 0, max: 1, size: 1, pos: [0, 0, 0], vel: [0, 0, 0] }); }
     this.rng = rand(5);
+    // shock rings: a thin bright circle that races outward from a kill
+    const rc = document.createElement('canvas'); rc.width = rc.height = 256;
+    const rg = rc.getContext('2d'), gr = rg.createRadialGradient(128, 128, 0, 128, 128, 128);
+    gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.6, 'rgba(255,255,255,0.02)'); gr.addColorStop(0.86, 'rgba(255,255,255,0.12)'); gr.addColorStop(0.94, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    rg.fillStyle = gr; rg.fillRect(0, 0, 256, 256);
+    const ringTex = new THREE.CanvasTexture(rc);
+    this.rings = [];
+    for (let i = 0; i < 8; i++) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: ringTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+      m.visible = false; m.frustumCulled = false; this.scene.add(m);
+      this.rings.push({ m, life: 0, max: 1, size: 1, pos: [0, 0, 0], vel: [0, 0, 0] });
+    }
+    // wreckage: glowing plates that tumble away and cool
+    const D = this.D = 360;
+    this.deb = { n: 0, pos: new Float64Array(D * 3), vel: new Float32Array(D * 3), ax: new Float32Array(D * 3), spin: new Float32Array(D), ang: new Float32Array(D),
+      size: new Float32Array(D * 3), life: new Float32Array(D), max: new Float32Array(D), base: new Float32Array(D * 3) };
+    this.debMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), D);
+    this.debMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.debMesh.setColorAt(0, _c.set(1, 1, 1));
+    this.debMesh.frustumCulled = false; this.debMesh.count = 0;
+    this.scene.add(this.debMesh);
+    this.pending = [];                                          // effects that go off a moment later
   }
 
   _orbitLines() {
@@ -145,6 +167,8 @@ export class View {
     this.objs.clear(); this.markers.clear();
     this.sp.n = 0; this.sp.life.fill(0);
     for (const f of this.flashes) { f.life = 0; f.s.visible = false; }
+    for (const r of this.rings) { r.life = 0; r.m.visible = false; }
+    this.deb.life.fill(0); this.debMesh.count = 0; this.pending.length = 0;
     this.focusId = null; this.orbitT = -1;
     this.user.yaw = this.user.pitch = 0; this.user.zoom = 1;
   }
@@ -167,6 +191,44 @@ export class View {
     f.life = f.max = life; f.size = size; f.pos = pos.slice(); f.vel = vel.slice();
     f.s.material.color.copy(colour).multiplyScalar(3); f.s.visible = true;
   }
+  ring(pos, vel, size, life, colour) {
+    const r = this.rings.find(x => x.life <= 0) || this.rings[0];
+    r.life = r.max = life; r.size = size; r.pos = pos.slice(); r.vel = vel.slice();
+    r.m.material.color.copy(colour); r.m.visible = true;
+    // each ring lies in its own plane, so no two kills look the same
+    r.m.quaternion.setFromUnitVectors(_v.set(0, 0, 1), _v2.set(this.rng() - 0.5, this.rng() - 0.5, this.rng() - 0.5).normalize());
+  }
+  debris(pos, vel, n, speed, size, life) {
+    const d = this.deb, r = this.rng;
+    for (let i = 0; i < n; i++) {
+      const k = d.n; d.n = (d.n + 1) % this.D;
+      const a = r() * 6.283, z = r() * 2 - 1, q = Math.sqrt(1 - z * z), sp = speed * (0.15 + r() * r());
+      for (let j = 0; j < 3; j++) { d.pos[k * 3 + j] = pos[j]; d.base[k * 3 + j] = vel[j]; }
+      d.vel[k * 3] = Math.cos(a) * q * sp; d.vel[k * 3 + 1] = Math.sin(a) * q * sp; d.vel[k * 3 + 2] = z * sp;
+      _v.set(r() - 0.5, r() - 0.5, r() - 0.5).normalize();
+      d.ax[k * 3] = _v.x; d.ax[k * 3 + 1] = _v.y; d.ax[k * 3 + 2] = _v.z;
+      d.spin[k] = (r() - 0.5) * 9; d.ang[k] = r() * 6;
+      const sz = size * (0.25 + r() * r() * 1.4);
+      d.size[k * 3] = sz * (0.4 + r()); d.size[k * 3 + 1] = sz * (0.1 + r() * 0.3); d.size[k * 3 + 2] = sz * (0.5 + r() * 1.2);
+      d.max[k] = d.life[k] = life * (0.5 + r() * 0.7);
+    }
+  }
+  /** A ship comes apart: a white core, a fireball, a ring, wreckage, then smaller blasts as it breaks up. */
+  explode(pos, vel, big) {
+    const s = big ? 1 : 0.16, hot = new THREE.Color(1, 0.85, 0.6), fire = new THREE.Color(1, 0.45, 0.12), white = new THREE.Color(1.6, 1.6, 1.6);
+    this.flash(pos, vel, 1500 * s, 0.22, white);
+    this.flash(pos, vel, 900 * s, big ? 1.6 : 0.9, hot);
+    this.flash(pos, vel, 520 * s, big ? 3.2 : 1.6, fire);
+    this.ring(pos, vel, 2600 * s, big ? 2.2 : 1.1, big ? new THREE.Color(0.5, 1.5, 1.35) : new THREE.Color(1.5, 0.95, 0.5));
+    this.spark(pos, vel, big ? 500 : 140, new THREE.Color(1, 0.7, 0.35), big ? 150 : 70, big ? 5 : 2.5);
+    this.debris(pos, vel, big ? 120 : 34, big ? 90 : 55, big ? 9 : 2.2, big ? 16 : 9);
+    if (big) { this.flash(pos, vel, 400, 3, new THREE.Color(0.3, 1, 0.9)); this.spark(pos, vel, 200, new THREE.Color(0.3, 1, 0.9), 60, 6); }
+    const n = big ? 6 : 2, r = this.rng;
+    for (let i = 0; i < n; i++) {
+      const off = [(r() - 0.5) * 420 * s, (r() - 0.5) * 420 * s, (r() - 0.5) * 420 * s];
+      this.pending.push({ t: 0.12 + r() * (big ? 1.5 : 0.6), pos: pos.slice(), vel: vel.slice(), off, size: (140 + r() * 260) * s });
+    }
+  }
   /** React to what happened in the simulation this frame. */
   events(list, mission) {
     for (const ev of list) {
@@ -178,14 +240,11 @@ export class View {
         if (e && e === mission.player) this.shake = 0.5;
       } else if (ev.type === 'destroyed') {
         const e = mission.world.byId(ev.id), v = e ? e.vel : [0, 0, 0], big = ev.kind === 'lifter';
-        this.flash(ev.pos, v, big ? 900 : 120, big ? 1.6 : 0.8, new THREE.Color(1, 0.85, 0.6));
-        this.flash(ev.pos, v, big ? 400 : 60, big ? 3 : 1.2, new THREE.Color(0.3, 1, 0.9));
-        this.spark(ev.pos, v, big ? 500 : 120, new THREE.Color(1, 0.7, 0.35), big ? 140 : 60, big ? 5 : 2.5);
-        if (big) this.spark(ev.pos, v, 200, new THREE.Color(0.3, 1, 0.9), 60, 6);
+        this.explode(ev.pos, v, big || (e && e.spec.radius > 60));
         this.shake = big ? 0.6 : 1;
       } else if (ev.type === 'breakoff') {
         const e = mission.world.byId(ev.id);
-        if (e) { this.flash(e.pos, e.vel, 90, 0.7, ORANGE); this.spark(e.pos, e.vel, 120, new THREE.Color(1, 0.6, 0.2), 50, 2.5); }
+        if (e) { this.flash(e.pos, e.vel, 90, 0.7, ORANGE); this.spark(e.pos, e.vel, 120, new THREE.Color(1, 0.6, 0.2), 50, 2.5); this.debris(e.pos, e.vel, 8, 30, 1.4, 6); }
       }
     }
   }
@@ -225,6 +284,10 @@ export class View {
       mk.visible = px < 5 && e !== focus;
       if (mk.visible) { const s = 0.012 * (e.kind === 'lifter' ? 1.5 : 1); mk.scale.set(s, s, 1); mk.material.opacity = THREE.MathUtils.clamp(1.3 - px / 5, 0.3, 1); }
       // raiders that are breaking off trail sparks
+      if (e.alive && e.spec.hull && e.hull < e.spec.hull * 0.4 && d < 6000 && this.rng() < 0.25 * (1 - e.hull / (e.spec.hull * 0.4)) + 0.04) {
+        const R = e.spec.radius * 0.5, r = this.rng;
+        this.spark([e.pos[0] + (r() - 0.5) * R, e.pos[1] + (r() - 0.5) * R, e.pos[2] + (r() - 0.5) * R], e.vel, 3, _c.set(1, 0.55, 0.2).clone(), 14, 1.1);
+      }
       if (e.kind === 'raider' && e.state === 'flee' && this.rng() < 0.5) this.spark(e.pos, e.vel, 2, _c.set(1, 0.5, 0.15).clone(), 12, 1.2);
     }
     // --- camera
@@ -327,6 +390,39 @@ export class View {
       f.s.scale.setScalar(f.size * (1.4 - a * 0.6));
       f.s.material.opacity = a;
     }
+    for (const r of this.rings) {
+      if (r.life <= 0) continue;
+      r.life -= dt;
+      for (let k = 0; k < 3; k++) r.pos[k] += r.vel[k] * dt;
+      const a = Math.max(0, r.life / r.max), u = 1 - a;
+      r.m.visible = a > 0;
+      r.m.position.set(r.pos[0] - origin[0], r.pos[1] - origin[1], r.pos[2] - origin[2]);
+      r.m.scale.setScalar(r.size * (0.04 + 0.96 * (1 - (1 - u) * (1 - u))));
+      r.m.material.opacity = a * a;
+    }
+    for (let i = this.pending.length - 1; i >= 0; i--) {
+      const q = this.pending[i];
+      for (let k = 0; k < 3; k++) q.pos[k] += q.vel[k] * dt;
+      if ((q.t -= dt) > 0) continue;
+      const at = [q.pos[0] + q.off[0], q.pos[1] + q.off[1], q.pos[2] + q.off[2]];
+      this.flash(at, q.vel, q.size, 0.5, _c.set(1, 0.8, 0.5).clone());
+      this.spark(at, q.vel, 40, _c.set(1, 0.6, 0.25).clone(), 50, 1.6);
+      this.pending.splice(i, 1);
+    }
+    const db = this.deb, dm = this.debMesh; let dn = 0;
+    for (let k = 0; k < this.D; k++) {
+      if (db.life[k] <= 0) continue;
+      db.life[k] -= dt; db.ang[k] += db.spin[k] * dt;
+      for (let j = 0; j < 3; j++) db.pos[k * 3 + j] += (db.vel[k * 3 + j] + db.base[k * 3 + j]) * dt;
+      const a = Math.max(0, db.life[k] / db.max[k]), heat = Math.max(0, (a - 0.55) / 0.45);
+      _q.setFromAxisAngle(_v.set(db.ax[k * 3], db.ax[k * 3 + 1], db.ax[k * 3 + 2]), db.ang[k]);
+      const sh = Math.min(1, a * 6);                           // shrink away at the very end rather than pop
+      _m.compose(_v2.set(db.pos[k * 3] - origin[0], db.pos[k * 3 + 1] - origin[1], db.pos[k * 3 + 2] - origin[2]), _q, _v.set(db.size[k * 3] * sh, db.size[k * 3 + 1] * sh, db.size[k * 3 + 2] * sh));
+      dm.setMatrixAt(dn, _m);
+      dm.setColorAt(dn, _c.setRGB(0.07 + heat * heat * 3.2, 0.075 + heat * heat * 1.3, 0.085 + heat * heat * heat * 0.5));
+      dn++;
+    }
+    dm.count = dn; dm.instanceMatrix.needsUpdate = true; if (dm.instanceColor) dm.instanceColor.needsUpdate = true;
     // --- orbit lines, far scene
     if (w.time - this.orbitT > 0.5 || w.time < this.orbitT) {
       this.orbitT = w.time;

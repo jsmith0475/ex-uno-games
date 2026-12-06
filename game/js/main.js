@@ -350,12 +350,16 @@ function frame(now) {
     const evs = mission.world.events.splice(0);
     if (evs.length) onEvents(evs);
     sound.setDrive(mission.player.throttle, mission.playerCraft === 'fighter');
+    // the score tightens while raiders are close and still fighting
+    let danger = 0; const pp = mission.player.pos;
+    for (const e of mission.raiders) if (e.alive && !e.hidden && e.state !== 'flee') { const d = Math.hypot(e.pos[0] - pp[0], e.pos[1] - pp[1], e.pos[2] - pp[2]); danger = Math.max(danger, d < 8000 ? 1 : d < 40000 ? 0.5 : 0.2); }
+    sound.setMood(danger);
     if (mission.phase === 'done') { if (!doneAt) doneAt = now + 3500; else if (now > doneAt) { doneAt = 0; debrief(mission.result); } }
   } else if (state === 'title' || state === 'briefing') {
     if (mission.station && mission.station.spin !== undefined) mission.station.spin += dt * 0.105;
     mission.world.step(Math.min(dt, 0.05));
     mission.world.events.length = 0;
-    sound.setDrive(0.0, false);
+    sound.setDrive(0.0, false); sound.setMood(0, true);
   }
   view.frame(mission, dt, { title: state === 'title' || state === 'briefing' || state === 'debrief' });
   view.setOrigin(mission.player.pos);
@@ -366,7 +370,7 @@ function frame(now) {
 try {
   view = new View(gl, { quality: opt.quality });
   hud = new Hud(flightEl, $('#hud'));
-  window.__np = { get camp() { return camp; }, MISSIONS, get mission() { return mission; }, get state() { return state; }, get warp() { return warp; }, view, opt, begin, skip, setWarp: w => { warp = w; } };
+  window.__np = { get camp() { return camp; }, MISSIONS, get mission() { return mission; }, get state() { return state; }, get warp() { return warp; }, view, sound, opt, begin, skip, setWarp: w => { warp = w; } };
   if (opt.start === 'flight') { camp = newCampaign(); for (const kv of (Q.get('flags') || '').split(',').filter(Boolean)) { const [k, v] = kv.split(':'); camp.flags[k] = v === 'true' ? true : v === 'false' ? false : v; } begin(MISSIONS.find(m => m.id === opt.mission) || MISSIONS[0]); } else titleScreen();
   last = performance.now();
   requestAnimationFrame(frame);
