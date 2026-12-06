@@ -123,3 +123,27 @@ button:hover { border-color: var(--teal); background: rgba(53, 245, 208, .12); }
 /* the ending */
 .epilogue { max-height: 30vh; overflow-y: auto; padding-right: 10px; margin-top: 10px; border-top: 1px solid rgba(53,245,208,.18); }
 .epilogue p { margin: 10px 0; line-height: 1.55; }
+
+/* title menu, reading pages, ship's log, demo */
+.card .btns.second { margin-top: 8px; }
+.card .btns.second button { font-size: 11.5px; padding: 8px 14px; opacity: .9; }
+.read h3 { font-family: var(--mono); font-size: 11.5px; letter-spacing: .16em; color: var(--teal); margin: 22px 0 6px; font-weight: 700; }
+.read b { color: #fff; font-weight: 600; }
+.read .eq { font-family: var(--mono); font-size: 13.5px; color: #fff; background: rgba(53, 245, 208, .06); border-left: 2px solid var(--teal); padding: 9px 12px; overflow-x: auto; white-space: nowrap; }
+.read .actrow { display: grid; grid-template-columns: 150px 1fr; gap: 14px; padding: 8px 0; border-top: 1px solid rgba(53, 245, 208, .14); }
+.read .actrow > div:first-child { font-family: var(--mono); font-size: 11.5px; letter-spacing: .1em; }
+.read .actrow > div:first-child b { display: block; color: var(--teal); }
+.read .actrow p { margin: 2px 0 0; font-size: 14px; }
+.live { border: 1px solid var(--teal-dim); background: rgba(53, 245, 208, .04); padding: 6px 14px; margin: 8px 0; }
+.live div { display: grid; grid-template-columns: 1.3fr 1fr 1.5fr; gap: 12px; padding: 5px 0; border-bottom: 1px solid rgba(53, 245, 208, .1); font-size: 13.5px; align-items: baseline; }
+.live div:last-child { border-bottom: 0; }
+.live b { font-family: var(--mono); color: #fff; font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
+.live i { font-style: normal; font-family: var(--mono); font-size: 11px; opacity: .6; }
+.entry { border-left: 2px solid var(--teal); padding: 6px 0 6px 14px; margin: 12px 0; }
+.entry.failed { border-left-color: var(--red); }
+.entry p { margin: 4px 0; font-size: 14px; }
+.entry .meta, .kept { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-family: var(--mono); font-size: 11.5px; opacity: .9; }
+.entry .meta button, .kept button { font-size: 11px; padding: 6px 12px; margin-left: 6px; }
+.kept { padding: 6px 0; border-top: 1px solid rgba(53, 245, 208, .14); }
+#demo { position: fixed; left: 50%; bottom: 64px; transform: translateX(-50%); font-family: var(--mono); font-size: 12px; letter-spacing: .16em; color: #02080a; background: var(--teal); padding: 7px 16px; z-index: 6; pointer-events: none; }
+@media (max-width: 900px) { .live div { grid-template-columns: 1fr 1fr; } .live i { display: none; } .read .actrow { grid-template-columns: 1fr; gap: 2px; } }

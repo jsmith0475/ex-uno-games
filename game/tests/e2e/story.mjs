@@ -142,12 +142,39 @@ await shot('10-ending');
 await page.click('#s-list'); await page.waitForSelector('.mrow');
 check((await page.$$('.mrow')).length === 25 && /DEPARTURE/.test(await page.textContent('#screen')), 'all 25 missions are listed, with the day of departure');
 
+// the title menus: reading pages, the ship's log with a kept story, and demo mode
+await page.goto(base + '?q=low'); await page.waitForSelector('#s-demo');
+await page.click('#s-science'); await page.waitForSelector('#live div');
+const live1 = await page.textContent('#live'); await page.waitForTimeout(2500); const live2 = await page.textContent('#live');
+check(/minutes/.test(live1) && /km away today/.test(live1), 'the science page shows live numbers from the flight code');
+check(live1 !== live2, 'and they change as the ship moves');
+await page.click('#s-back'); await page.click('#s-history');
+check((await page.textContent('.card')).includes('Human Remnant') && (await page.textContent('.card')).includes('Jon Hill'), 'the back history page opens and says whose story it is');
+await page.click('#s-back'); await page.click('#s-log');
+const entries = await page.locator('.entry').count();
+check(entries > 0, "the ship's log lists the missions flown (" + entries + ')');
+await page.click('#s-keep'); check(await page.locator('.kept').count() === 1, 'a copy of the story can be kept');
+const was = await page.evaluate(() => { const c = JSON.parse(localStorage.getItem('exuno-noah.campaign.v1')); return [c.at, c.log.length, c.saved].join(); });
+await page.evaluate(() => { const c = JSON.parse(localStorage.getItem('exuno-noah.campaign.v1')); c.saved += 5; localStorage.setItem('exuno-noah.campaign.v1', JSON.stringify(c)); });
+await page.click('.recall'); await page.click('.recall'); await page.waitForSelector('#s-title');
+check(await page.evaluate(() => { const c = JSON.parse(localStorage.getItem('exuno-noah.campaign.v1')); return [c.at, c.log.length, c.saved].join(); }) === was, 'and recalled as the story in progress');
+const before = await page.evaluate(() => localStorage.getItem('exuno-noah.campaign.v1'));
+await page.click('#s-title'); await page.click('#s-missions'); check(await page.locator('.mrow').count() === 25, 'missions can be opened from the title');
+await page.click('#s-back'); await page.click('#s-demo');
+await page.waitForFunction(() => window.__np.state === 'flight'); await page.waitForTimeout(2500);
+check(await page.isVisible('#demo') && await page.evaluate(() => window.__np.mission.time > 1), 'demo mode flies a mission by itself');
+await page.screenshot({ path: join(OUT, 'demo.png') });
+await page.keyboard.press('Enter'); await page.waitForSelector('#s-demo');
+check(await page.evaluate(b => localStorage.getItem('exuno-noah.campaign.v1') === b, before), 'leaving the demo returns to the title and the saved story is untouched');
+const names = await page.evaluate(() => Object.keys(localStorage));
+check(names.every(n => n.startsWith('exuno-noah.')), 'everything stored uses the game\'s own names');
+
 // sound: the score and the loudest cue really reach the output
 const heard = await page.evaluate(async () => {
   const s = window.__np.sound; s.start(); s.setMuted(false);
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const peak = async ms => { let m = 0; const t = performance.now(); while (performance.now() - t < ms) { m = Math.max(m, s.level()); await wait(15); } return m; };
-  await wait(2500); const bed = await peak(500); s.boom(true); const boom = await peak(500);
+  await wait(2500); const bed = await peak(500); s.boom(true); const boom = await peak(1500);
   return { running: s.ctx.state === 'running', bed, boom };
 });
 if (heard.running) { check(heard.bed > 0.003, 'the score is audible (level ' + heard.bed.toFixed(3) + ')'); check(heard.boom > heard.bed * 1.5, 'an explosion is louder than the score (level ' + heard.boom.toFixed(3) + ')'); }

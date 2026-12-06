@@ -1,11 +1,13 @@
 // The Noah Protocol: start-up, screens, keys and the frame loop.
 // Address options (for showing and checking the game): ?auto=1 the crew flies everything; ?q=low a lighter picture;
+// ?demo=1 start in demo mode (?demo=0 never start it from an idle title);
 // ?start=flight skip the title and briefing (with &m=<mission id>, and &flags=name:value,... for what was decided before); ?warp=N start with the clock running faster; ?seed=N.
 import { View } from './render/view.js';
 import { Hud } from './ui/hud.js';
 import { Sound } from './ui/audio.js';
 import { Mission } from './sim/mission.js';
-import { MISSIONS, ACTS, newCampaign, storyFor, record, nextMission, introOf, daysLeft, load, save } from './story/campaign.js';
+import { MISSIONS, ACTS, newCampaign, storyFor, record, nextMission, introOf, daysLeft, load, save, kept, keep, recall, dropKept, KEPT_MAX } from './story/campaign.js';
+import { historyHtml, scienceHtml, liveNumbers, liveHtml } from './ui/pages.js';
 import { CAST } from './story/cast.js';
 import { ending } from './story/ending.js';
 import { DT } from './sim/world.js';
@@ -20,6 +22,8 @@ let view, hud;
 const sound = new Sound();
 let mission = null, state = 'boot', warp = 1, acc = 0, last = 0, mapMode = false;
 let camp = null, sc = null, watch = false;
+let demoOn = false, demoAt = 0, idleSince = 0, liveAt = 0;
+const DEMO = ['a3-first-lift', 'a1-rescue', 'a2-the-first-raid', 'a3-the-offer'], IDLE_DEMO = 90;
 const keys = new Set(), mouse = { x: 0, y: 0, down: false, drag: null, inside: false };
 
 function fatal(e) {
@@ -44,7 +48,7 @@ function setSky(scn) {
 function backdrop(scn) { mission = new Mission(scn, { seed: opt.seed, story: storyFor(camp || newCampaign()) }); setSky(scn); view.reset(); view.mode = 'chase'; mapMode = false; flightEl.hidden = true; }
 
 function titleScreen() {
-  state = 'title';
+  state = 'title'; demoOn = false; $('#demo').hidden = true; idleSince = performance.now();
   const saved = load(localStorage);
   backdrop((saved && nextMission(saved)) || MISSIONS[0]);
   show('title', `<div class="card">
@@ -53,11 +57,56 @@ function titleScreen() {
     <div class="rule"></div>
     <p class="lead">2089. A dark world is falling toward the Moon. You have eight years, one ship, and seats for far too few. Fly her, fight for her, and decide who comes aboard.</p>
     ${saved ? `<p class="grade">${saved.ship.toUpperCase()} · ${saved.log.length} OF ${MISSIONS.length} MISSIONS · ${saved.saved.toLocaleString('en-US')} PEOPLE BROUGHT ABOARD</p>` : ''}
-    <div class="btns">${saved ? '<button class="go" id="s-cont">CONTINUE</button>' : ''}<button class="${saved ? '' : 'go'}" id="s-new">${saved ? 'NEW STORY' : 'BEGIN'}</button><button id="s-keys">HOW TO FLY</button></div>
+    <div class="btns">${saved ? '<button class="go" id="s-cont">CONTINUE</button>' : ''}<button class="${saved ? '' : 'go'}" id="s-new">${saved ? 'NEW STORY' : 'BEGIN'}</button><button id="s-missions">MISSIONS</button><button id="s-log">SHIP'S LOG</button></div>
+    <div class="btns second"><button id="s-demo">WATCH A DEMO</button><button id="s-history">THE STORY SO FAR</button><button id="s-science">THE SCIENCE</button><button id="s-keys">HOW TO FLY</button></div>
     <p class="small">${FAN}</p></div>`);
   if (saved) $('#s-cont').onclick = () => { sound.start(); sound.click(); camp = saved; deck(); };
   $('#s-new').onclick = () => { sound.start(); sound.click(); if (saved && !$('#s-new').dataset.sure) { $('#s-new').dataset.sure = 1; $('#s-new').textContent = 'ERASE AND START AGAIN?'; return; } camp = newCampaign(); save(localStorage, camp); prologue(); };
+  $('#s-missions').onclick = () => { sound.start(); sound.click(); camp = saved || newCampaign(); missionList(titleScreen); };
+  $('#s-log').onclick = () => { sound.start(); sound.click(); camp = saved || newCampaign(); logScreen(titleScreen); };
+  $('#s-demo').onclick = () => { sound.start(); sound.click(); demo(); };
+  $('#s-history').onclick = () => { sound.start(); sound.click(); readScreen(historyHtml(ACTS), titleScreen); };
+  $('#s-science').onclick = () => { sound.start(); sound.click(); readScreen(scienceHtml(), titleScreen); };
   $('#s-keys').onclick = () => { sound.start(); sound.click(); keysScreen(titleScreen); };
+}
+
+/** A page to read, over the live scene. */
+function readScreen(html, back) {
+  state = 'briefing';
+  show('', `<div class="card wide">${html}<div class="btns"><button class="go" id="s-back">BACK</button></div></div>`);
+  liveAt = 0;
+  $('#s-back').onclick = () => { sound.click(); back(); };
+}
+
+/** Demo mode: the crew flies a few missions from a throwaway story, one after another. Nothing is saved. */
+function demo(i = 0) {
+  demoOn = true; demoAt = i % DEMO.length; watch = true;
+  camp = newCampaign();
+  begin(MISSIONS.find(m => m.id === DEMO[demoAt]) || MISSIONS[0]);
+  $('#demo').hidden = false;
+}
+function endDemo() { if (!demoOn) return; demoOn = false; watch = false; camp = null; doneAt = 0; $('#demo').hidden = true; flightEl.hidden = true; titleScreen(); }
+
+/** The ship's log: every mission flown in this story, and the stories kept aside. */
+function logScreen(back) {
+  state = 'briefing';
+  const rows = camp.log.map(id => { const m = MISSIONS.find(x => x.id === id), d = camp.done[id]; if (!m || !d) return '';
+    return `<div class="entry ${d.success ? '' : 'failed'}"><div class="eyebrow">MISSION ${m.n} · ${niceDate(m.date).toUpperCase()} · ${esc(m.title.toUpperCase())}</div>
+      <p><b>${esc(d.title)}.</b> ${esc(d.text)}</p>
+      <div class="meta"><span>${d.saved ? d.saved.toLocaleString('en-US') + ' brought aboard' : ''}${d.saved && d.lost ? ' · ' : ''}${d.lost ? d.lost.toLocaleString('en-US') + ' lost' : ''}</span><button class="again" data-id="${m.id}">FLY IT AGAIN</button></div></div>`; }).join('');
+  const ks = kept(localStorage);
+  const when = t => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  show('', `<div class="card wide"><div class="eyebrow">${esc(camp.ship.toUpperCase())} · ${camp.log.length} OF ${MISSIONS.length} MISSIONS</div><h2>Ship's log</h2>
+    ${rows || '<p>Nothing is written here yet. The log fills as you fly.</p>'}
+    <div class="eyebrow" style="margin-top:18px">KEPT STORIES</div>
+    <p class="small" style="margin:4px 0 8px">The story in progress saves itself after every mission. Keep a copy here to come back to this point later, for instance before a decision you want to try both ways. Up to ${KEPT_MAX} are kept on this computer.</p>
+    ${ks.map((k, i) => `<div class="kept"><span>${esc(when(k.when))} · ${esc(k.name)}</span><span><button class="recall" data-i="${i}">RECALL</button><button class="drop" data-i="${i}">ERASE</button></span></div>`).join('')}
+    <div class="btns"><button class="go" id="s-back">BACK</button>${camp.log.length ? '<button id="s-keep">KEEP A COPY OF THIS STORY</button>' : ''}</div></div>`);
+  for (const b of screenEl.querySelectorAll('.again')) b.onclick = () => { sound.click(); briefing(MISSIONS.find(m => m.id === b.dataset.id)); };
+  for (const b of screenEl.querySelectorAll('.recall')) b.onclick = () => { sound.click(); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'REPLACE THE STORY IN PROGRESS?'; return; } const c = recall(localStorage, Number(b.dataset.i)); if (c) { camp = c; deck(); } };
+  for (const b of screenEl.querySelectorAll('.drop')) b.onclick = () => { sound.click(); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'SURE?'; return; } dropKept(localStorage, Number(b.dataset.i)); logScreen(back); };
+  const kp = $('#s-keep'); if (kp) kp.onclick = () => { sound.click(); keep(localStorage, camp); logScreen(back); };
+  $('#s-back').onclick = () => { sound.click(); back(); };
 }
 
 function prologue() {
@@ -84,22 +133,23 @@ function deck() {
     ${next ? `<div class="eyebrow">ACT ${next.act} · ${esc(act.title.toUpperCase())} · MISSION ${next.n}</div>
       <h2>${esc(next.title)}</h2>
       <div class="talk">${talk(introOf(next, storyFor(camp)))}</div>
-      <div class="btns"><button class="go" id="s-orders">ORDERS</button><button id="s-list">MISSIONS</button><button id="s-crew">CREW</button><button id="s-title">TITLE</button></div>`
+      <div class="btns"><button class="go" id="s-orders">ORDERS</button><button id="s-list">MISSIONS</button><button id="s-dlog">SHIP'S LOG</button><button id="s-crew">CREW</button><button id="s-title">TITLE</button></div>`
     : (() => { const e = ending(camp); return `<div class="eyebrow">THE RECORD OF ${esc(camp.ship.toUpperCase())} · 2089 TO 2097</div>
       <h2>${esc(e.title)}</h2><p class="lead">${esc(e.lead)}</p>
       <div class="stats n3">${e.tally.map(([k, v]) => `<div><b>${esc(v)}</b><span>${esc(k.toUpperCase())}</span></div>`).join('')}</div>
       <div class="epilogue">${e.paras.map(t => `<p>${esc(t)}</p>`).join('')}</div>
       <div class="eyebrow" style="margin-top:16px">THE END</div>
       <p class="small">The Noah Protocol is an unofficial fan game set in the Ex Uno universe, which was created by and belongs to Jon Hill. Every ship, person, place and number in this story was invented for the game. Any mission can be flown again from the list, and a new story will remember different things.</p>
-      <div class="btns"><button class="go" id="s-list">MISSIONS</button><button id="s-crew">CREW</button><button id="s-title">TITLE</button></div>`; })()}
+      <div class="btns"><button class="go" id="s-list">MISSIONS</button><button id="s-dlog">SHIP'S LOG</button><button id="s-crew">CREW</button><button id="s-title">TITLE</button></div>`; })()}
   </div>`);
   if (next) $('#s-orders').onclick = () => { sound.click(); briefing(next); };
   $('#s-list').onclick = () => { sound.click(); missionList(); };
+  $('#s-dlog').onclick = () => { sound.click(); logScreen(deck); };
   $('#s-crew').onclick = () => { sound.click(); crewScreen(); };
   $('#s-title').onclick = () => { sound.click(); titleScreen(); };
 }
 
-function missionList() {
+function missionList(back = deck) {
   let h = '';
   for (const a of ACTS) {
     const ms = MISSIONS.filter(m => m.act === a.n);
@@ -112,7 +162,7 @@ function missionList() {
   }
   show('', `<div class="card wide"><div class="eyebrow">THE STORY SO FAR</div><h2>Missions</h2>${h}<div class="btns"><button class="go" id="s-back">BACK</button></div></div>`);
   for (const b of screenEl.querySelectorAll('.mrow')) b.onclick = () => { sound.click(); briefing(MISSIONS.find(m => m.id === b.dataset.id)); };
-  $('#s-back').onclick = () => { sound.click(); deck(); };
+  $('#s-back').onclick = () => { sound.click(); back(); };
 }
 
 function crewScreen() {
@@ -233,6 +283,8 @@ window.addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (['Tab', ' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault();
+  idleSince = performance.now();
+  if (demoOn) { e.preventDefault(); endDemo(); return; }
   if (state === 'paused' && (k === 'p' || k === 'Escape')) { const b = $('#s-ok'); if (b) b.click(); return; }
   if (state === 'choice' && /^[1-4]$/.test(k)) { pickChoice(Number(k) - 1); return; }
   if (state !== 'flight') return;
@@ -253,6 +305,8 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('keyup', e => keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key));
 window.addEventListener('blur', () => keys.clear());
+window.addEventListener('mousemove', () => { idleSince = performance.now(); });
+window.addEventListener('mousedown', () => { idleSince = performance.now(); });
 gl.addEventListener('mousemove', e => {
   const r = gl.getBoundingClientRect(), half = r.height * 0.35;
   mouse.x = Math.max(-1, Math.min(1, (e.clientX - r.left - r.width / 2) / half));
@@ -264,7 +318,7 @@ gl.addEventListener('mousemove', e => {
     else if (mission.playerCraft === 'carrier') { view.user.yaw -= dx * 0.006; view.user.pitch = Math.max(-1.2, Math.min(1.3, view.user.pitch + dy * 0.005)); }
   }
 });
-gl.addEventListener('mousedown', e => { mouse.down = true; mouse.drag = { x: e.clientX, y: e.clientY }; gl.focus(); });
+gl.addEventListener('mousedown', e => { if (demoOn) { endDemo(); return; } mouse.down = true; mouse.drag = { x: e.clientX, y: e.clientY }; gl.focus(); });
 window.addEventListener('mouseup', () => { mouse.down = false; mouse.drag = null; });
 gl.addEventListener('mouseleave', () => { mouse.inside = false; });
 gl.addEventListener('wheel', e => {
@@ -345,7 +399,7 @@ function frame(now) {
     acc += dt * warp;
     let n = 0;
     while (acc >= DT && n < 48 && !mission.pendingChoice) { if (opt.auto || watch) crewFlies(); mission.step(DT); acc -= DT; n++; }
-    if (mission.pendingChoice) { acc = 0; if (opt.auto) mission.choose(opt.pick); else choiceScreen(); }
+    if (mission.pendingChoice) { acc = 0; if (opt.auto || demoOn) mission.choose(opt.pick); else choiceScreen(); }
     if (n === 48) acc = 0;
     const evs = mission.world.events.splice(0);
     if (evs.length) onEvents(evs);
@@ -354,12 +408,16 @@ function frame(now) {
     let danger = 0; const pp = mission.player.pos;
     for (const e of mission.raiders) if (e.alive && !e.hidden && e.state !== 'flee') { const d = Math.hypot(e.pos[0] - pp[0], e.pos[1] - pp[1], e.pos[2] - pp[2]); danger = Math.max(danger, d < 8000 ? 1 : d < 40000 ? 0.5 : 0.2); }
     sound.setMood(danger);
-    if (mission.phase === 'done') { if (!doneAt) doneAt = now + 3500; else if (now > doneAt) { doneAt = 0; debrief(mission.result); } }
+    if (demoOn) warp = danger ? 1 : Math.min(4, mission.maxWarp());       // the quiet stretches go by faster
+    if (mission.phase === 'done') { if (!doneAt) doneAt = now + 3500; else if (now > doneAt) { doneAt = 0; if (demoOn) demo(demoAt + 1); else debrief(mission.result); } }
   } else if (state === 'title' || state === 'briefing') {
     if (mission.station && mission.station.spin !== undefined) mission.station.spin += dt * 0.105;
     mission.world.step(Math.min(dt, 0.05));
     mission.world.events.length = 0;
     sound.setDrive(0.0, false); sound.setMood(0, true);
+    if (state === 'title' && now - idleSince > IDLE_DEMO * 1000 && Q.get('demo') !== '0') demo();
+    const lv = document.getElementById('live');
+    if (lv && now - liveAt > 500) { liveAt = now; lv.innerHTML = liveHtml(liveNumbers(mission)); }
   }
   view.frame(mission, dt, { title: state === 'title' || state === 'briefing' || state === 'debrief' });
   view.setOrigin(mission.player.pos);
@@ -371,7 +429,7 @@ try {
   view = new View(gl, { quality: opt.quality });
   hud = new Hud(flightEl, $('#hud'));
   window.__np = { get camp() { return camp; }, MISSIONS, get mission() { return mission; }, get state() { return state; }, get warp() { return warp; }, view, sound, opt, begin, skip, setWarp: w => { warp = w; } };
-  if (opt.start === 'flight') { camp = newCampaign(); for (const kv of (Q.get('flags') || '').split(',').filter(Boolean)) { const [k, v] = kv.split(':'); camp.flags[k] = v === 'true' ? true : v === 'false' ? false : v; } begin(MISSIONS.find(m => m.id === opt.mission) || MISSIONS[0]); } else titleScreen();
+  if (opt.start === 'flight') { camp = newCampaign(); for (const kv of (Q.get('flags') || '').split(',').filter(Boolean)) { const [k, v] = kv.split(':'); camp.flags[k] = v === 'true' ? true : v === 'false' ? false : v; } begin(MISSIONS.find(m => m.id === opt.mission) || MISSIONS[0]); } else if (Q.get('demo') === '1') demo(); else titleScreen();
   last = performance.now();
   requestAnimationFrame(frame);
 } catch (e) { console.error(e); fatal(e); }
