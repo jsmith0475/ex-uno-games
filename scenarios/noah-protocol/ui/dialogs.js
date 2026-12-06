@@ -1,4 +1,4 @@
-// The Noah Protocol (private demo): modal dialogs for the Lift Operations console. One host element holds at most
+// The Noah Protocol (unofficial fan game): modal dialogs for the Lift Operations console. One host element holds at most
 // one dialog: the start briefing, a decision card, the key index or the end report. Tab stays inside the open
 // dialog; Escape closes it unless it needs an answer (a decision card, the start briefing).
 //

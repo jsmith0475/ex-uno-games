@@ -1,11 +1,11 @@
-// The Noah Protocol (private demo): every word the Lift Operations console shows that the kit theme does not
+// The Noah Protocol (unofficial fan game): every word the Lift Operations console shows that the kit theme does not
 // cover. Kept in one place so the fiction labels are easy to audit. Kit words (map buttons) come from t().
 import { VESSEL_FICTION_NOTE } from '../core/vessels.js';
 import { EVENT_FICTION_NOTE } from '../core/events.js';
 import { PLACES_FICTION_NOTE } from '../../../world/places.js';
 
 export const NP_WORDS = {
-  classbar: 'CONFIDENTIAL // EX-NP // UN JOINT SPACE COMMAND // PRIVATE DEMO, NOT AN OFFICIAL EX UNO RELEASE',
+  classbar: 'CONFIDENTIAL // EX-NP // UN JOINT SPACE COMMAND // FAN-MADE DEMO, NOT AN OFFICIAL EX UNO RELEASE',
   title: 'NOAH PROTOCOL // LIFT OPERATIONS',
   command: 'UN Joint Space Command // Noah Protocol directorate',
   utc: 'UTC',

@@ -1,4 +1,4 @@
-/* The Noah Protocol (private demo): layout for the Ex Uno screens (x-* classes only). Colours via --k-* only. */
+/* The Noah Protocol (unofficial fan game): layout for the Ex Uno screens (x-* classes only). Colours via --k-* only. */
 .x-timeline { list-style: none; margin: 0; padding: 0; }
 .x-timeline-row { display: grid; grid-template-columns: 7.5em 1fr auto; gap: var(--k-pad); align-items: start; padding: var(--k-pad); }
 .x-timeline-year { color: var(--k-accent); }

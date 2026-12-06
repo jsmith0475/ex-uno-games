@@ -1,6 +1,6 @@
 # solar/: the real Solar System, 2089 to 2097
 
-PRIVATE (see the repository README). Shared by every scenario.
+Unofficial fan project (see the repository README). Shared by every scenario.
 
 The real Sun, planets (outer planets as their system barycentres), Moon and Pluto system from NASA JPL Horizons
 (DE441) at 2089-01-01 TDB, integrated with the engine's n-body core (point-mass Newtonian). Contract:

@@ -1,4 +1,4 @@
-// The Noah Protocol (private demo): the Lift Operations console. One page: header (clock, warp, key numbers),
+// The Noah Protocol (unofficial fan game): the Lift Operations console. One page: header (clock, warp, key numbers),
 // drop-ships, the globe with the lift sites and fleet orbits, the lift plan, the manifest, the log and the
 // selection lists, laid out as a grid on a desktop and one panel at a time with a tab bar below 760 px.
 //
@@ -45,7 +45,7 @@ export function startNoahGame(host) {
   const root = el('div', { class: 'k-root np-root', data: { tab: ui.tab, screen: 'noah-lift-ops' } });
   const classbar = el('div', { class: 'x-classbar np-classbar', attrs: { role: 'note' } },
     el('span', { class: 'np-cb-long', text: NP_WORDS.classbar }),
-    el('span', { class: 'np-cb-short', text: 'CONFIDENTIAL // EX-NP // PRIVATE DEMO, NOT AN OFFICIAL EX UNO RELEASE' }));
+    el('span', { class: 'np-cb-short', text: 'CONFIDENTIAL // EX-NP // FAN-MADE DEMO, NOT AN OFFICIAL EX UNO RELEASE' }));
   clear(host).appendChild(root);
   applyTheme(root, 'exuno-archive');
 

@@ -1,4 +1,4 @@
-// The Noah Protocol (private demo): Ex Uno screens built from kit parts. Uses only kit classes and the theme's
+// The Noah Protocol (unofficial fan game): Ex Uno screens built from kit parts. Uses only kit classes and the theme's
 // --k-* properties, so the look comes from exuno/theme/archive.js. Words specific to these screens are in
 // EXU_WORDS (the kit's WORDING_KEYS cover only kit screens).
 //   archiveScreen(root)   the archive records (exuno/world/records.js) in the kit's filePanel
@@ -12,7 +12,7 @@ import { WORLD_TIMELINE, WORLD_END_DATE } from '../../../world/timeline.js';
 import { LIFT_SITES, FLEET_ORBITS } from '../../../world/places.js';
 
 export const EXU_WORDS = {
-  classbar: 'CONFIDENTIAL // EX-NP // ORC ARCHIVE // PRIVATE DEMO, NOT AN OFFICIAL EX UNO RELEASE',
+  classbar: 'CONFIDENTIAL // EX-NP // ORC ARCHIVE // FAN-MADE DEMO, NOT AN OFFICIAL EX UNO RELEASE',
   timeline: 'Magna Veritas // Timeline',
   canon: 'Canon', unconfirmed: 'Unconfirmed', default: 'Demo default',
   endDate: 'Second Great Cataclysm: {date}',

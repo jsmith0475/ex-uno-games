@@ -1,4 +1,4 @@
-// The Noah Protocol (private demo): packs scenarios/noah-protocol/index.html, its modules (the scenario, world/ and kit/), its style sheets
+// The Noah Protocol (unofficial fan game): packs scenarios/noah-protocol/index.html, its modules (the scenario, world/ and kit/), its style sheets
 // and its fonts into one self-contained HTML file that opens from disk (file://) or on a phone, with no server.
 //   node scenarios/noah-protocol/tools/bundle.mjs [out.html]              Lift Operations console, default .build/noah-protocol-game/index.html
 //   node scenarios/noah-protocol/tools/bundle.mjs --page desk [out.html]  the dossier desk, default .build/noah-protocol-desk/index.html

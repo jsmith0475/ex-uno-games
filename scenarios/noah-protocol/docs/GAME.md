@@ -1,6 +1,6 @@
-# The Noah Protocol: the evacuation game (private demo)
+# The Noah Protocol: the evacuation game (unofficial fan game)
 
-PRIVATE. Same rules as README.md: nothing public, nothing pushed or hosted.
+Unofficial and fan-made (see the repository README). This is the older schedule console; the game now opens on Lift Operations (LIFTS.md).
 
 You are a lift-operations officer of the UN Joint Space Command from 1 January 2097 (demo default start) to the
 Second Great Cataclysm on 10 August 2097. Plan lifts from nine lift sites to five Human Remnant fleet ships, turn the

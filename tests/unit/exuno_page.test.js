@@ -1,4 +1,4 @@
-// The Noah Protocol (private demo): the preview page builds, the vendored kit is unchanged, and the Ex Uno layer
+// The Noah Protocol (unofficial fan game): the preview page builds, the vendored kit is unchanged, and the Ex Uno layer
 // keeps its own rules (no image files, no remote assets, fiction labelled on screen).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -34,8 +34,8 @@ test('no image files and no ex-uno.com asset links anywhere in the Ex Uno layer'
   }
 });
 
-test('the page says on screen that this is a private demo, not an official release', () => {
-  assert.match(EXU_WORDS.classbar, /PRIVATE DEMO/);
+test('the page says on screen that this is a fan-made demo, not an official release', () => {
+  assert.match(EXU_WORDS.classbar, /FAN-MADE DEMO/);
   assert.match(EXU_WORDS.classbar, /NOT AN OFFICIAL/);
   assert.match(archive.wording['gallery.fiction'], /invent|demo/i);
 });

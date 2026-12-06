@@ -1,4 +1,4 @@
-// The Noah Protocol (private demo): the panels of the Lift Operations console. Each builder takes the console
+// The Noah Protocol (unofficial fan game): the panels of the Lift Operations console. Each builder takes the console
 // controller `ui` (see app.js) and returns { el, render(force) }. render() rebuilds only when what it shows has
 // changed (a signature string), and keeps keyboard focus on the same control across a rebuild (data-key).
 // Every colour, line and face comes from the Ex Uno theme through kit classes and --k-* properties.

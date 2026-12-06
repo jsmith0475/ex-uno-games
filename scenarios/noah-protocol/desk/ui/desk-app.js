@@ -1,4 +1,4 @@
-// The Noah Protocol (private demo): the dossier desk page. Phone first: one column, the case on top, the choices
+// The Noah Protocol (unofficial fan game): the dossier desk page. Phone first: one column, the case on top, the choices
 // under it, a tab bar for the desk, the line of approved people and the log. On a wide screen the line and the log
 // sit beside the desk.
 //

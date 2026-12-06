@@ -1,4 +1,4 @@
-// The Noah Protocol (private demo): the practice run for the dossier desk. About five minutes, for someone who has
+// The Noah Protocol (unofficial fan game): the practice run for the dossier desk. About five minutes, for someone who has
 // never seen the game. Fixed cases, a coach strip with one instruction at a time, the clock held until the player
 // is told to let it run. Nothing in it is saved and nothing counts.
 //

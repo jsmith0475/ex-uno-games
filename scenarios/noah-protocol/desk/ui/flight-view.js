@@ -1,4 +1,4 @@
-// The Noah Protocol (private demo): the optional flying moment on the page. A canvas in the ship's local frame
+// The Noah Protocol (unofficial fan game): the optional flying moment on the page. A canvas in the ship's local frame
 // (along-track across, radial up), four thrusters held by touch or keys, readouts, and "Hand it to guidance".
 // The physics is desk/core/flight.js; this file only draws it and reads the controls. Colours come from the
 // theme's custom properties (--k-accent, --k-alert, --k-ok, --k-text, --k-bg) on the dialog's own element.

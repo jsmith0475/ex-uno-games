@@ -1,6 +1,6 @@
 # Where this engine came from
 
-Copied 5 December 2026 into the private Noah Protocol project. Ex Uno and Starwright are two separate apps;
+Copied 5 December 2026 into the Noah Protocol project (private then, public since). Ex Uno and Starwright are two separate apps;
 this copy reuses Starwright's code (Jerry Smith's own, MIT licence, see LICENSE) and is developed here from now on.
 Nothing here goes back to Starwright.
 

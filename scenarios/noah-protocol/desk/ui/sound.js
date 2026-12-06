@@ -1,4 +1,4 @@
-// The Noah Protocol (private demo): the dossier desk's sound. Synthesised with the Web Audio API, no audio files.
+// The Noah Protocol (unofficial fan game): the dossier desk's sound. Synthesised with the Web Audio API, no audio files.
 // Quiet by default, and nothing breaks where Web Audio is missing (Node, some headless browsers): every call is then
 // a no-op. Phones only allow sound after a tap, so the context is made on the first tap (sndCreate().unlock()).
 //
