@@ -1,0 +1,56 @@
+// The title-screen extras: kept stories, the reading pages, and the live numbers on the science page.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Mission } from '../../js/sim/mission.js';
+import { MISSIONS, ACTS, newCampaign, load, save, kept, keep, recall, dropKept, KEPT_KEY, KEPT_MAX } from '../../js/story/campaign.js';
+import { historyHtml, scienceHtml, liveNumbers, liveHtml } from '../../js/ui/pages.js';
+import { circularSpeed } from '../../js/physics/orbit.js';
+import { GM_EARTH } from '../../js/physics/earth.js';
+
+const store = () => { const m = new Map(); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), keys: () => [...m.keys()] }; };
+
+test('a story can be kept, recalled and erased, and the copy does not change with the original', () => {
+  const s = store(), c = newCampaign();
+  c.at = 3; c.saved = 1200; c.log = ['a', 'b', 'c']; c.flags.data = 'open';
+  save(s, c);
+  assert.equal(keep(s, c, '2026-01-01T00:00:00Z').length, 1);
+  c.at = 9; c.flags.data = 'sealed'; save(s, c);
+  const back = recall(s, 0);
+  assert.equal(back.at, 3); assert.equal(back.flags.data, 'open');
+  assert.equal(load(s).at, 3, 'the recalled story becomes the story in progress');
+  assert.equal(dropKept(s, 0).length, 0);
+  assert.equal(recall(s, 0), null);
+  assert.ok(s.keys().every(k => k.startsWith('exuno-noah.')), 'only our own storage names');
+  assert.ok(KEPT_KEY.startsWith('exuno-noah.'));
+});
+
+test('only the newest kept stories stay, newest first, and a damaged store reads as empty', () => {
+  const s = store(), c = newCampaign();
+  for (let i = 0; i < KEPT_MAX + 3; i++) { c.at = i; keep(s, c, `2026-01-0${i + 1}T00:00:00Z`); }
+  const k = kept(s);
+  assert.equal(k.length, KEPT_MAX); assert.equal(k[0].camp.at, KEPT_MAX + 2);
+  s.setItem(KEPT_KEY, '{not json'); assert.deepEqual(kept(s), []);
+});
+
+test('the reading pages name every act and say what is invented', () => {
+  const h = historyHtml(ACTS), sc = scienceHtml();
+  for (const a of ACTS) assert.ok(h.includes(a.title));
+  assert.match(h, /Jon Hill/); assert.match(h, /placeholders/i);
+  assert.match(sc, /id="live"/); assert.match(sc, /Yoshida/); assert.match(sc, /WHAT IS FICTION/);
+  assert.ok(!/<script|<img|https?:/i.test(h + sc), 'no scripts, pictures or outside links');
+});
+
+test('the live numbers on the science page agree with the physics', () => {
+  const m = new Mission(MISSIONS[0], { seed: 7, story: {} });
+  const n = liveNumbers(m);
+  const r = Math.hypot(...m.player.pos);
+  assert.ok(n.alt > 150 && n.alt < 60000, 'height ' + n.alt);
+  assert.ok(Math.abs(n.vc - circularSpeed(r)) < 1e-6);
+  assert.ok(Math.abs(n.vesc / n.vc - Math.SQRT2) < 1e-9, 'escape speed is root two times circular speed');
+  assert.ok(Math.abs(n.gE - GM_EARTH / (r * r)) < 1e-9);
+  assert.ok(n.moon > 3.4e5 && n.moon < 4.2e5, 'Moon distance ' + n.moon);
+  assert.ok(n.sun > 1.45e8 && n.sun < 1.53e8, 'Sun distance ' + n.sun);
+  assert.ok(n.gMoon > 0 && n.gMoon < n.gE * 1e-3 && n.gSun > 0 && n.gSun < n.gE * 1e-3, 'the tides are small near the Earth');
+  if (n.period) assert.ok(n.period > 85 && n.period < 2000, 'period ' + n.period);
+  assert.match(liveHtml(n), /minutes|not a closed orbit/);
+});

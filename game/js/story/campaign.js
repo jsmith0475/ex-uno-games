@@ -44,3 +44,25 @@ export function load(storage) {
   return null;
 }
 export function save(storage, c) { try { storage.setItem(SAVE_KEY, JSON.stringify(c)); } catch { /* private mode: play on without saving */ } }
+
+// ------------------------------------------------------------------------------------------ kept stories
+// Besides the story in progress, a player can keep up to five copies of a story and bring one back later.
+export const KEPT_KEY = 'exuno-noah.kept.v1', KEPT_MAX = 5;
+export function kept(storage) {
+  try { const a = JSON.parse(storage.getItem(KEPT_KEY) || '[]'); return Array.isArray(a) ? a.filter(k => k && k.camp && k.camp.v === 1) : []; } catch { return []; }
+}
+function putKept(storage, a) { try { storage.setItem(KEPT_KEY, JSON.stringify(a)); return true; } catch { return false; } }
+/** Keep a copy of campaign `c`. The newest is first; the oldest falls off after KEPT_MAX. */
+export function keep(storage, c, when = new Date().toISOString()) {
+  const a = kept(storage);
+  a.unshift({ when, name: `${c.log.length} of ${MISSIONS.length} missions, ${c.saved.toLocaleString('en-US')} aboard`, camp: JSON.parse(JSON.stringify(c)) });
+  putKept(storage, a.slice(0, KEPT_MAX));
+  return kept(storage);
+}
+/** Bring kept story `i` back as the story in progress. Returns it, or null. */
+export function recall(storage, i) {
+  const k = kept(storage)[i]; if (!k) return null;
+  const c = { ...newCampaign(), ...JSON.parse(JSON.stringify(k.camp)) };
+  save(storage, c); return c;
+}
+export function dropKept(storage, i) { const a = kept(storage); a.splice(i, 1); putKept(storage, a); return a; }
