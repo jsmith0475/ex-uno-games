@@ -115,10 +115,10 @@ export function startDesk(host) {
     openDialog('start', el('div', { class: 'k-panel dk-dialog dk-brief', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Briefing' } },
       el('div', { class: 'k-panel-head' }, el('h2', { text: 'Briefing // Review officer, Kourou' })),
       el('div', { class: 'dk-dialog-body' },
-        el('p', { text: 'Kourou, 2 January 2097. The Interloper passed through in 2090 and is gone, but the cold it left behind is not: the Great Freeze will end Earth on 10 August. The Human Remnant fleet waits in low orbit, and the drop-ships of this site lift to it whenever the sky allows.' }),
-        el('p', { text: 'The lists settle most names. The rest come to you: appeals, households, the unlisted, the ones with leverage. Each case is one decision. Approve, and they join the line for a seat. Deny, and they stay. Nothing can be taken back. A case you do not answer in five days is turned away at the gate.' }),
-        el('p', { text: 'You do not choose how many seats there are. Each lift flies in a real window to a fleet ship, and the seats it can spare for your cases are the fuel that window leaves over. Ships leave on their last safe day. In August there will be almost none.' }),
-        el('p', { class: 'k-dim', text: 'Space holds the clock. A record check costs six hours. Watch exposure: if the town learns too much, the site is overrun and the desk closes.' }),
+        el('p', { text: 'Kourou, 2 January 2097. The Second Great Cataclysm will end Earth on 10 August. The Human Remnant fleet waits in orbit, and this site\'s lifters carry people up to it.' }),
+        el('p', { text: 'You are the review officer. The lists settle most names, and the rest come to you as cases. Approve, and the people in a case join the line for a seat on a lift. Deny, and they stay. Every decision is final. A case left unanswered for five days is turned away.' }),
+        el('p', { text: 'You do not choose how many seats there are. Each lift flies in a real launch window to a fleet ship, and its seats for your cases come from the fuel that window leaves spare. The fleet ships leave in July and August, so seats grow scarce.' }),
+        el('p', { class: 'k-dim', text: 'A record check costs six hours of the clock and can find what a form hides. Watch exposure: if the town learns too much, the site is overrun and the run ends. Space holds the clock.' }),
         el('p', { class: 'k-dim dk-small', text: DK_FICTION })),
       el('div', { class: 'dk-dialog-actions' }, ...actions)));
   }
@@ -163,9 +163,9 @@ export function startDesk(host) {
     openDialog('end', el('div', { class: 'k-panel dk-dialog dk-end', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'After the Cataclysm' } },
       el('div', { class: 'k-panel-head' }, el('h2', { text: R.reason === 'overrun' ? `Kourou overrun // ${fmtDate(R.date)}` : 'The Second Great Cataclysm // 10 Aug 2097' })),
       el('div', { class: 'dk-dialog-body dk-scroll' },
-        el('p', { class: 'dk-end-big' }, el('span', { class: 'k-value dk-ok', text: String(R.saved.length) }), ' reached the fleet by your hand. ',
-          el('span', { class: 'k-value dk-alert', text: String(left.length + R.stranded.length + R.taken.length) }), ' you sent away, never answered, or never flew.'),
-        el('p', { class: 'k-dim', text: `${R.cases} cases crossed the desk. ${R.lifts} lifts flew from Kourou with ${R.seatsFlown} review seats. ${R.split} households were split.` +
+        el('p', { class: 'dk-end-big' }, el('span', { class: 'k-value dk-ok', text: String(R.saved.length) }), ' reached the fleet from your desk. ',
+          el('span', { class: 'k-value dk-alert', text: String(left.length + R.stranded.length + R.taken.length) }), ' never flew.'),
+        el('p', { class: 'k-dim', text: `${R.cases} cases crossed the desk. ${R.lifts} ${R.lifts === 1 ? 'lift' : 'lifts'} flew from Kourou with ${R.seatsFlown} review ${R.seatsFlown === 1 ? 'seat' : 'seats'}. ${R.split === 1 ? 'One household was' : `${R.split} households were`} split.` +
           (R.flown ? ` You flew ${R.flown} approach${R.flown === 1 ? '' : 'es'} by hand and docked ${R.flownDocked === R.flown ? (R.flown === 1 ? 'it' : 'all of them') : R.flownDocked}.` : '') }),
         el('h3', { class: 'k-label', text: 'What the fleet asked you to find' }), needs,
         el('h3', { class: 'k-label', text: 'Reached the fleet' }), names(R.saved, 'dk-saved'),
@@ -356,7 +356,7 @@ export function startDesk(host) {
       line.length > k ? el('ol', { class: 'dk-waiting' }, ...line.slice(k).map(p => el('li', { text: `${fullName(p)} (${p.age})` }))) : el('p', { class: 'k-dim', text: 'Nobody.' }),
       el('h3', { class: 'k-label', text: 'Recent lifts' }),
       ...(recent.length ? recent.map(dep => dkLiftRow(d, dep, dep.aboard.map(id => d.people[id]))) : [el('p', { class: 'k-dim', text: 'None yet.' })]),
-      el('p', { class: 'k-dim dk-small', text: `How seats are worked out: each lift flies in a computed window from Kourou to a fleet ship's orbit. The window needs a certain delta-v; whatever the craft has left over buys review seats, one for every ${DESK_RULES.dvPerSeat} m/s, at most ${DESK_RULES.maxSeats}. ${provider.label}` }));
+      el('p', { class: 'k-dim dk-small', text: `How seats are worked out: each lift flies in a computed window from Kourou to a fleet ship's orbit. The window needs a certain delta-v, and whatever the lifter has left over buys review seats, one for every ${DESK_RULES.dvPerSeat} m/s, at most ${DESK_RULES.maxSeats}. ${provider.label}` }));
   }
 
   function renderLog() {

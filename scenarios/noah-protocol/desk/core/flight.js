@@ -148,6 +148,6 @@ export const FL_REASONS = Object.freeze({
   fuel: 'Out of fuel. The rest is guidance\'s reserve.',
   fast: 'Too fast at contact. The capture latches did not hold.',
   misaligned: 'Off the axis at contact. The port would not seal.',
-  drift: 'Drifting away from the ship.',
+  drift: 'Drifted too far from the ship.',
   time: 'Out of time on this pass.',
 });

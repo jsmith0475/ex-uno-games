@@ -24,13 +24,13 @@ export const TUT_STEPS = [
   {
     id: 'check',
     enter: ctx => ctx.add('liar', { arc: 'liar', hidden: true }),
-    text: () => 'This engineer\'s form looks perfect. Before you decide, tap Check the record. A check costs six hours of the clock, and time is what you have least of.',
+    text: () => 'This engineer\'s form looks perfect. Before you decide, tap Check the record. A check costs six hours of the clock, but it can find what a form hides.',
     done: ctx => { const x = tutCase(ctx, 'liar'); return !!x && (x.checked || x.status !== 'pending'); },
   },
   {
     id: 'judge',
     text: ctx => tutCase(ctx, 'liar').checked
-      ? 'The check found a forged reference. Approve or deny: both are allowed, and both are final. Nothing at this desk can be taken back.'
+      ? 'The check found a forged reference. Approve or deny: either is allowed, and both are final.'
       : 'You decided without a check. In a real run, what a form hides follows the person to the fleet. Tap Next.',
     button: ctx => (tutCase(ctx, 'liar').checked ? null : 'Next'),
     done: ctx => tutDecided(ctx, 'liar'),
@@ -44,13 +44,13 @@ export const TUT_STEPS = [
   {
     id: 'exposure',
     enter: ctx => ctx.add('journalist', { arc: 'journalist', hidden: false }),
-    text: () => 'Some people know about the Protocol. Watch Exposure at the top right: turning her away makes it jump. At 100 the town overruns the site and the run ends.',
+    text: () => 'This reporter knows about the Protocol. Watch Exposure at the top: turning her away makes it jump. At 100 the town overruns the site and the run ends.',
     done: ctx => tutDecided(ctx, 'journalist'),
   },
   {
     id: 'lifts', button: 'Next',
     text: ctx => (ctx.phone ? 'Now tap Lifts at the bottom. ' : 'Now look at Lifts, on the right. ') +
-      'Each lift flies in a real launch window to a fleet ship. The seats it can spare for your cases come from the fuel that window leaves over. You do not choose the number, and some of your line may have to wait.',
+      'Each lift flies in a real launch window to a fleet ship. Its seats for your cases come from the fuel that window leaves spare. You do not choose the number, and some of your line may have to wait.',
     done: ctx => ctx.phone && ctx.tab === 'line',
   },
   {
@@ -67,6 +67,6 @@ export const TUT_STEPS = [
   },
   {
     id: 'end',
-    text: () => 'That is the desk. A real run lasts until 10 August, about 45 minutes. Cases arrive on their own and are turned away if you do not answer within five days. Seats get scarce as the fleet ships leave in July and August.',
+    text: () => 'That is the desk. A real run lasts until 10 August, about 45 minutes. Cases arrive on their own and are turned away if you do not answer within five days. Seats grow scarce as the fleet ships leave in July and August.',
   },
 ];
