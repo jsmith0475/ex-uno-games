@@ -447,7 +447,7 @@ function frame(now) {
     if (mission.station && mission.station.spin !== undefined) mission.station.spin += dt * 0.105;
     mission.world.step(Math.min(dt, 0.05));
     mission.world.events.length = 0;
-    sound.setDrive(0.0, false); sound.setMood(0, true);
+    sound.calm();
     if (state === 'title' && now - idleSince > IDLE_DEMO * 1000 && Q.get('demo') !== '0') demo();
     const sm = document.getElementById('sitmap'); if (sm && mapInfo) drawMap(sm, { ...mapInfo, t: now / 1000 });
     const lv = document.getElementById('live');
