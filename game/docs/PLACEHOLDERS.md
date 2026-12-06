@@ -71,3 +71,5 @@ cruiser's guns; requisitioning Marguerite; what to offer Hale; which pad lifts a
 ## Invented look
 - Every ship and the station are original designs drawn in code, including the cruiser and the hauler added in Act 3. Nothing is copied from Ex Uno artwork or from any film
   or television ship.
+
+- The Freeze timeline in `game/js/story/freeze.js`: the ice edge at 66 degrees until the pass in March 2090, then 62 (end 2090), 57, 53, 50 (mid 2093), 48, 41 (end 2094), 36 (March 2095), 34, 32, 31, 29 and 28 degrees on 10 August 2097, in both hemispheres; and the share of city lights still on, from all of them in 2089 to 22 percent at departure.

@@ -8,6 +8,8 @@ import { Sound } from './ui/audio.js';
 import { Mission } from './sim/mission.js';
 import { MISSIONS, ACTS, newCampaign, storyFor, record, nextMission, introOf, daysLeft, load, save, kept, keep, recall, dropKept, KEPT_MAX } from './story/campaign.js';
 import { historyHtml, scienceHtml, liveNumbers, liveHtml } from './ui/pages.js';
+import { drawMap } from './ui/map.js';
+import { iceLat, lightsAt } from './story/freeze.js';
 import { CAST } from './story/cast.js';
 import { ending } from './story/ending.js';
 import { DT } from './sim/world.js';
@@ -43,6 +45,8 @@ const talk = lines => lines.map(([who, text]) => `<div class="line"><b>${esc(who
 /** The Interloper hangs where the bridge can see it: ahead of the ship as the mission opens, high and to port. */
 function setSky(scn) {
   view.space.interloper = (scn.sky && scn.sky.interloper) || 0;
+  // the Freeze: the ice edge and the city lights for this mission's date
+  const u = view.space.earthMat.uniforms; u.uIce.value = iceLat(scn.date) * Math.PI / 180; u.uLights.value = lightsAt(scn.date);
   view.space.darkDir = norm(qRot(mission.carrier.q, [-0.3, 0.17, -0.9]));
 }
 function backdrop(scn) { mission = new Mission(scn, { seed: opt.seed, story: storyFor(camp || newCampaign()) }); setSky(scn); view.reset(); view.mode = 'chase'; mapMode = false; flightEl.hidden = true; }
@@ -133,7 +137,7 @@ function deck() {
     ${next ? `<div class="eyebrow">ACT ${next.act} · ${esc(act.title.toUpperCase())} · MISSION ${next.n}</div>
       <h2>${esc(next.title)}</h2>
       <div class="talk">${talk(introOf(next, storyFor(camp)))}</div>
-      <div class="btns"><button class="go" id="s-orders">ORDERS</button><button id="s-list">MISSIONS</button><button id="s-dlog">SHIP'S LOG</button><button id="s-crew">CREW</button><button id="s-title">TITLE</button></div>`
+      <div class="btns"><button class="go" id="s-orders">ORDERS</button><button id="s-sit">SITUATION</button><button id="s-list">MISSIONS</button><button id="s-dlog">SHIP'S LOG</button><button id="s-crew">CREW</button><button id="s-title">TITLE</button></div>`
     : (() => { const e = ending(camp); return `<div class="eyebrow">THE RECORD OF ${esc(camp.ship.toUpperCase())} · 2089 TO 2097</div>
       <h2>${esc(e.title)}</h2><p class="lead">${esc(e.lead)}</p>
       <div class="stats n3">${e.tally.map(([k, v]) => `<div><b>${esc(v)}</b><span>${esc(k.toUpperCase())}</span></div>`).join('')}</div>
@@ -145,8 +149,37 @@ function deck() {
   if (next) $('#s-orders').onclick = () => { sound.click(); briefing(next); };
   $('#s-list').onclick = () => { sound.click(); missionList(); };
   $('#s-dlog').onclick = () => { sound.click(); logScreen(deck); };
+  if (next) $('#s-sit').onclick = () => { sound.click(); situation(next); };
   $('#s-crew').onclick = () => { sound.click(); crewScreen(); };
   $('#s-title').onclick = () => { sound.click(); titleScreen(); };
+}
+
+/** Every lift site in the story, in the order the story reaches it. */
+function liftSites(next) {
+  const seen = new Map();
+  MISSIONS.forEach((m, i) => { const st = m.place && m.place.site; if (!st) return; const k = st.name, was = seen.get(k);
+    const state = m === next ? 'next' : camp.done[m.id] ? 'used' : i < MISSIONS.indexOf(next) ? 'used' : 'ahead';
+    if (!was || state === 'next' || (was.state === 'ahead' && state === 'used')) seen.set(k, { ...st, state }); });
+  return [...seen.values()];
+}
+let mapInfo = null;
+/** The situation: the world as it stands before the next mission. */
+function situation(next) {
+  state = 'briefing';
+  const ice = iceLat(next.date), lights = lightsAt(next.date), pl = next.place || {};
+  const where = pl.primary === 'moon' ? 'moon' : pl.primary === 'yard' ? 'yard' : 'earth';
+  const sites = liftSites(next), used = sites.filter(x => x.state === 'used').length;
+  mapInfo = { ice, sites, where, ship: where === 'earth' && pl.lat !== undefined ? { lat: pl.lat, lon: pl.lon } : null };
+  show('', `<div class="card wide">
+    <div class="eyebrow">SITUATION · ${niceDate(next.date).toUpperCase()} · ${daysLeft(next.date).toLocaleString('en-US')} DAYS TO DEPARTURE</div>
+    <h2>The world today</h2>
+    <canvas id="sitmap"></canvas>
+    <div class="stats n4"><div><b>${ice.toFixed(0)}°</b><span>ICE LINE (WAS 66° IN 2089)</span></div><div><b>${Math.round(lights * 100)}%</b><span>CITY LIGHTS STILL ON</span></div><div><b>${used} / ${sites.length}</b><span>LIFT SITES USED</span></div><div><b>${camp.saved.toLocaleString('en-US')}</b><span>BROUGHT ABOARD</span></div></div>
+    <p><b>Next:</b> ${esc(next.title)}, ${esc(next.where.split(' · ')[0].replace(/^[A-Z]/, c => c.toLowerCase()))}. ${where === 'yard' ? 'The Ark Yard holds station at the stable point 60 degrees behind the Moon.' : where === 'moon' ? 'The Windward is in orbit around the Moon.' : 'The ice has reached ' + ice.toFixed(0) + ' degrees north and south.'}</p>
+    <div class="btns"><button class="go" id="s-back">BACK</button></div>
+    <p class="small">The ice line, the lights and the lift sites are invented for this game, not Ex Uno canon. The coastlines are the real Earth.</p></div>`);
+  drawMap($('#sitmap'), { ...mapInfo, t: 0 });
+  $('#s-back').onclick = () => { sound.click(); deck(); };
 }
 
 function missionList(back = deck) {
@@ -416,6 +449,7 @@ function frame(now) {
     mission.world.events.length = 0;
     sound.setDrive(0.0, false); sound.setMood(0, true);
     if (state === 'title' && now - idleSince > IDLE_DEMO * 1000 && Q.get('demo') !== '0') demo();
+    const sm = document.getElementById('sitmap'); if (sm && mapInfo) drawMap(sm, { ...mapInfo, t: now / 1000 });
     const lv = document.getElementById('live');
     if (lv && now - liveAt > 500) { liveAt = now; lv.innerHTML = liveHtml(liveNumbers(mission)); }
   }
