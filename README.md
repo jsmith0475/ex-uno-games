@@ -1,9 +1,12 @@
-# Ex Uno games (private)
+# Ex Uno games
 
-PRIVATE. A demo built by Jerry Smith to show Ex Uno's founder, Jon Hill. Ex Uno, its names, story and look belong to
-Jon Hill, all rights reserved; he has not yet agreed to these games. Until he does: keep this repository private, host
-nothing (no GitHub Pages), copy none of Ex Uno's image files or logos, and put nothing from here into the public
-Starwright repository.
+An unofficial, fan-made work in progress by Jerry Smith: browser games set in the Ex Uno universe. Ex Uno, its names,
+story and look belong to Jon Hill (ex-uno.com), all rights reserved. The people, cases, places, craft and numbers in
+these games are placeholders invented for the demo and are not Ex Uno canon. No Ex Uno image files or logos are copied
+here; insignia are empty slots waiting for official art.
+
+Play: the dossier desk is served by GitHub Pages, rebuilt from main by `.github/workflows/pages.yml` through
+`tools/build-site.mjs`. Only the built page goes up, unlisted (noindex tag, robots.txt).
 
 A series of browser games set in the Ex Uno universe. Each scenario is a folder under `scenarios/` that reuses the
 shared engine, screen kit and world.
