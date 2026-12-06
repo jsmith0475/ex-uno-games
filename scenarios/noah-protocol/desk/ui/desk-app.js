@@ -39,7 +39,7 @@ const DK_SAVE_KEY = 'noah-protocol:desk:v1';
 const DK_TUTORED_KEY = 'noah-protocol:desk:practised';
 const DK_SPEEDS = [0, 120, 240];          // game minutes per real second: hold, 1x (a day in 12 s), 2x
 const DK_SPEED_NAMES = ['Hold', '1×', '2×'];
-const DK_FICTION = 'Private demo, not an official Ex Uno release. Every person, case, number and event at this desk is invented for the demo and is not Ex Uno canon. Seat counts come from computed orbital windows to an invented fleet; the Lifts panel says what the windows model.';
+const DK_FICTION = 'Unofficial, fan-made preview, not an official Ex Uno release. Every person, case, number and event at this desk is invented for the demo and is not Ex Uno canon. Seat counts come from computed orbital windows to an invented fleet; the Lifts panel says what the windows model.';
 
 const dkFmtInt = n => Math.round(n).toLocaleString('en-GB');
 
@@ -62,7 +62,7 @@ export function startDesk(host) {
 
   // ---------------------------------------------------------------- frame
   const classbar = el('div', { class: 'x-classbar dk-classbar', attrs: { role: 'note' } },
-    el('span', { text: 'EYES ONLY // EX-NP // PRIVATE DEMO, NOT AN OFFICIAL EX UNO RELEASE' }));
+    el('span', { text: 'EYES ONLY // EX-NP // UNOFFICIAL FAN-MADE PREVIEW, NOT AN OFFICIAL EX UNO RELEASE' }));
   const clock = el('span', { class: 'k-value dk-clock' });
   const days = el('span', { class: 'k-value dk-days' });
   const speedBtns = DK_SPEEDS.map((s, i) => el('button', { class: 'k-btn dk-speed', type: 'button', data: { action: 'speed', speed: i },
