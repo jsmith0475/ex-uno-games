@@ -16,6 +16,7 @@ const TEAL = new THREE.Color(0x35f5d0), ORANGE = new THREE.Color(0xff7a2a);
 const CAM = {
   carrier: { back: 400, up: 135, look: [0, 12, -120], follow: 2.2, min: 0.45, max: 3.5, near: 4 },
   interceptor: { back: 30, up: 6.5, look: [0, 2.2, -40], follow: 9, min: 0.6, max: 5, near: 0.4 },
+  tug: { back: 78, up: 22, look: [0, 4, -60], follow: 7, min: 0.6, max: 5, near: 0.6 },
 };
 // the last touch on every frame: darker corners and a trace of film grain
 const FINISH = { uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uAmount: { value: 1 } },
@@ -196,7 +197,7 @@ export class View {
    */
   frame(mission, dt, o = {}) {
     const w = mission.world, focus = mission.player, kind = focus.kind === 'carrier' ? 'carrier' : 'interceptor';
-    const cam = CAM[kind];
+    const cam = CAM[kind] || CAM.interceptor;
     const origin = focus.pos;
     // --- entities
     for (const e of w.entities) {
@@ -206,7 +207,7 @@ export class View {
         if (!show) continue;
         obj = (BUILDERS[e.spec.model || e.kind] || BUILDERS[e.kind])(e); this.objs.set(e.id, obj); this.scene.add(obj);
         obj.traverse(o => { if (o.isMesh && o.material.isMeshStandardMaterial && !o.userData.noShadow) { o.castShadow = !o.material.transparent; o.receiveShadow = true; } });
-        const m = flare(this.glow, e.team === 'raider' ? 0xff7a2a : (e.kind === 'lifter' ? 0x35f5d0 : 0xbfe8ff), 1);
+        const m = flare(this.glow, e.team === 'raider' ? 0xff7a2a : e.team === 'hazard' ? 0xa890ff : (e.kind === 'lifter' || e.kind === 'pod' ? 0x35f5d0 : 0xbfe8ff), 1);
         m.material.sizeAttenuation = false; m.material.depthTest = true;
         this.markers.set(e.id, m); this.scene.add(m);
       }

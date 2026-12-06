@@ -7,7 +7,7 @@
   "scripts": {
     "test": "node --test 'game/tests/unit/*.test.js'",
     "test:archive": "cd archive && npm test",
-    "test:browser": "node game/tests/e2e/first_lift.mjs",
+    "test:browser": "node game/tests/e2e/story.mjs",
     "build": "node tools/build-site.mjs _site",
     "serve": "python3 -m http.server 8765 --directory game"
   }

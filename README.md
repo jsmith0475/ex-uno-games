@@ -4,9 +4,13 @@
 
 **Play it:** https://jsmith0475.github.io/ex-uno-games/ (a computer with a keyboard and mouse; the page is unlisted)
 
-It is 2095. The Great Freeze has reached the Carolinas, and the Human Remnant is lifting people off the ice to the
-fleet that will leave on 10 August 2097. You are the captain of one ship in that fleet, the carrier HRV Windward.
-You fly the ship itself, and you fly the craft in its hangar.
+It is 2089. A dark world is falling toward the Moon, the Great Freeze is coming behind it, and the Human Remnant has
+until 10 August 2097 to lift whoever it can off the Earth. You are the new captain of one ship in that fleet, the
+carrier HRV Windward. You fly the ship, you fly the craft in its hangar, and you decide who comes aboard.
+
+It is an interactive story first. Between missions you are on the command deck with your crew: the date, the days
+left, the people you have brought aboard and the people you have lost. Inside missions the clock stops when a
+decision is yours, and what you choose is remembered.
 
 This is not an official Ex Uno release and is not endorsed by its creators. Ex Uno, its names and its story belong to
 Jon Hill. Every ship, person, place and number invented for this game is a placeholder, not Ex Uno canon; they are
@@ -14,35 +18,42 @@ listed in [game/docs/PLACEHOLDERS.md](game/docs/PLACEHOLDERS.md).
 
 ## What is playable now
 
-One mission, built to prove the look and the feel before the rest of the campaign is made.
+Act 1 of three, and the first mission of Act 3. Your progress is saved in the browser.
 
-**First Lift, 14 March 2095.** Bring the Windward along its orbit to the lift station Terminal Seven. Three lifters
-are climbing from the ice with 2,400 people. Two raiders come for them. Launch in an interceptor, drive the raiders
-off, see the lifters dock, and land back in your own hangar.
+| | Mission | What you do |
+| --- | --- | --- |
+| 1 | First Command, April 2089 | Take the Windward out, fire the guns, land an interceptor in your own hangar |
+| 2 | Something in the Dark | Read three survey buoys for an astronomer, then decide who is told |
+| 3 | The Pass | Break up rubble thrown at the ship as the dark world goes by |
+| 4 | Rescue at Kestrel Ring | Dock a tug to a tumbling wreck, twice, and choose who is first |
+| 5 | The Debris Field | Tow six escape pods home before their air runs out |
+| 6 | The Order | Carry the council to the fleet and hear the Noah Protocol read |
+| 15 | First Lift, March 2095 | Guard three lifters and 2,400 people against raiders |
 
-- Fly it yourself, or press **H** at any time and the crew flies while you watch. The title screen also has
-  **Watch it flown**.
-- **M** opens the orbital map. **How to fly** on the title screen lists every key.
-- The mission takes about nine minutes.
+- Fly it yourself, or press **H** at any time and the crew flies that step while you watch. Orders also has
+  **Watch it flown**. The decisions are always yours.
+- **M** opens the orbital map. **How to fly** lists every key.
+- Missions take two to nine minutes each. Acts 2 and 3 are being built.
 
 ## What is real and what is invented
 
 - The Earth, Moon and Sun are where they will really be on that date (positions from NASA JPL Horizons, 2089 to 2097),
-  at true size. Ships move under real gravity; the carrier's orbit at 420 km is a real orbit.
+  at true size. Ships move under real gravity; every orbit in the game is a real orbit.
 - The drives are fiction: far stronger than anything flown today, which is what lets a mission fit in minutes.
 - Lifters ride a gravity drive from the Ex Uno story. The game moves them along a set path instead of flying them
-  with physics.
+  with physics. The dark world in the sky is painted there; its pull is told in the story, not yet computed.
 - Ships and the station are original designs, made in code. The game has no picture, model or sound files.
 
-Known limits today: ships do not collide, the Earth is a plain sphere for gravity, and there is one mission.
+Known limits today: ships do not collide with each other, the Earth is a plain sphere for gravity, and the story stops
+after Act 1.
 
 ## For developers
 
 No build step and nothing to install to play: open `game/index.html` through any local web server.
 
 ```
-npm test                 # unit tests: orbital maths, the mission flown without a screen, public-repository checks
-npm run test:browser     # plays the mission in a real browser (needs Playwright)
+npm test                 # unit tests: orbital maths, every mission flown without a screen, public-repository checks
+npm run test:browser     # plays the story in a real browser (needs Playwright)
 npm run build            # builds the folder that goes on the web link
 npm run serve            # serves the game at http://localhost:8765
 ```
@@ -50,7 +61,8 @@ npm run serve            # serves the game at http://localhost:8765
 | Folder | What it holds |
 | --- | --- |
 | `game/js/physics` | Orbital maths, Earth and Moon, the Solar System data |
-| `game/js/sim` | Ships, weapons, the crew's helm, the mission. Runs without a screen |
+| `game/js/sim` | Ships, weapons, the crew's helm, the mission engine. Runs without a screen |
+| `game/js/story` | The cast, the missions of each act, and the campaign that remembers what you did |
 | `game/js/render` | Ships, station, Earth and space, drawn with three.js |
 | `game/js/ui` | The instrument overlay and sound |
 | `game/lib/three` | three.js (MIT licence), copied in so the page needs no outside files |

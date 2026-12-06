@@ -7,6 +7,7 @@ import { glowTexture, rand } from './build.js';
 
 export const KM = 1e-3;
 const _qi = new THREE.Quaternion();
+const _d = new THREE.Vector3();
 const RE = R_EARTH * KM;
 
 function landTexture() {
@@ -169,6 +170,23 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
+// The Interloper: a dark world with no sun of its own. Almost black, a thin cold crescent, a faint dull glow of its own heat.
+const DARK_FRAG = `
+precision highp float;
+uniform vec3 uSun; uniform vec3 uCenter; varying vec3 vObj; varying vec3 vWorld;
+${NOISE}
+void main(){
+  vec3 p = normalize(vObj); vec3 N = normalize(vWorld - uCenter); vec3 V = normalize(cameraPosition - vWorld);
+  float bands = fbm(vec3(p.x * 1.5, p.y * 9.0, p.z * 1.5) + 3.0);
+  vec3 a = mix(vec3(0.05, 0.06, 0.09), vec3(0.11, 0.09, 0.10), bands);
+  float lit = max(dot(N, uSun), 0.0);
+  float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+  vec3 c = a * lit * 1.1 + vec3(0.10, 0.03, 0.02) * (0.25 + 0.75 * bands) * 0.10 + vec3(0.10, 0.16, 0.22) * rim * (0.05 + 0.6 * lit);
+  gl_FragColor = vec4(c, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
 export class Space {
   constructor(quality = 'high') {
     const oct = quality === 'low' ? 3 : 5;
@@ -193,6 +211,11 @@ export class Space {
     this.moon = new THREE.Mesh(new THREE.SphereGeometry(R_MOON * KM, 48, 24), new THREE.ShaderMaterial({ vertexShader: EARTH_VERT, fragmentShader: MOON_FRAG,
       defines: { OCT: 4 }, uniforms: { uSun: { value: this.uSun }, uCenter: { value: this.uMoonC } } }));
     this.scene.add(this.moon);
+    // the Interloper, drawn only in the missions where it is in the sky; size is its width in radians
+    this.interloper = 0; this.darkDir = [0, 0, 1]; this.uDarkC = new THREE.Vector3();
+    this.dark = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), new THREE.ShaderMaterial({ vertexShader: EARTH_VERT, fragmentShader: DARK_FRAG,
+      defines: { OCT: 4 }, uniforms: { uSun: { value: this.uSun }, uCenter: { value: this.uDarkC } } }));
+    this.dark.visible = false; this.scene.add(this.dark);
     // stars: a shell of points that travels with the camera
     const n = quality === 'low' ? 2500 : 7000, r = rand(77), pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
     const gal = new THREE.Vector3(0.45, 0.35, 0.82).normalize(), tmp = new THREE.Vector3();
@@ -252,6 +275,13 @@ export class Space {
     this.uSunObj.copy(this.uSun).applyQuaternion(_qi.copy(this.earth.quaternion).invert());
     this.moon.position.set(moon[0] * KM, moon[1] * KM, moon[2] * KM);
     this.uMoonC.copy(this.moon.position);
+    this.dark.visible = this.interloper > 0;
+    if (this.dark.visible) {
+      const dd = this.darkDir; _d.set(dd[0], dd[1], dd[2]);
+      this.dark.position.copy(c.position).addScaledVector(_d, 2e6);
+      this.dark.scale.setScalar(this.interloper * 1e6);
+      this.uDarkC.copy(this.dark.position);
+    }
     this.stars.position.copy(c.position);
     this.sun.position.copy(c.position).addScaledVector(this.uSun, 3e6);
     this.sun.scale.setScalar(3e6 * 0.16);

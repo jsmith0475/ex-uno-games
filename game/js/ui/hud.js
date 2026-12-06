@@ -34,7 +34,7 @@ export class Hud {
     const { mission: m, view, now } = st, g = this.g, W = this.w, H = this.h;
     g.setTransform(this.d, 0, 0, this.d, 0, 0);
     g.clearRect(0, 0, W, H);
-    const me = m.player, fighter = me.kind === 'interceptor', tgt = m.target();
+    const me = m.player, fighter = m.playerCraft === 'fighter', tgt = m.target();
     g.lineWidth = 1.25; g.font = '11px ui-monospace, Menlo, Consolas, monospace'; g.textBaseline = 'middle';
     // --- every contact gets a small mark; the target gets a full bracket
     const placed = [], map = view.mode === 'map';
@@ -44,7 +44,8 @@ export class Hud {
       if (e === me) { if (map) { const p = view.project(e.pos); g.fillStyle = '#fff'; g.globalAlpha = 1; g.textAlign = 'left'; g.fillText(e.name.toUpperCase(), p.x + 14, p.y + 14); placed.push(p); } continue; }
       if (map && e.kind !== 'station') continue;
       const p = view.project(e.pos), d = dist(e.pos, me.pos);
-      const colr = e.team === 'raider' ? RED : (e.kind === 'lifter' ? TEAL : WARM);
+      if (e.kind === 'debris' && e !== tgt && d > 6000) continue;
+      const colr = e.team === 'raider' ? RED : e.team === 'hazard' ? '#c9b0ff' : (e.kind === 'lifter' || e.kind === 'pod' ? TEAL : WARM);
       const isT = e === tgt;
       if (!p.front || p.x < 0 || p.x > W || p.y < 0 || p.y > H) { if (isT) this._edgeArrow(g, p, colr, W, H); continue; }
       const half = Math.max(isT ? 16 : 7, Math.min(140, e.spec.radius / Math.max(d, 1) * H * 0.9));
@@ -53,17 +54,22 @@ export class Hud {
       else if (e.team === 'raider') { g.beginPath(); g.moveTo(p.x, p.y - half); g.lineTo(p.x + half, p.y); g.lineTo(p.x, p.y + half); g.lineTo(p.x - half, p.y); g.closePath(); g.stroke(); }
       else this._bracket(g, p.x, p.y, half, 4);
       const clash = placed.some(q => Math.abs(q.x - p.x) < 90 && Math.abs(q.y - p.y) < 30);
-      if ((isT || d < 30000 || e.kind === 'station' || e.kind === 'carrier') && (isT || !clash)) {
+      if ((isT || (d < 30000 && e.kind !== 'debris') || e.kind === 'station' || e.kind === 'carrier') && (isT || !clash)) {
         placed.push(p);
         const rv = sub(e.vel, me.vel), closing = -dot(rv, norm(sub(e.pos, me.pos)));
         g.textAlign = 'left';
         g.fillText(e.name.toUpperCase(), p.x + half + 10, p.y - 7);
         g.globalAlpha *= 0.85;
         g.fillText(km(d) + (isT ? '  ' + (closing >= 0 ? '▸ ' : '◂ ') + Math.abs(closing).toFixed(0) + ' m/s' : ''), p.x + half + 10, p.y + 7);
-        if (e.kind === 'lifter' || e.kind === 'raider') { const f = e.hull / e.spec.hull; g.globalAlpha = 0.9; g.strokeRect(p.x - 18, p.y + half + 8, 36, 3); g.fillRect(p.x - 18, p.y + half + 8, 36 * f, 3); }
+        if (e.kind === 'lifter' || e.kind === 'raider') { const f = e.hull / (e.maxHull || e.spec.hull); g.globalAlpha = 0.9; g.strokeRect(p.x - 18, p.y + half + 8, 36, 3); g.fillRect(p.x - 18, p.y + half + 8, 36 * f, 3); }
       }
       g.globalAlpha = 1;
     }
+    // --- a port to fly to, and how the step in hand is going
+    if (m.portMark && !st.mapMode) { const p = view.project(m.portMark); if (p.front) { g.strokeStyle = WARM; g.lineWidth = 2; g.beginPath(); g.arc(p.x, p.y, 13, 0, 6.283); g.stroke(); g.beginPath(); g.arc(p.x, p.y, 3, 0, 6.283); g.stroke(); g.lineWidth = 1.25;
+      g.fillStyle = WARM; g.textAlign = 'center'; g.fillText('PORT  ' + km(dist(m.portMark, me.pos)), p.x, p.y + 28); } }
+    const cur = m.cur, prog = cur && cur.progress ? cur.progress(m) : '';
+    if (prog) { g.fillStyle = TEAL; g.textAlign = 'center'; g.font = '13px ui-monospace, Menlo, Consolas, monospace'; g.fillText(prog, W / 2, H / 2 + 64); g.font = '11px ui-monospace, Menlo, Consolas, monospace'; }
     // --- the interceptor's gunsight
     if (fighter && !st.mapMode) {
       const cx = W / 2, cy = H / 2;
@@ -147,71 +153,42 @@ export class Hud {
     this._slow = now;
     E.clock.textContent = tToDate(m.world.t).replace('T', '  ') + '   T+' + mmss(m.time);
     E.warp.textContent = st.warp > 1 ? '▸▸ ×' + st.warp : '';
-    // the convoy
-    const tau = m.tau;
+    // whatever this mission is counting
+    const pn = m.panel();
     let h = '';
-    if (m.flags.alarm || m.time > 20) {
-      h += `<div class="row head"><span>LIFTERS</span><span>${tau > 0 ? 'dock in ' + mmss(tau) : 'docked'}</span></div>`;
-      for (const l of m.lifters) {
-        const f = l.hull / l.spec.hull;
-        h += `<div class="row ${!l.alive ? 'lost' : f < 0.35 ? 'bad' : ''}"><span>${l.short.toUpperCase()}</span><span class="bar"><i style="width:${(f * 100).toFixed(0)}%"></i></span><span>${l.alive ? (l.docked ? 'aboard' : '800') : 'lost'}</span></div>`;
-      }
+    if (pn) {
+      h += `<div class="row head"><span>${pn.head}</span><span>${pn.right || ''}</span></div>`;
+      for (const r of pn.rows) h += `<div class="row ${r.lost ? 'lost' : r.bad ? 'bad' : ''}"><span>${r.name}</span><span class="bar"><i style="width:${(Math.max(0, Math.min(1, r.frac)) * 100).toFixed(0)}%"></i></span><span>${r.text || ''}</span></div>`;
     }
     E.convoy.innerHTML = h; E.convoy.parentElement.classList.toggle('empty', !h && st.warp <= 1);
     // your craft
-    const ll = latLonOf(me.pos, m.world.t), el = elements(me.pos, me.vel);
     let s = `<div class="name">${me.name.toUpperCase()}</div>`;
     if (fighter) {
-      const ref = m.refFor(me), sp = len(sub(me.vel, ref.vel));
-      s += `<div class="big">${sp.toFixed(0)}<small> m/s vs ${ref.kind === 'lifter' ? 'convoy' : 'ship'}</small></div>`;
+      const ref = m.refFor(me), sp = len(sub(me.vel, ref.vel)), hp = 100 * me.hull / me.spec.hull;
+      s += `<div class="big">${sp.toFixed(0)}<small> m/s vs ${ref.kind === 'lifter' ? 'convoy' : ref.kind === 'carrier' ? 'ship' : ref.name.toLowerCase()}</small></div>`;
       s += `<div class="row"><span>SET</span><span>${me.ctl.assist ? me.ctl.setSpeed.toFixed(0) + ' m/s' : 'free'}</span></div>`;
-      s += `<div class="row"><span>HULL</span><span class="bar ${me.hull < 35 ? 'bad' : ''}"><i style="width:${me.hull}%"></i></span></div>`;
+      s += `<div class="row"><span>HULL</span><span class="bar ${hp < 35 ? 'bad' : ''}"><i style="width:${hp}%"></i></span></div>`;
       s += `<div class="flags"><b class="${me.ctl.assist ? 'on' : 'warn'}">${me.ctl.assist ? 'ASSIST' : 'DRIFT'}</b><b class="${me.ctl.helm ? 'on' : ''}">HELM</b></div>`;
     } else {
-      const nav = me.nav || { range: 0, closing: 0 };
+      const nav = me.nav || { range: 0, closing: 0 }, hp = 100 * me.hull / me.spec.hull;
       s += `<div class="big">${(me.ctl.throttle * 100).toFixed(0)}<small> % drive</small></div>`;
-      s += `<div class="row"><span>TO HOLD</span><span>${km(nav.range)}</span></div>`;
+      s += `<div class="row"><span>TO GO</span><span>${km(nav.range)}</span></div>`;
       s += `<div class="row"><span>CLOSING</span><span>${nav.closing.toFixed(0)} m/s</span></div>`;
+      if (hp < 99.5) s += `<div class="row"><span>HULL</span><span class="bar ${hp < 35 ? 'bad' : ''}"><i style="width:${hp}%"></i></span></div>`;
       const ord = { manual: 'MANUAL', target: 'AT TARGET', retro: 'RETRO', pro: 'PROGRADE' }[me.ctl.order] || 'MANUAL';
       s += `<div class="flags"><b class="${me.ctl.helm ? 'on' : ''}">HELM</b><b class="${!me.ctl.helm && me.ctl.order !== 'manual' ? 'on' : ''}">${me.ctl.helm ? (m.arrived ? 'HOLDING' : 'FLYING') : ord}</b></div>`;
     }
-    s += `<div class="row dim"><span>ALT</span><span>${(ll.alt / 1000).toFixed(0)} km</span></div>`;
-    s += `<div class="row dim"><span>ORBIT</span><span>${(el.periAlt / 1000).toFixed(0)} × ${(el.apoAlt / 1000).toFixed(0)} km</span></div>`;
+    for (const [a, b2] of m.navRows(me)) s += `<div class="row dim"><span>${a}</span><span>${b2}</span></div>`;
     E.status.innerHTML = s;
-    E.where.textContent = `${Math.abs(ll.lat).toFixed(1)}°${ll.lat >= 0 ? 'N' : 'S'}  ${Math.abs(ll.lon).toFixed(1)}°${ll.lon >= 0 ? 'E' : 'W'}`;
+    E.where.textContent = m.where(me);
     // one line of advice for the step you are on
-    E.hint.innerHTML = this._hint(m, me, tgt, fighter);
-  }
-
-  _hint(m, me, tgt, fighter) {
-    const k = t => `<kbd>${t}</kbd>`;
-    if (m.phase === 'done') return '';
-    if (m.flags.launching) return 'Launch rail has you';
-    if (m.phase === 'landing') return 'Landing rail has you';
-    if (!fighter) {
-      if (m.canLaunch()) return `${k('L')} launch in an interceptor`;
-      if (me.ctl.helm) return m.arrived ? `Holding at the terminal · ${k('.')} run the clock faster · ${k('M')} map` : `Helm is flying · ${k('H')} take it back · ${k('.')} faster`;
-      const nav = me.nav || { range: 1e9, closing: 0 }, a = me.spec.mainAcc, stop = nav.closing * nav.closing / (2 * a) + nav.closing * 24;
-      if (nav.closing > 15 && stop > nav.range) return `<b class="warn">BRAKE</b> · ${k('2')} turn tail-first, then ${k('W')} burn`;
-      if (nav.closing < 15 && nav.range > 3000) return `${k('1')} point at the terminal · ${k('W')} burn · or ${k('H')} let the helm fly`;
-      return `${k('1')} face target · ${k('2')} face backwards to brake · ${k('W')}${k('S')} drive · ${k('H')} helm`;
-    }
-    if (me.ctl.helm) return `Helm is flying · ${k('H')} take it back`;
-    if (tgt && tgt.team === 'raider') {
-      const d = dist(tgt.pos, me.pos), closing = -dot(sub(tgt.vel, me.vel), norm(sub(tgt.pos, me.pos)));
-      if (closing > 80 && closing * closing / 90 > d) return `<b class="warn">BRAKE</b> · ${k('S')} or ${k('X')}`;
-      if (d > 4000) return `Point at the raider · ${k('W')} faster · ${k('H')} helm`;
-      return `Put the sight on the round mark · ${k('Space')} fire · ${k('T')} next raider`;
-    }
-    if (m.phase === 'return') return `Fly to the port side of ${m.cfg.ship}, slower than 45 m/s · ${k('H')} helm`;
-    return `${k('.')} run the clock faster · ${k('M')} map`;
+    E.hint.innerHTML = m.hint(t => `<kbd>${t}</kbd>`);
   }
 
   /** Names over the map view. */
   mapLabels(st) {
     const { mission: m, view } = st, g = this.g;
     g.font = '11px ui-monospace, Menlo, Consolas, monospace';
-    const site = m.cfg.site;
     g.fillStyle = WARM; g.textAlign = 'center';
     g.fillText('ORBITAL MAP · drag to turn · M to close', this.w / 2, 70);
   }
