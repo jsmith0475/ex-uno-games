@@ -25,6 +25,18 @@ export const SPECS = {
   },
   // 120 m GEM lifter: flown by its own gravity drive along a set path; 800 people each.
   lifter: { kind: 'lifter', length: 120, radius: 55, hull: 400, seats: 800 },
+  // 30 m tug: slow, strong, no gun. Its grapple takes hold of anything small that it meets gently.
+  tug: {
+    kind: 'tug', length: 30, radius: 14, hull: 220,
+    fwdAcc: 30, revAcc: 30, latAcc: 24, maxRate: 70 * deg, angAcc: 260 * deg,
+    maxSetSpeed: 700, lateralSpeed: 50, regen: 2, regenDelay: 6,
+    grapple: { range: 60, speed: 18 },
+  },
+  // Things met along the way.
+  pod: { kind: 'pod', length: 9, radius: 7, hull: 40 },
+  debris: { kind: 'debris', length: 20, radius: 12, hull: 14 },
+  wreck: { kind: 'wreck', length: 420, radius: 220, hull: 1e9 },
+  buoy: { kind: 'buoy', length: 12, radius: 8, hull: 1e9 },
   // Lift terminal: wheel station 520 m across.
   station: { kind: 'station', length: 520, radius: 270, hull: 1e9 },
 };

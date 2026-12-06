@@ -5,6 +5,7 @@ import { EffectComposer } from '../../lib/three/addons/postprocessing/EffectComp
 import { RenderPass } from '../../lib/three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../../lib/three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from '../../lib/three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from '../../lib/three/addons/postprocessing/ShaderPass.js';
 import { Space, KM } from './space.js';
 import { BUILDERS } from './ships.js';
 import { glowTexture, flare, rand } from './build.js';
@@ -15,7 +16,15 @@ const TEAL = new THREE.Color(0x35f5d0), ORANGE = new THREE.Color(0xff7a2a);
 const CAM = {
   carrier: { back: 400, up: 135, look: [0, 12, -120], follow: 2.2, min: 0.45, max: 3.5, near: 4 },
   interceptor: { back: 30, up: 6.5, look: [0, 2.2, -40], follow: 9, min: 0.6, max: 5, near: 0.4 },
+  tug: { back: 78, up: 22, look: [0, 4, -60], follow: 7, min: 0.6, max: 5, near: 0.6 },
 };
+// the last touch on every frame: darker corners and a trace of film grain
+const FINISH = { uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uAmount: { value: 1 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime; uniform float uAmount; varying vec2 vUv;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + uTime) * 43758.5453); }
+    void main(){ vec4 c = texture2D(tDiffuse, vUv); vec2 d = vUv - 0.5; float v = smoothstep(0.95, 0.25, length(d * vec2(1.0, 0.8)));
+      c.rgb *= mix(1.0, 0.72 + 0.28 * v, uAmount); c.rgb += (h(gl_FragCoord.xy) - 0.5) * 0.022 * uAmount; gl_FragColor = c; }` };
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _c = new THREE.Color();
 
 export class View {
@@ -26,10 +35,15 @@ export class View {
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.0;
     r.autoClear = false;
+    r.shadowMap.enabled = quality !== 'low';
+    r.shadowMap.type = THREE.PCFShadowMap;
     this.space = new Space(quality);
     const s = this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(55, 1, 1, 6e5);
-    this.sunLight = new THREE.DirectionalLight(0xfff4e2, 2.3);
+    this.sunLight = new THREE.DirectionalLight(0xfff4e2, 2.6);
+    this.sunLight.castShadow = quality !== 'low';
+    this.sunLight.shadow.mapSize.set(4096, 4096);
+    this.shadowR = 0;
     this.earthLight = new THREE.DirectionalLight(0x86b4ff, 0.7);
     s.add(this.sunLight, this.sunLight.target, this.earthLight, this.earthLight.target, new THREE.AmbientLight(0x8899aa, 0.06));
     this._environment();
@@ -40,13 +54,14 @@ export class View {
     this._orbitLines();
     // passes: far scene, then near scene over it with a fresh depth buffer, then glow, then tone mapping
     const size = r.getDrawingBufferSize(new THREE.Vector2());
-    const comp = this.composer = new EffectComposer(r);
+    const comp = this.composer = new EffectComposer(r, new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: quality === 'low' ? 0 : 4 }));
     const far = new RenderPass(this.space.scene, this.space.camera);
     const near = new RenderPass(this.scene, this.camera);
     near.clear = false; near.clearDepth = true;
     comp.addPass(far); comp.addPass(near);
     if (quality !== 'low') { this.bloom = new UnrealBloomPass(size.clone().multiplyScalar(0.5), 0.32, 0.4, 1.05); comp.addPass(this.bloom); }
     comp.addPass(new OutputPass());
+    if (quality !== 'low') { this.finish = new ShaderPass(FINISH); comp.addPass(this.finish); }
     this.camQ = new THREE.Quaternion();
     this.user = { yaw: 0, pitch: 0, zoom: 1 };
     this.mode = 'chase';
@@ -182,7 +197,7 @@ export class View {
    */
   frame(mission, dt, o = {}) {
     const w = mission.world, focus = mission.player, kind = focus.kind === 'carrier' ? 'carrier' : 'interceptor';
-    const cam = CAM[kind];
+    const cam = CAM[kind] || CAM.interceptor;
     const origin = focus.pos;
     // --- entities
     for (const e of w.entities) {
@@ -190,8 +205,9 @@ export class View {
       const show = (e.alive || e.kind === 'carrier') && !e.hidden;
       if (!obj) {
         if (!show) continue;
-        obj = BUILDERS[e.kind](); this.objs.set(e.id, obj); this.scene.add(obj);
-        const m = flare(this.glow, e.team === 'raider' ? 0xff7a2a : (e.kind === 'lifter' ? 0x35f5d0 : 0xbfe8ff), 1);
+        obj = (BUILDERS[e.spec.model || e.kind] || BUILDERS[e.kind])(e); this.objs.set(e.id, obj); this.scene.add(obj);
+        obj.traverse(o => { if (o.isMesh && o.material.isMeshStandardMaterial && !o.userData.noShadow) { o.castShadow = !o.material.transparent; o.receiveShadow = true; } });
+        const m = flare(this.glow, e.team === 'raider' ? 0xff7a2a : e.team === 'hazard' ? 0xa890ff : (e.kind === 'lifter' || e.kind === 'pod' ? 0x35f5d0 : 0xbfe8ff), 1);
         m.material.sizeAttenuation = false; m.material.depthTest = true;
         this.markers.set(e.id, m); this.scene.add(m);
       }
@@ -248,7 +264,15 @@ export class View {
     if (c.near !== near) { c.near = near; c.far = this.mode === 'map' ? 4e7 : 6e5; c.updateProjectionMatrix(); }
     // --- lights follow the real Sun and the Earth below
     const sun = w.sun, sl = Math.hypot(sun[0], sun[1], sun[2]);
-    this.sunLight.position.set(sun[0] / sl, sun[1] / sl, sun[2] / sl).multiplyScalar(1000);
+    // shadows are fitted round the craft being flown: tight for a fighter, wide for a capital ship
+    const SR = this.mode === 'map' ? 0 : (focus.spec.radius < 30 ? 70 : Math.max(420, focus.spec.radius * 1.7));
+    this.sunLight.position.set(sun[0] / sl, sun[1] / sl, sun[2] / sl).multiplyScalar(SR * 3 + 100);
+    if (SR && SR !== this.shadowR && this.sunLight.castShadow) {
+      this.shadowR = SR; const sc = this.sunLight.shadow.camera;
+      sc.left = sc.bottom = -SR; sc.right = sc.top = SR; sc.near = 1; sc.far = SR * 6 + 200; sc.updateProjectionMatrix();
+      this.sunLight.shadow.normalBias = SR / 4096 * 3; this.sunLight.shadow.bias = -0.0004;
+    }
+    if (this.finish) this.finish.uniforms.uTime.value = w.time % 10;
     const R = Math.hypot(origin[0], origin[1], origin[2]);
     const down = _v.set(-origin[0] / R, -origin[1] / R, -origin[2] / R);
     const lit = THREE.MathUtils.clamp(-(down.x * sun[0] + down.y * sun[1] + down.z * sun[2]) / sl * 1.5 + 0.35, 0.05, 1);

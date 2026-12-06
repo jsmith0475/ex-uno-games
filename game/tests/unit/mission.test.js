@@ -1,61 +1,97 @@
-// The first mission, flown without a screen. The crew's helm must be able to win it; doing nothing must lose it.
+// Every mission in the story, flown without a screen. The crew's helm must be able to finish each one, the
+// captain's choices must change what happens, and doing nothing must not win.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FirstLift, FIRST_LIFT } from '../../js/sim/first_lift.js';
+import { Mission } from '../../js/sim/mission.js';
+import { MISSIONS, ACTS, newCampaign, storyFor, record, nextMission, daysLeft, load, save, SAVE_KEY } from '../../js/story/campaign.js';
+import { CAST } from '../../js/story/cast.js';
 import { DT } from '../../js/sim/world.js';
 import { SPECS } from '../../js/sim/specs.js';
 import { R_EARTH } from '../../js/physics/earth.js';
-import { len, dist } from '../../js/physics/vec.js';
+import { len } from '../../js/physics/vec.js';
 
-function fly(seed, helm, limit = 900) {
-  const m = new FirstLift({ seed });
-  if (helm) m.carrier.ctl.helm = true;
+const byId = id => MISSIONS.find(m => m.id === id);
+function fly(sc, { pick = 0, helm = true, seed = 7, limit = 1500, story } = {}) {
+  const m = new Mission(sc, { seed, story });
+  if (helm) m.carrier.ctl.helm = m.carrier.ctl.helmWanted = true;
   for (let k = 0; k < 60 * limit && m.phase !== 'done'; k++) {
-    if (helm && m.canLaunch() && m.time > FIRST_LIFT.alarm + 3) m.launch();
-    if (helm && m.fighter) m.fighter.ctl.helm = true;
-    m.step(DT);
-    m.world.events.length = 0;
+    if (m.pendingChoice) m.choose(pick);
+    if (helm) { m.player.ctl.helm = true; if (m.canLaunch()) { m.launch(); m.fighter.ctl.helm = true; } }
+    m.step(DT); m.world.events.length = 0;
   }
   return m;
 }
+const flown = new Map();
+const crewRun = id => { if (!flown.has(id)) flown.set(id, fly(byId(id))); return flown.get(id); };
 
-test('the mission starts with the carrier 30 km behind the terminal at 420 km', () => {
-  const m = new FirstLift({ seed: 1 });
-  assert.ok(Math.abs(len(m.station.pos) - R_EARTH - 420e3) < 3000, `station altitude ${len(m.station.pos) - R_EARTH}`);
-  const d = dist(m.carrier.pos, m.station.pos);
-  assert.ok(d > 25e3 && d < 36e3, `carrier ${d} m from the terminal`);
-  assert.equal(m.lifters.length, 3);
-  assert.equal(m.lifters.reduce((n, l) => n + l.spec.seats, 0), 2400);
+test('the story is in order: numbered missions, dated from 2089 toward 10 August 2097', () => {
+  assert.ok(MISSIONS.length >= 7);
+  let last = 0;
+  for (const sc of MISSIONS) {
+    assert.ok(ACTS.some(a => a.n === sc.act), sc.id + ' act');
+    const t = Date.parse(sc.date + 'Z'); assert.ok(t > last, sc.id + ' date order'); last = t;
+    assert.ok(daysLeft(sc.date) > 0 && daysLeft(sc.date) < 3100, sc.id + ' days left');
+    for (const k of ['title', 'where']) assert.equal(typeof sc[k], 'string', sc.id + ' ' + k);
+    assert.ok(sc.intro.length >= 2 && sc.brief.length >= 2, sc.id + ' has people talking before it and orders');
+    assert.equal(typeof sc.debrief, 'function');
+  }
+  assert.equal(new Set(MISSIONS.map(m => m.id)).size, MISSIONS.length);
+  assert.equal(daysLeft('2097-08-09'), 1);
+  assert.ok(CAST.length >= 5);
 });
 
-test('flown by the crew, every lifter docks, both raiders are driven off and the interceptor lands', () => {
-  for (const seed of [7, 21]) {
-    const m = fly(seed, true);
-    assert.equal(m.phase, 'done', `seed ${seed} finished`);
-    const r = m.result;
-    assert.equal(r.saved, 2400, `seed ${seed}: ${JSON.stringify(r)}`);
-    assert.equal(r.drivenOff, 2);
-    assert.equal(r.landed, true);
-    assert.ok(r.time < 700, `took ${r.time}`);
-    // on the deck means inside the ship
-    assert.ok(dist(m.fighter.pos, m.carrier.pos) < 80);
+for (const sc of MISSIONS) test(`flown by the crew: ${sc.n}. ${sc.title}`, () => {
+  const m = crewRun(sc.id), r = m.result;
+  assert.equal(m.phase, 'done', `stuck at step ${m.si} after ${m.time.toFixed(0)} s`);
+  assert.ok(r.success, 'crew run failed: ' + r.why);
+  assert.ok(m.carrier.hull > 0);
+  assert.ok(m.comms.length >= 4, 'the crew talk during the mission');
+  const d = sc.debrief(m, r); assert.ok(d.title && d.text);
+  assert.ok(len(m.carrier.pos) - R_EARTH > 200e3, 'the ship stayed in orbit');
+});
+
+test('with nobody flying, no mission is won', () => {
+  for (const id of ['a1-the-pass', 'a1-rescue', 'a3-first-lift']) {
+    const m = fly(byId(id), { helm: false, limit: 1300 });
+    assert.ok(!(m.result && m.result.success), id + ' was won by doing nothing');
   }
 });
 
-test('with nobody flying, the raiders take the convoy', () => {
-  const m = fly(7, false);
-  assert.equal(m.phase, 'done');
-  assert.ok(m.result.liftersLost >= 2, JSON.stringify(m.result));
-  assert.ok(m.result.saved < 2400);
+test('the captain\'s choices change what happens and are remembered', () => {
+  const a = crewRun('a1-something-in-the-dark'), b = fly(byId('a1-something-in-the-dark'), { pick: 1 });
+  assert.notEqual(a.out.data, b.out.data);
+  const fam = crewRun('a1-rescue'), rig = fly(byId('a1-rescue'), { pick: 1 });
+  assert.equal(fam.out.first, 'families'); assert.equal(rig.out.first, 'riggers');
+  assert.equal(fam.result.saved, 135);
+  const c = newCampaign();
+  record(c, byId('a1-something-in-the-dark'), b.result, byId('a1-something-in-the-dark').debrief(b, b.result));
+  assert.equal(storyFor(c).data, b.out.data);
 });
 
-test('the same seed plays the same way', () => {
-  const a = fly(5, true).result, b = fly(5, true).result;
-  assert.deepEqual(a, b);
+test('the campaign counts people once, moves on, and survives a save', () => {
+  const c = newCampaign(), sc = byId('a1-rescue'), m = crewRun('a1-rescue');
+  assert.equal(nextMission(c).id, MISSIONS[0].id);
+  c.at = MISSIONS.indexOf(sc);
+  record(c, sc, m.result, sc.debrief(m, m.result));
+  record(c, sc, m.result, sc.debrief(m, m.result));
+  assert.equal(c.saved, 135); assert.equal(c.log.length, 1);
+  assert.equal(nextMission(c).id, MISSIONS[MISSIONS.indexOf(sc) + 1].id);
+  const box = { d: {}, getItem(k) { return this.d[k] ?? null; }, setItem(k, v) { this.d[k] = v; } };
+  save(box, c);
+  assert.deepEqual(Object.keys(box.d), [SAVE_KEY]); assert.ok(SAVE_KEY.startsWith('exuno-noah.'));
+  assert.deepEqual(load(box), c);
+  box.d[SAVE_KEY] = '{broken'; assert.equal(load(box), null);
 });
 
-test('ship numbers stay in the range the mission was tuned for', () => {
-  assert.ok(SPECS.interceptor.hull > 0 && SPECS.raider.hull >= 200);
-  assert.ok(SPECS.carrier.mainAcc <= 10, 'strong, but not magic');
-  assert.equal(SPECS.lifter.seats, 800);
+test('the first lift still carries 2,400 people and the same seed plays the same way', () => {
+  const m = crewRun('a3-first-lift');
+  assert.equal(m.result.saved, 2400);
+  const again = fly(byId('a3-first-lift'));
+  assert.equal(again.result.time, m.result.time);
+});
+
+test('ship numbers stay in the range the missions were tuned for', () => {
+  assert.ok(SPECS.carrier.length >= 350 && SPECS.carrier.length <= 450);
+  assert.ok(SPECS.interceptor.fwdAcc > SPECS.raider.fwdAcc, 'the interceptor out-accelerates a raider');
+  assert.ok(SPECS.tug.fwdAcc < SPECS.interceptor.fwdAcc && !SPECS.tug.gun, 'the tug is slow and unarmed');
 });

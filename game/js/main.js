@@ -4,18 +4,21 @@
 import { View } from './render/view.js';
 import { Hud } from './ui/hud.js';
 import { Sound } from './ui/audio.js';
-import { FirstLift, blankInput } from './sim/first_lift.js';
+import { Mission } from './sim/mission.js';
+import { MISSIONS, ACTS, newCampaign, storyFor, record, nextMission, daysLeft, load, save } from './story/campaign.js';
+import { CAST } from './story/cast.js';
 import { DT } from './sim/world.js';
+import { qRot, norm } from './physics/vec.js';
 
 const Q = new URLSearchParams(location.search);
-const opt = { auto: Q.get('auto') === '1', quality: Q.get('q') === 'low' ? 'low' : 'high', start: Q.get('start'), warp: Number(Q.get('warp')) || 1, seed: Number(Q.get('seed')) || 7 };
-const BEST_KEY = 'exuno-noah.first-lift.best.v1';
+const opt = { pick: Number(Q.get('pick')) || 0, mission: Q.get('m'), auto: Q.get('auto') === '1', quality: Q.get('q') === 'low' ? 'low' : 'high', start: Q.get('start'), warp: Number(Q.get('warp')) || 1, seed: Number(Q.get('seed')) || 7 };
 const $ = s => document.querySelector(s);
 const gl = $('#gl'), flightEl = $('#flight'), screenEl = $('#screen');
 
 let view, hud;
 const sound = new Sound();
 let mission = null, state = 'boot', warp = 1, acc = 0, last = 0, mapMode = false;
+let camp = null, sc = null, watch = false;
 const keys = new Set(), mouse = { x: 0, y: 0, down: false, drag: null, inside: false };
 
 function fatal(e) {
@@ -29,38 +32,112 @@ const FAN = 'Unofficial and fan-made, a work in progress. Not an official Ex Uno
 function show(kind, html) { screenEl.className = 'screen show ' + kind; screenEl.innerHTML = html; }
 function hide() { screenEl.className = 'screen'; screenEl.innerHTML = ''; }
 
+const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+const niceDate = d => new Date(d.slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const talk = lines => lines.map(([who, text]) => `<div class="line"><b>${esc(who)}</b><span>${esc(text)}</span></div>`).join('');
+/** The Interloper hangs where the bridge can see it: ahead of the ship as the mission opens, high and to port. */
+function setSky(scn) {
+  view.space.interloper = (scn.sky && scn.sky.interloper) || 0;
+  view.space.darkDir = norm(qRot(mission.carrier.q, [-0.3, 0.17, -0.9]));
+}
+function backdrop(scn) { mission = new Mission(scn, { seed: opt.seed, story: storyFor(camp || newCampaign()) }); setSky(scn); view.reset(); view.mode = 'chase'; mapMode = false; flightEl.hidden = true; }
+
 function titleScreen() {
-  state = 'title'; flightEl.hidden = true; mapMode = false; view.mode = 'chase';
-  mission = new FirstLift({ seed: opt.seed }); view.reset();
-  let best = null; try { best = JSON.parse(localStorage.getItem(BEST_KEY) || 'null'); } catch { /* ignore */ }
+  state = 'title';
+  const saved = load(localStorage);
+  backdrop((saved && nextMission(saved)) || MISSIONS[0]);
   show('title', `<div class="card">
-    <div class="eyebrow">AN EX UNO UNIVERSE FAN GAME · FIRST MISSION</div>
+    <div class="eyebrow">AN EX UNO UNIVERSE FAN GAME · AN INTERACTIVE STORY</div>
     <h1>The Noah Protocol</h1>
     <div class="rule"></div>
-    <p class="lead">14 March 2095. The ice has reached the Carolinas. You command the carrier ${mission.cfg.ship}, and three lifters with 2,400 people are on their way up.</p>
-    ${best ? `<p class="grade">BEST SO FAR · ${best.saved.toLocaleString('en-US')} OF 2,400 ABOARD · ${best.grade.toUpperCase()}</p>` : ''}
-    <div class="btns"><button class="go" id="s-begin">BEGIN MISSION</button><button id="s-watch">WATCH IT FLOWN</button><button id="s-keys">HOW TO FLY</button></div>
+    <p class="lead">2089. A dark world is falling toward the Moon. You have eight years, one ship, and seats for far too few. Fly her, fight for her, and decide who comes aboard.</p>
+    ${saved ? `<p class="grade">${saved.ship.toUpperCase()} · ${saved.log.length} OF ${MISSIONS.length} MISSIONS · ${saved.saved.toLocaleString('en-US')} PEOPLE BROUGHT ABOARD</p>` : ''}
+    <div class="btns">${saved ? '<button class="go" id="s-cont">CONTINUE</button>' : ''}<button class="${saved ? '' : 'go'}" id="s-new">${saved ? 'NEW STORY' : 'BEGIN'}</button><button id="s-keys">HOW TO FLY</button></div>
     <p class="small">${FAN}</p></div>`);
-  $('#s-begin').onclick = () => { sound.start(); sound.click(); briefing(); };
-  $('#s-watch').onclick = () => { sound.start(); sound.click(); opt.auto = true; begin(); };
+  if (saved) $('#s-cont').onclick = () => { sound.start(); sound.click(); camp = saved; deck(); };
+  $('#s-new').onclick = () => { sound.start(); sound.click(); if (saved && !$('#s-new').dataset.sure) { $('#s-new').dataset.sure = 1; $('#s-new').textContent = 'ERASE AND START AGAIN?'; return; } camp = newCampaign(); save(localStorage, camp); prologue(); };
   $('#s-keys').onclick = () => { sound.start(); sound.click(); keysScreen(titleScreen); };
 }
 
-function briefing() {
-  state = 'briefing'; opt.auto = false;
-  const C = mission.cfg;
+function prologue() {
+  state = 'briefing';
   show('', `<div class="card">
-    <div class="eyebrow">ORDERS · ${C.ship.toUpperCase()} · 14 MARCH 2095</div>
-    <h2>First Lift</h2>
-    <p class="lead">Three GEM lifters, Heron, Ibis and Egret, have left ${C.site.name} with 800 people each. They will reach ${C.station} in eight minutes.</p>
-    <p><b>1.</b> Bring ${C.ship} to the terminal, thirty kilometres ahead on your orbit. She is 400 metres of ship with one great drive: point, burn, turn tail-first, and burn again to stop.</p>
-    <p><b>2.</b> People who were left behind have been raiding lifts for their seats. If they come, launch in an interceptor and drive them off. A raider that is badly hit will break away; you do not have to destroy anyone.</p>
-    <p><b>3.</b> See the lifters on to the docking arms, then land back in your own hangar.</p>
-    <p>Your crew can fly any step for you: press <kbd>H</kbd> for helm assist at any time, and again to take the controls back.</p>
-    <div class="btns"><button class="go" id="s-go">TAKE THE BRIDGE</button><button id="s-keys">HOW TO FLY</button><button id="s-back">BACK</button></div></div>`);
-  $('#s-go').onclick = () => { sound.click(); begin(); };
-  $('#s-keys').onclick = () => { sound.click(); keysScreen(briefing); };
-  $('#s-back').onclick = () => { sound.click(); titleScreen(); };
+    <div class="eyebrow">2089</div><h2>Before</h2>
+    <p class="lead">The Apex War is nine years over and nobody won it. What is left of the fleets calls itself the Human Remnant and keeps the stations turning.</p>
+    <p>You have been given HRV Windward: four hundred metres of carrier-transport, a hangar of small craft, and a crew that served another captain for nine years.</p>
+    <p>Out past the Moon, an astronomer has found a patch of sky where the stars are in the wrong place.</p>
+    <div class="btns"><button class="go" id="s-go">GO ABOARD</button></div></div>`);
+  $('#s-go').onclick = () => { sound.click(); deck(); };
+}
+
+/** The command deck: where the story is told between missions. */
+function deck() {
+  state = 'briefing'; watch = false;
+  const next = nextMission(camp), lastId = camp.log[camp.log.length - 1], lastDone = lastId && camp.done[lastId];
+  if (next) backdrop(next);
+  const act = next ? ACTS[next.act - 1] : null;
+  show('', `<div class="card wide">
+    <div class="eyebrow">COMMAND DECK · ${esc(camp.ship.toUpperCase())}${next ? ' · ' + niceDate(next.date).toUpperCase() : ''}</div>
+    ${next ? `<div class="count"><div><b>${daysLeft(next.date).toLocaleString('en-US')}</b><span>DAYS TO DEPARTURE</span></div><div><b>${camp.saved.toLocaleString('en-US')}</b><span>BROUGHT ABOARD</span></div><div><b>${camp.lost.toLocaleString('en-US')}</b><span>LOST</span></div><div><b>${camp.log.length} / ${MISSIONS.length}</b><span>MISSIONS</span></div></div>` : ''}
+    ${lastDone ? `<div class="log"><div class="eyebrow">SHIP'S LOG</div><p><b>${esc(lastDone.title)}.</b> ${esc(lastDone.text)}</p></div>` : ''}
+    ${next ? `<div class="eyebrow">ACT ${next.act} · ${esc(act.title.toUpperCase())} · MISSION ${next.n}</div>
+      <h2>${esc(next.title)}</h2>
+      <div class="talk">${talk(next.intro || [])}</div>
+      <div class="btns"><button class="go" id="s-orders">ORDERS</button><button id="s-list">MISSIONS</button><button id="s-crew">CREW</button><button id="s-title">TITLE</button></div>`
+    : `<h2>To be continued</h2><p class="lead">This is as far as the story has been built. The next chapters are on their way.</p>
+      <div class="btns"><button class="go" id="s-list">MISSIONS</button><button id="s-crew">CREW</button><button id="s-title">TITLE</button></div>`}
+  </div>`);
+  if (next) $('#s-orders').onclick = () => { sound.click(); briefing(next); };
+  $('#s-list').onclick = () => { sound.click(); missionList(); };
+  $('#s-crew').onclick = () => { sound.click(); crewScreen(); };
+  $('#s-title').onclick = () => { sound.click(); titleScreen(); };
+}
+
+function missionList() {
+  let h = '';
+  for (const a of ACTS) {
+    const ms = MISSIONS.filter(m => m.act === a.n);
+    h += `<div class="eyebrow">ACT ${a.n} · ${a.title.toUpperCase()} · ${a.years}</div><p class="small" style="margin:2px 0 8px">${a.line}</p>`;
+    if (!ms.length) h += '<p class="small">Not built yet.</p>';
+    for (const m of ms) {
+      const i = MISSIONS.indexOf(m), d = camp.done[m.id], open = i <= camp.at;
+      h += `<button class="mrow ${d ? (d.success ? 'done' : 'failed') : ''}" data-id="${m.id}" ${open ? '' : 'disabled'}><span>${m.n}. ${esc(m.title)}</span><span>${d ? esc(d.title) : open ? 'next' : ''}</span></button>`;
+    }
+  }
+  show('', `<div class="card wide"><div class="eyebrow">THE STORY SO FAR</div><h2>Missions</h2>${h}<div class="btns"><button class="go" id="s-back">BACK</button></div></div>`);
+  for (const b of screenEl.querySelectorAll('.mrow')) b.onclick = () => { sound.click(); briefing(MISSIONS.find(m => m.id === b.dataset.id)); };
+  $('#s-back').onclick = () => { sound.click(); deck(); };
+}
+
+function crewScreen() {
+  const f = camp.flags, notes = [];
+  if (f.brotherSaved === true) notes.push('Mateo Reyes of Kepler Deep is alive. You pulled his pod out of the debris field.');
+  if (f.brotherSaved === false) notes.push('Mateo Reyes of Kepler Deep was not found.');
+  if (f.saved_riggers === true && f.saved_families === true) notes.push('Everyone on Kestrel Ring came across. Joss Varga has not forgotten it.');
+  else if (f.saved_riggers === false) notes.push('The dock arm of Kestrel Ring went dark. Joss Varga walked out of it alone.');
+  else if (f.saved_families === false) notes.push('The habitat arc of Kestrel Ring went dark. Joss Varga knows who was first.');
+  if (f.data) notes.push(f.data === 'open' ? 'You told the world about the Interloper.' : 'You sent the Interloper data under seal.');
+  if (f.crew) notes.push(f.crew === 'truth' ? 'The crew know everything the order says.' : 'The crew have not been told what the order says.');
+  show('', `<div class="card wide"><div class="eyebrow">${esc(camp.ship.toUpperCase())}</div><h2>Crew and people</h2>
+    <div class="talk">${CAST.map(c => `<div class="line"><b>${esc(c.name)}</b><span>${esc(c.role)}</span></div>`).join('')}</div>
+    ${notes.length ? `<div class="eyebrow" style="margin-top:14px">WHAT YOU HAVE DONE</div>${notes.map(n => `<p>${esc(n)}</p>`).join('')}` : ''}
+    <div class="btns"><button class="go" id="s-back">BACK</button></div><p class="small">${FAN}</p></div>`);
+  $('#s-back').onclick = () => { sound.click(); deck(); };
+}
+
+function briefing(scn) {
+  state = 'briefing'; sc = scn;
+  if (!mission || mission.sc !== scn) backdrop(scn);
+  show('', `<div class="card">
+    <div class="eyebrow">ORDERS · ${esc(camp.ship.toUpperCase())} · ${esc(scn.where.toUpperCase())}</div>
+    <h2>${esc(scn.title)}</h2>
+    ${scn.brief.map((t, i) => `<p${i ? '' : ' class="lead"'}>${i ? `<b>${i}.</b> ` : ''}${esc(t)}</p>`).join('')}
+    <p>Your crew can fly any step for you: press <kbd>H</kbd> for helm assist at any time, and again to take the controls back. The decisions are always yours.</p>
+    <div class="btns"><button class="go" id="s-go">TAKE THE BRIDGE</button><button id="s-watch">WATCH IT FLOWN</button><button id="s-keys">HOW TO FLY</button><button id="s-back">BACK</button></div></div>`);
+  $('#s-go').onclick = () => { sound.click(); watch = false; begin(scn); };
+  $('#s-watch').onclick = () => { sound.click(); watch = true; begin(scn); };
+  $('#s-keys').onclick = () => { sound.click(); keysScreen(() => briefing(scn)); };
+  $('#s-back').onclick = () => { sound.click(); deck(); };
 }
 
 function keysScreen(back) {
@@ -71,8 +148,8 @@ function keysScreen(back) {
     <div class="keys">
       <div class="col"><h3>YOUR SHIP (THE CARRIER)</h3>
         ${k('Drive up / down', '<kbd>W</kbd> <kbd>S</kbd>')}${k('Full drive / cut', '<kbd>Z</kbd> <kbd>X</kbd>')}${k('Turn', '<kbd>A</kbd> <kbd>D</kbd> or arrows')}${k('Nose up / down', '<kbd>↓</kbd> <kbd>↑</kbd>')}${k('Roll', '<kbd>Q</kbd> <kbd>E</kbd>')}
-        ${k('Face the target', '<kbd>1</kbd>')}${k('Face backwards to brake', '<kbd>2</kbd>')}${k('Face the way you move', '<kbd>3</kbd>')}${k('Look around', 'drag the mouse')}${k('Launch an interceptor', '<kbd>L</kbd>')}</div>
-      <div class="col"><h3>THE INTERCEPTOR</h3>
+        ${k('Face the target', '<kbd>1</kbd>')}${k('Face backwards to brake', '<kbd>2</kbd>')}${k('Face the way you move', '<kbd>3</kbd>')}${k('Look around', 'drag the mouse')}${k('Launch a small craft', '<kbd>L</kbd>')}</div>
+      <div class="col"><h3>INTERCEPTOR AND TUG</h3>
         ${k('Steer', 'move the mouse, or arrows')}${k('Faster / slower', '<kbd>W</kbd> <kbd>S</kbd>')}${k('Stop / full speed', '<kbd>X</kbd> <kbd>Z</kbd>')}${k('Slide sideways', '<kbd>A</kbd> <kbd>D</kbd>')}${k('Slide up / down', '<kbd>R</kbd> <kbd>F</kbd>')}${k('Roll', '<kbd>Q</kbd> <kbd>E</kbd>')}
         ${k('Fire', '<kbd>Space</kbd> or click')}${k('Next raider', '<kbd>T</kbd>')}${k('Next contact', '<kbd>Tab</kbd>')}${k('Flight assist on / off (drift)', '<kbd>V</kbd>')}</div>
       <div class="col"><h3>BOTH</h3>
@@ -83,37 +160,49 @@ function keysScreen(back) {
     <p class="small">With flight assist on, the interceptor holds the speed you set against the nearest big craft and cancels its own sideways drift. Switch it off and it keeps whatever speed it has, so you can turn and fire in any direction while you coast. Orbits are real: gravity from the Earth, the Moon and the Sun acts on every craft all the time.</p>
     <div class="btns"><button class="go" id="s-ok">${prev === 'flight' ? 'RESUME' : 'BACK'}</button>${prev === 'flight' ? '<button id="s-quit">LEAVE MISSION</button>' : ''}</div></div>`);
   $('#s-ok').onclick = () => { sound.click(); if (prev === 'flight') { hide(); state = 'flight'; last = performance.now(); } else back(); };
-  const q = $('#s-quit'); if (q) q.onclick = () => { sound.click(); titleScreen(); };
+  const q = $('#s-quit'); if (q) q.onclick = () => { sound.click(); deck(); };
+}
+
+function choiceScreen() {
+  const c = mission.pendingChoice; if (!c) return;
+  state = 'choice'; keys.clear();
+  show('choice', `<div class="card"><div class="eyebrow">${esc(c.who.toUpperCase())}</div>
+    <p class="lead">${esc(c.prompt)}</p>
+    <div class="opts">${c.options.map((o, i) => `<button class="opt" data-i="${i}"><kbd>${i + 1}</kbd> ${esc(o.label)}</button>`).join('')}</div>
+    <p class="small">The clock is stopped while you decide. What you choose stays chosen.</p></div>`);
+  for (const b of screenEl.querySelectorAll('.opt')) b.onclick = () => pickChoice(Number(b.dataset.i));
+}
+function pickChoice(i) {
+  if (state !== 'choice' || !mission.pendingChoice || i >= mission.pendingChoice.options.length) return;
+  sound.click(); mission.choose(i); hide(); state = 'flight'; last = performance.now(); gl.focus();
 }
 
 function debrief(r) {
   state = 'debrief'; flightEl.hidden = true;
-  let best = null; try { best = JSON.parse(localStorage.getItem(BEST_KEY) || 'null'); } catch { /* ignore */ }
-  if (!opt.auto && (!best || r.saved > best.saved || (r.saved === best.saved && r.drivenOff > best.drivenOff))) { try { localStorage.setItem(BEST_KEY, JSON.stringify(r)); } catch { /* ignore */ } }
-  const line = r.saved === 2400 ? 'Every lifter is on the arms. Two thousand four hundred people who were on the ice this morning are in orbit tonight.'
-    : r.saved > 0 ? `${r.saved.toLocaleString('en-US')} people are aboard the terminal. ${(2400 - r.saved).toLocaleString('en-US')} did not come up.`
-      : 'No lifter reached the terminal. Two thousand four hundred people did not come up.';
+  const d = r.why && !r.success && r.why !== '' && mission.carrier.hull <= 0 ? { title: 'The Windward is lost', text: 'The ship did not come home. This is not how the story goes.' } : sc.debrief(mission, r);
+  const lines = r.lines || [], shipLost = mission.carrier.hull <= 0;
   show('', `<div class="card">
-    <div class="eyebrow">AFTER ACTION · FIRST LIFT${opt.auto ? ' · FLOWN BY THE CREW' : ''}</div>
-    <h2>${r.saved > 0 ? 'Safe aboard' : 'Lost'}</h2>
-    <p class="grade">${r.grade.toUpperCase()}</p>
-    <p class="lead">${line}</p>
-    <div class="stats"><div><b>${r.saved.toLocaleString('en-US')}</b><span>PEOPLE ABOARD</span></div><div><b>${r.liftersLost}</b><span>LIFTERS LOST</span></div><div><b>${r.drivenOff} / 2</b><span>RAIDERS DRIVEN OFF</span></div><div><b>${r.fightersLost}</b><span>INTERCEPTORS LOST</span></div></div>
-    <p>The raiders said there were four thousand of them on the ice. Nobody has sent a ship for them.</p>
-    <div class="btns"><button class="go" id="s-again">FLY IT AGAIN</button><button id="s-title">TITLE</button></div>
-    <p class="small">This is the first mission of a longer game, built to prove the look and the feel. ${FAN}</p></div>`);
-  $('#s-again').onclick = () => { sound.click(); opt.auto = false; briefing(); mission = new FirstLift({ seed: opt.seed + 1 }); view.reset(); };
-  $('#s-title').onclick = () => { sound.click(); opt.auto = false; titleScreen(); };
+    <div class="eyebrow">SHIP'S LOG · ${esc(sc.title.toUpperCase())}${watch || opt.auto ? ' · FLOWN BY THE CREW' : ''}</div>
+    <h2>${esc(d.title)}</h2>
+    <p class="lead">${esc(d.text)}</p>
+    ${lines.length ? `<div class="stats n${Math.min(4, lines.length)}">${lines.slice(0, 4).map(([k, v]) => `<div><b>${esc(v)}</b><span>${esc(k.toUpperCase())}</span></div>`).join('')}</div>` : ''}
+    <div class="btns">${shipLost ? '' : '<button class="go" id="s-cont">CONTINUE</button>'}<button class="${shipLost ? 'go' : ''}" id="s-again">FLY IT AGAIN</button></div>
+    <p class="small">Continue writes this into the ship's log. Fly it again and it never happened. ${FAN}</p></div>`);
+  const c = $('#s-cont'); if (c) c.onclick = () => { sound.click(); record(camp, sc, r, d); save(localStorage, camp); deck(); };
+  $('#s-again').onclick = () => { sound.click(); briefing(sc); };
 }
 
-function begin() {
-  hide();
-  mission = new FirstLift({ seed: opt.seed });
+function begin(scn = sc) {
+  hide(); sc = scn;
+  if (!camp) camp = load(localStorage) || newCampaign();
+  mission = new Mission(scn, { seed: opt.seed + (camp.done[scn.id] ? 1 : 0), story: storyFor(camp) });
+  setSky(scn);
   view.reset(); view.mode = 'chase'; mapMode = false;
   hud.commQueue.length = 0; hud.commUntil = 0;
+  $('#mtitle').textContent = 'THE NOAH PROTOCOL · ' + scn.title.toUpperCase();
   flightEl.hidden = false; state = 'flight'; warp = Math.max(1, opt.warp); acc = 0; last = performance.now();
-  if (opt.auto) mission.carrier.ctl.helm = mission.carrier.ctl.helmWanted = true;
-  hud.banner('First Lift', 4);
+  if (opt.auto || watch) mission.carrier.ctl.helm = mission.carrier.ctl.helmWanted = true;
+  hud.banner(scn.title, 4);
   gl.focus();
 }
 
@@ -126,11 +215,12 @@ window.addEventListener('keydown', e => {
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (['Tab', ' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault();
   if (state === 'paused' && (k === 'p' || k === 'Escape')) { const b = $('#s-ok'); if (b) b.click(); return; }
+  if (state === 'choice' && /^[1-4]$/.test(k)) { pickChoice(Number(k) - 1); return; }
   if (state !== 'flight') return;
   if (!e.repeat) {
     const m = mission;
     if (k === 'h') { const on = m.toggleHelm(); hud.banner(on ? 'Helm assist' : 'You have the controls', 1.6); sound.click(); }
-    else if (k === 'l') { if (m.launch()) { hud.banner('Launch', 2); sound.launch(); mapMode = false; view.mode = 'chase'; } }
+    else if (k === 'l') { if (m.launch()) { hud.banner('Launch', 2); mapMode = false; view.mode = 'chase'; } }
     else if (k === 'v' && m.playerCraft === 'fighter') { const on = m.toggleAssist(); hud.banner(on ? 'Flight assist on' : 'Drift: assist off', 1.6); sound.click(); }
     else if (k === 't') { m.cycleTarget(true); sound.click(); }
     else if (k === 'Tab') { m.cycleTarget(false); sound.click(); }
@@ -196,9 +286,14 @@ function onEvents(list) {
   view.events(list, mission);
   for (const ev of list) {
     if (ev.type === 'comm') { hud.comm(ev); sound.comm(ev.kind); }
-    else if (ev.type === 'shot') { if (ev.kind === 'interceptor' || distTo(ev.id) < 2500) sound.shot(ev.kind === 'interceptor'); }
+    else if (ev.type === 'shot') { const mine = ev.id === mission.player.id; if (mine || distTo(ev.id) < 2500) sound.shot(mine); }
     else if (ev.type === 'hit') { const mine = ev.id === mission.player.id; if (mine || distTo(ev.id) < 4000) sound.hit(mine); }
-    else if (ev.type === 'destroyed') { sound.boom(ev.kind === 'lifter'); if (ev.kind === 'lifter') hud.banner(ev.name + ' lost', 4, 'alert'); }
+    else if (ev.type === 'destroyed') { if (!ev.quiet) sound.boom(ev.kind === 'lifter'); if (ev.kind === 'lifter' || ev.kind === 'pod') hud.banner(ev.name + ' lost', 4, 'alert'); }
+    else if (ev.type === 'scan') { sound.chime(); hud.banner(ev.name + ' read', 2); }
+    else if (ev.type === 'grab') { sound.click(); hud.banner('Grapple holds', 1.6); }
+    else if (ev.type === 'deliver') { sound.chime(); hud.banner(ev.name + ' aboard', 2); }
+    else if (ev.type === 'aboard') { hud.banner('On the bridge', 2); view.mode = 'chase'; }
+    else if (ev.type === 'step' && !ev.failed) sound.click();
     else if (ev.type === 'alarm') { sound.alarm(); hud.banner('Contacts', 3, 'alert'); if (warp > mission.maxWarp()) warp = 1; }
     else if (ev.type === 'breakoff') hud.banner('Raider breaking off', 2.5);
     else if (ev.type === 'dock') sound.chime();
@@ -211,11 +306,11 @@ function distTo(id) { const e = mission.world.byId(id), p = mission.player; retu
 /** "Watch it flown": the crew's helm assist flies every step and launches when the raiders come. */
 function crewFlies() {
   mission.player.ctl.helm = true;
-  if (mission.canLaunch() && mission.time > mission.cfg.alarm + 6) { mission.launch(); mission.fighter.ctl.helm = true; }
+  if (mission.canLaunch() && mission.time > mission.cfg.alarm + 4) { mission.launch(); mission.fighter.ctl.helm = true; }
 }
 /** For checks: run the mission forward `secs` seconds at once (no drawing in between). */
 function skip(secs) {
-  for (let k = 0, n = Math.round(secs / DT); k < n && mission.phase !== 'done'; k++) { if (opt.auto) crewFlies(); mission.step(DT); }
+  for (let k = 0, n = Math.round(secs / DT); k < n && mission.phase !== 'done'; k++) { if (mission.pendingChoice) { if (opt.auto) mission.choose(opt.pick); else break; } if (opt.auto || watch) crewFlies(); mission.step(DT); }
   const evs = mission.world.events.splice(0); if (evs.length) onEvents(evs.filter(e => e.type === 'comm').slice(-1));
   return mission.time;
 }
@@ -230,28 +325,30 @@ function frame(now) {
     if (warp > mission.maxWarp()) warp = mission.maxWarp();
     acc += dt * warp;
     let n = 0;
-    while (acc >= DT && n < 48) { if (opt.auto) crewFlies(); mission.step(DT); acc -= DT; n++; }
+    while (acc >= DT && n < 48 && !mission.pendingChoice) { if (opt.auto || watch) crewFlies(); mission.step(DT); acc -= DT; n++; }
+    if (mission.pendingChoice) { acc = 0; if (opt.auto) mission.choose(opt.pick); else choiceScreen(); }
     if (n === 48) acc = 0;
     const evs = mission.world.events.splice(0);
     if (evs.length) onEvents(evs);
     sound.setDrive(mission.player.throttle, mission.playerCraft === 'fighter');
     if (mission.phase === 'done') { if (!doneAt) doneAt = now + 3500; else if (now > doneAt) { doneAt = 0; debrief(mission.result); } }
   } else if (state === 'title' || state === 'briefing') {
+    if (mission.station && mission.station.spin !== undefined) mission.station.spin += dt * 0.105;
     mission.world.step(Math.min(dt, 0.05));
     mission.world.events.length = 0;
     sound.setDrive(0.0, false);
   }
   view.frame(mission, dt, { title: state === 'title' || state === 'briefing' || state === 'debrief' });
   view.setOrigin(mission.player.pos);
-  if (state === 'flight' || state === 'paused') { hud.draw({ mission, view, mouse, now, warp, mapMode }); if (mapMode) hud.mapLabels({ mission, view }); }
+  if (state === 'flight' || state === 'paused' || state === 'choice') { hud.draw({ mission, view, mouse, now, warp, mapMode }); if (mapMode) hud.mapLabels({ mission, view }); }
   else hud.g.clearRect(0, 0, hud.cv.width, hud.cv.height);
 }
 
 try {
   view = new View(gl, { quality: opt.quality });
   hud = new Hud(flightEl, $('#hud'));
-  window.__np = { get mission() { return mission; }, get state() { return state; }, get warp() { return warp; }, view, opt, begin, skip, setWarp: w => { warp = w; } };
-  if (opt.start === 'flight') { mission = new FirstLift({ seed: opt.seed }); begin(); } else titleScreen();
+  window.__np = { get camp() { return camp; }, MISSIONS, get mission() { return mission; }, get state() { return state; }, get warp() { return warp; }, view, opt, begin, skip, setWarp: w => { warp = w; } };
+  if (opt.start === 'flight') { camp = newCampaign(); begin(MISSIONS.find(m => m.id === opt.mission) || MISSIONS[0]); } else titleScreen();
   last = performance.now();
   requestAnimationFrame(frame);
 } catch (e) { console.error(e); fatal(e); }

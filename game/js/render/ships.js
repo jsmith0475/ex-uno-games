@@ -2,7 +2,7 @@
 // hangar gallery and twin ring drives, a four-pod interceptor, a disc lifter with a glowing gravity drive and no
 // flames, a raider welded from scrap, and a wheel station. Ships run along Z with the nose at -Z and +Y up.
 import * as THREE from 'three';
-import { Builder, hullMaterial, glowMaterial, plainMaterial, windowBand, glowTexture, flare, rand } from './build.js';
+import { Builder, hullMaterial, glowMaterial, plainMaterial, windowBand, glowTexture, flare, rand, plume, nameplate } from './build.js';
 
 const TEAL = 0x35f5d0, BLUE = 0x58b8ff, WARM = 0xffc98a, ORANGE = 0xff7a2a;
 let _m = null;
@@ -33,7 +33,7 @@ function driveDisc(colour, radius) {
 }
 
 // ------------------------------------------------------------------------------------------ your ship (400 m)
-export function buildCarrier() {
+export function buildCarrier(e) {
   const M = mats(), b = new Builder(72), r = rand(101);
   // prow: a long armoured wedge
   b.loft(M.hull, [
@@ -89,8 +89,9 @@ export function buildCarrier() {
   for (const s of [-1, 1]) {
     const x = s * 44, z = 176;
     b.loft(M.dark, [{ z: 134, w: 15, h: 4.5, x: s * 28 }, { z: 170, w: 13, h: 3.5, x: s * 32 }]);
-    b.add(M.hull, new THREE.TorusGeometry(36, 4.6, 8, 56), x, 0, z, 0, 0, 0, 1, 1, 3.0);
-    b.add(M.armor, new THREE.TorusGeometry(40, 1.3, 6, 56), x, 0, z - 6, 0, 0, 0, 1, 1, 3);
+    b.add(M.hull, new THREE.TorusGeometry(36, 4.6, 16, 96), x, 0, z, 0, 0, 0, 1, 1, 3.0);
+    b.add(M.armor, new THREE.TorusGeometry(40, 1.3, 10, 96), x, 0, z - 6, 0, 0, 0, 1, 1, 3);
+    for (let k = 0; k < 24; k++) { const a = k / 24 * 6.2832; b.box(M.dark, 2.2, 1.0, 16, x + Math.sin(a) * 40.6, Math.cos(a) * 40.6, z + 1, 0, 0, -a); }
     b.ring(M.teal, 31.6, 1.7, x, 0, z + 9, 64, 8);
     b.ring(M.teal, 31.9, 0.6, x, 0, z - 10, 64, 6);
     b.tube(M.dark, 4, 7, 40, x, 0, z - 4, 10);
@@ -98,11 +99,15 @@ export function buildCarrier() {
     for (let k = 0; k < 3; k++) { const a = k * 2.094 + 0.52; b.box(M.dark, 2.4, 28, 4, x + Math.sin(a) * 18, Math.cos(a) * 18, z, 0, 0, -a); }
     const disc = driveDisc(TEAL, 31); disc.position.set(x, 0, z + 10); fx.add(disc);
     const fl = flare(M.glow, TEAL, 150); fl.position.set(x, 0, z + 18); fx.add(fl);
+    const pl = plume(TEAL, 30, 260); pl.position.set(x, 0, z + 12); fx.add(pl);
   }
   const g = b.build('carrier');
   g.add(fx);
-  g.userData.update = (e) => {
-        for (const c of fx.children) { if (c.isSprite) { c.material.opacity = 0.10 + 0.30 * e.throttle; c.scale.setScalar(90 + 60 * e.throttle); } else c.material.opacity = 0.10 + 0.45 * e.throttle; }
+  for (const s of [-1, 1]) {
+    const np = nameplate(e && e.name ? e.name.toUpperCase() : 'HRV WINDWARD', 46); np.position.set(s * 39.05, 14.5, -20); np.rotation.y = s * Math.PI / 2; g.add(np);
+  }
+  g.userData.update = (e, dt, t) => {
+        for (const c of fx.children) { if (c.isSprite) { c.material.opacity = 0.10 + 0.30 * e.throttle; c.scale.setScalar(90 + 60 * e.throttle); } else if (c.material.uniforms) { c.material.uniforms.uPower.value = 0.28 * e.throttle; c.material.uniforms.uTime.value = t; c.scale.z = 0.15 + 0.85 * e.throttle; c.visible = e.throttle > 0.02; } else c.material.opacity = 0.08 + 0.22 * e.throttle; }
   };
   return g;
 }
@@ -110,11 +115,13 @@ export function buildCarrier() {
 // ------------------------------------------------------------------------------------------ interceptor (18 m)
 export function buildInterceptor() {
   const M = mats(), b = new Builder(5);
+  const RND = { n: 20, round: 3.2 };
   b.loft(M.armor, [
-    { z: -9, w: 0.14, h: 0.1, y: -0.25 }, { z: -5.2, w: 0.75, h: 0.5, y: -0.1 }, { z: -1.5, w: 1.25, h: 0.9 }, { z: 3, w: 1.5, h: 1.05 },
-    { z: 6.8, w: 1.2, h: 0.85 }, { z: 8.4, w: 0.6, h: 0.5 },
-  ]);
-  b.add(M.glass, new THREE.SphereGeometry(1, 12, 8), 0, 0.72, -1.9, 0, 0, 0, 0.72, 0.55, 2.3);
+    { z: -9, w: 0.12, h: 0.08, y: -0.25 }, { z: -7.6, w: 0.34, h: 0.22, y: -0.2 }, { z: -5.2, w: 0.75, h: 0.5, y: -0.1 }, { z: -3.2, w: 1.05, h: 0.74, y: -0.03 }, { z: -1.5, w: 1.25, h: 0.9 },
+    { z: 0.8, w: 1.42, h: 1.0 }, { z: 3, w: 1.5, h: 1.05 }, { z: 5.2, w: 1.4, h: 0.98 }, { z: 6.8, w: 1.2, h: 0.85 }, { z: 8.4, w: 0.6, h: 0.5 },
+  ].map(q => ({ ...q, ...RND })));
+  b.add(M.glass, new THREE.SphereGeometry(1, 24, 16), 0, 0.72, -1.9, 0, 0, 0, 0.72, 0.55, 2.3);
+  b.add(M.dark, new THREE.TorusGeometry(1, 0.06, 6, 24), 0, 0.74, -1.9, Math.PI / 2, 0, 0, 0.74, 2.34, 1);
   b.loft(M.hull, [{ z: -0.5, w: 1.4, h: 0.13, y: -0.2 }, { z: 3.4, w: 5.4, h: 0.1, y: -0.2 }, { z: 6.2, w: 6.2, h: 0.08, y: -0.2 }, { z: 7.2, w: 1.3, h: 0.1, y: -0.2 }]);
   b.loft(M.hull, [{ z: 3.6, w: 0.16, h: 0.2, y: 0.7 }, { z: 6.4, w: 0.14, h: 1.9, y: 1.3 }, { z: 7.6, w: 0.1, h: 1.5, y: 1.6 }]);                         // fin
   b.box(M.teal, 0.12, 0.12, 5, 1.32, 0.35, 1.5); b.box(M.teal, 0.12, 0.12, 5, -1.32, 0.35, 1.5);
@@ -122,15 +129,18 @@ export function buildInterceptor() {
   const fx = new THREE.Group();
   for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
     const x = sx * 4.5, y = sy * 2.0, z = 5.4;
-    b.tube(M.dark, 0.62, 0.86, 4.4, x, y, z, 10);
-    b.tube(M.armor, 0.9, 0.9, 1.4, x, y, z - 0.6, 10);
+    b.tube(M.dark, 0.62, 0.86, 4.4, x, y, z, 24);
+    b.tube(M.armor, 0.9, 0.9, 1.4, x, y, z - 0.6, 24);
+    b.tube(M.dark, 0.86, 0.5, 0.7, x, y, z - 2.5, 24);
+    b.add(M.dark, new THREE.TorusGeometry(0.66, 0.07, 6, 24), x, y, z + 2.2);
     b.box(M.hull, 4.6, 0.22, 1.5, sx * 2.4, sy * 1.0, 5.0, 0, 0, sx * sy * 0.43);     // strut
     b.tube(M.blue, 0.6, 0.6, 0.12, x, y, z + 2.22, 12);
     const fl = flare(M.glow, BLUE, 5); fl.position.set(x, y, z + 2.6); fx.add(fl);
+    const pl = plume(BLUE, 0.56, 9); pl.position.set(x, y, z + 2.25); fx.add(pl);
   }
   const g = b.build('interceptor');
   g.add(fx);
-  g.userData.update = (e) => { for (const c of fx.children) { c.material.opacity = 0.3 + 0.5 * e.throttle; c.scale.setScalar(1.8 + 2.6 * e.throttle); } };
+  g.userData.update = (e, dt, t) => { for (const c of fx.children) { if (c.isSprite) { c.material.opacity = 0.25 + 0.4 * e.throttle; c.scale.setScalar(1.6 + 2.0 * e.throttle); } else { c.material.uniforms.uPower.value = 0.25 + 0.9 * e.throttle; c.material.uniforms.uTime.value = t; c.scale.z = 0.25 + 0.9 * e.throttle; } } };
   return g;
 }
 
@@ -260,4 +270,96 @@ export function buildStation() {
   return g;
 }
 
-export const BUILDERS = { carrier: buildCarrier, interceptor: buildInterceptor, lifter: buildLifter, raider: buildRaider, station: buildStation };
+// ------------------------------------------------------------------------------------------ tug (30 m)
+export function buildTug() {
+  const M = mats(), b = new Builder(9);
+  const R = { n: 18, round: 4 };
+  b.loft(M.hull, [{ z: -13, w: 2.2, h: 1.8 }, { z: -10, w: 4.2, h: 3.2 }, { z: -2, w: 4.6, h: 3.6 }, { z: 6, w: 4.2, h: 3.2 }, { z: 10, w: 3, h: 2.4 }].map(q => ({ ...q, ...R })));
+  b.add(M.glass, new THREE.SphereGeometry(1, 20, 12), 0, 1.9, -10.2, 0, 0, 0, 2.6, 1.5, 2.6);
+  b.box(M.orange, 8.6, 0.25, 0.5, 0, 3.7, -4); b.box(M.orange, 8.6, 0.25, 0.5, 0, 3.7, 4);
+  for (const s of [-1, 1]) {
+    b.box(M.dark, 3.2, 1.2, 14, s * 6.2, 0, 1);                                   // side sponsons
+    b.tube(M.armor, 1.9, 1.9, 9, s * 8.2, 0, 4, 20);
+    b.tube(M.dark, 1.5, 2.1, 2.4, s * 8.2, 0, 9.4, 20);
+    b.tube(M.blue, 1.3, 1.3, 0.14, s * 8.2, 0, 10.62, 16);
+    // grapple arms reaching aft and down
+    b.box(M.dark, 0.6, 0.6, 11, s * 3.4, -3.6, 10, 0.25, s * -0.12, 0);
+    b.box(M.armor, 0.5, 2.6, 0.5, s * 2.9, -5.4, 15.2);
+    b.box(M.warm, 0.3, 0.3, 0.3, s * 2.9, -6.8, 15.2);
+  }
+  b.tube(M.dark, 0.25, 0.25, 6, 0, 5.4, 2, 6, 0); b.box(M.red, 0.5, 0.5, 0.5, 0, 8.6, 2);
+  const fx = new THREE.Group();
+  for (const s of [-1, 1]) { const pl = plume(BLUE, 1.2, 14); pl.position.set(s * 8.2, 0, 10.7); fx.add(pl); const fl = flare(M.glow, BLUE, 6); fl.position.set(s * 8.2, 0, 11.2); fx.add(fl); }
+  const g = b.build('tug'); g.add(fx);
+  g.userData.update = (e, dt, t) => { for (const c of fx.children) { if (c.isSprite) { c.material.opacity = 0.2 + 0.4 * e.throttle; c.scale.setScalar(3 + 4 * e.throttle); } else { c.material.uniforms.uPower.value = 0.2 + 0.9 * e.throttle; c.material.uniforms.uTime.value = t; c.scale.z = 0.25 + 0.9 * e.throttle; } } };
+  return g;
+}
+
+// ------------------------------------------------------------------------------------------ escape pod (9 m)
+export function buildPod() {
+  const M = mats(), b = new Builder(5);
+  b.add(M.armor, new THREE.SphereGeometry(1, 24, 16), 0, 0, 0, 0, 0, 0, 3.2, 3.2, 4.4);
+  b.tube(M.dark, 3.3, 3.3, 1.2, 0, 0, 0.5, 24);
+  b.tube(M.dark, 2.2, 1.4, 1.6, 0, 0, 4.6, 16);
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.78; b.add(M.glass, new THREE.SphereGeometry(0.7, 12, 8), Math.cos(a) * 2.5, Math.sin(a) * 2.5, -2.2); }
+  b.box(M.orange, 0.5, 0.5, 0.5, 0, 3.5, 0.5);
+  const beacon = flare(M.glow, 0x35f5d0, 10);
+  const g = b.build('pod'); g.add(beacon);
+  g.userData.update = (e, dt, t) => { beacon.material.opacity = e.delivered ? 0 : (Math.sin(t * 5 + e.id) > 0.6 ? 0.9 : 0.12); };
+  return g;
+}
+
+// ------------------------------------------------------------------------------------------ rubble
+export function buildDebris(e) {
+  const M = mats(), r = rand(900 + (e ? e.id : 1)), b = new Builder(14), k = (e && e.size) || 1;
+  if (e && e.noBump) {                                                           // a practice drone: a small bright target
+    b.add(M.armor, new THREE.OctahedronGeometry(5, 0)); b.ring(M.orange, 6.4, 0.35, 0, 0, 0, 24, 6); b.ring(M.orange, 6.4, 0.35, 0, 0, 0, 24, 6, false, Math.PI / 2);
+    const g = b.build('drone'); const fl = flare(M.glow, ORANGE, 18); fl.material.opacity = 0.5; g.add(fl); return g;
+  }
+  const geo = new THREE.IcosahedronGeometry(8 * k, 1), p = geo.attributes.position;
+  const seen = new Map();
+  for (let i = 0; i < p.count; i++) { const key = p.getX(i).toFixed(2) + p.getY(i).toFixed(2) + p.getZ(i).toFixed(2); if (!seen.has(key)) seen.set(key, 0.62 + r() * 0.7);
+    const f = seen.get(key); p.setXYZ(i, p.getX(i) * f, p.getY(i) * f * 0.8, p.getZ(i) * f); }
+  b.add(r() < 0.5 ? M.dark : M.hull, geo);
+  for (let i = 0; i < 4; i++) b.box(r() < 0.5 ? M.hull : M.armor, (2 + r() * 8) * k, (0.3 + r()) * k, (2 + r() * 9) * k, (r() - 0.5) * 9 * k, (r() - 0.5) * 7 * k, (r() - 0.5) * 9 * k, r() * 3, r() * 3, r() * 3);
+  b.tube(M.dark, 0.4 * k, 0.4 * k, 16 * k, 0, 0, 0, 6, r() * 3, r() * 3, 0);
+  return b.build('debris');
+}
+
+// ------------------------------------------------------------------------------------------ a broken wheel station
+export function buildWreck() {
+  const M = mats(), b = new Builder(60), r = rand(555);
+  // what is left of the wheel: three arcs, a bent hub, torn spokes
+  for (const [a0, len] of [[0.2, 1.7], [2.5, 1.1], [4.3, 1.5]]) {
+    b.add(M.station, new THREE.TorusGeometry(160, 15, 10, 40, len), 0, 0, 0, Math.PI / 2, 0, a0, 1, 1, 0.8);
+    b.add(M.dark, new THREE.TorusGeometry(160, 17, 4, 40, len), 0, 0, 0, Math.PI / 2, 0, a0, 1, 1, 0.22);
+  }
+  b.tube(M.station, 34, 34, 36, 0, 0, 0, 20, 0); b.tube(M.dark, 37, 37, 7, 0, 0, 0, 20, 0);
+  for (const a of [0.5, 1.3, 2.9, 4.6, 5.4]) b.box(M.station, 9, 7, 60 + r() * 70, Math.sin(a) * 70, (r() - 0.5) * 8, Math.cos(a) * 70, (r() - 0.5) * 0.3, a, 0);
+  for (let i = 0; i < 40; i++) { const a = r() * 6.28, d = 40 + r() * 150; b.box(r() < 0.5 ? M.dark : M.station, 2 + r() * 14, 0.6 + r() * 2, 3 + r() * 20, Math.sin(a) * d, (r() - 0.5) * 60, Math.cos(a) * d, r() * 3, r() * 3, r() * 3); }
+  // the two sections with people in them, each with a port and a weak light
+  b.box(M.station, 34, 22, 46, 150, 0, 0); b.tube(M.dark, 9, 9, 6, 172, 0, 0, 16, 0, 0, Math.PI / 2); b.box(M.warm, 0.6, 3, 10, 167.2, 6, 0);
+  b.box(M.dark, 30, 18, 60, -150, 0, 0); b.tube(M.station, 9, 9, 6, -170, 0, 0, 16, 0, 0, Math.PI / 2); b.box(M.orange, 0.6, 2, 6, -165.2, 5, 0);
+  b.tube(M.dark, 5, 7, 110, 0, 70, 0, 8, 0);
+  const g = b.build('wreck');
+  const l1 = flare(M.glow, WARM, 26), l2 = flare(M.glow, ORANGE, 22); l1.position.set(176, 0, 0); l2.position.set(-174, 0, 0); g.add(l1, l2);
+  g.userData.update = (e, dt, t) => { l1.material.opacity = 0.5 + 0.3 * Math.sin(t * 7); l2.material.opacity = Math.sin(t * 3.1) > 0 ? 0.7 : 0.15; };
+  return g;
+}
+
+// ------------------------------------------------------------------------------------------ buoy (12 m)
+export function buildBuoy() {
+  const M = mats(), b = new Builder(6);
+  b.tube(M.armor, 2.2, 2.2, 5, 0, 0, 0, 16, 0);
+  b.add(M.dark, new THREE.SphereGeometry(2.6, 16, 10), 0, 3.2, 0);
+  b.tube(M.dark, 0.15, 0.15, 12, 0, -7, 0, 6, 0);
+  b.add(M.dark, new THREE.ConeGeometry(3.4, 1.6, 20, 1, true), 0, 5.8, 0, Math.PI, 0, 0);
+  for (const s of [-1, 1]) b.box(M.panel, 8, 0.15, 3.4, s * 6.4, 0, 0);
+  const fl = flare(M.glow, WARM, 12);
+  const g = b.build('buoy'); g.add(fl);
+  g.userData.update = (e, dt, t) => { fl.material.opacity = Math.sin(t * 3 + e.id * 1.7) > 0.5 ? 0.9 : 0.1; };
+  return g;
+}
+
+export const BUILDERS = { carrier: buildCarrier, interceptor: buildInterceptor, lifter: buildLifter, raider: buildRaider, station: buildStation,
+  tug: buildTug, pod: buildPod, debris: buildDebris, wreck: buildWreck, buoy: buildBuoy };
