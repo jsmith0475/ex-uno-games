@@ -144,3 +144,53 @@ export function aboutHtml() {
     </div>
     <p class="small">This game is unofficial and fan-made, and is not endorsed by Ex Uno's creators. Ex Uno, its names and its story belong to Jon Hill. Every ship, person, place and number here is a placeholder invented for this game, not Ex Uno canon.</p>`;
 }
+
+/** The fleet codex: every craft that flies in the evacuation, drawn live from the game's own engine.
+ *  `m` is the BUILDERS key, so the gallery turns the very ships the game builds — no pictures to drift. */
+export const FLEET = [
+  { m: 'carrier', name: 'RSN Windward', tag: 'YOUR COMMAND · CARRIER-TRANSPORT',
+    desc: 'A Royal Space Navy carrier-transport: long-hulled and heavily plated, twin gravity rings aft and a hangar deck amidships. She is slow to turn and hard to kill, built to hold thousands and the small craft that serve them.',
+    role: 'The ship you command, from her first flight out of Meridian Yard in 2089 to the last departure in 2097. Every mission begins and ends on her deck.' },
+  { m: 'cruiser', name: 'RSN Halcyon', tag: 'ESCORT · ROYAL SPACE NAVY CRUISER',
+    desc: 'A warship, not a transport: an armoured spine, forward batteries and a citadel of sensor masts. Where the Windward carries people, the Halcyon carries the fight to anything that threatens them.',
+    role: "Captain Ilse Sorensen's ship, flying Royal Space Navy colours though no order has reached her in a year. She stands between the lifts and the Apex raiders." },
+  { m: 'ark', name: 'The Ark', tag: 'THE GOAL · DEEP-SPACE ARK',
+    desc: 'The largest thing people have ever built off the Earth: a hull kilometres long, meant to carry a share of the Human Remnant away from a dying Sun. Everything the yard does is in service of filling her.',
+    role: 'Built at the Ark Yard across the years of the Freeze. When she sails on 10 August 2097, the people aboard are the ones who were given a seat.' },
+  { m: 'yard', name: 'Ark Yard', tag: 'WHERE SHE IS BUILT · ORBITAL SHIPYARD',
+    desc: "A lattice of docks, spines and tanks at the Earth–Moon L5 point, lit by work lamps and drive glow. Water hauled from the Moon's south pole and metal from the old fleets become ark here.",
+    role: "The heart of the Noah Protocol's effort, and a thing worth defending: three unknown ships once closed on it out of the dark." },
+  { m: 'station', name: 'Orbital terminal', tag: 'WHERE PEOPLE GATHER · TRANSFER STATION',
+    desc: 'A ringed station over the frozen coast, braced trusses and a thick docking spindle, where drop-ships from the surface meet the ships that carry people out.',
+    role: 'The last stop before the long climb. The sealed lists are checked here; who boards and who is turned back is decided on this deck.' },
+  { m: 'lifter', name: 'Drop-ship', tag: 'UP FROM THE ICE · GEM DROP-SHIP',
+    desc: 'A broad, blunt lifting body that rides a gravity drive with no flame beneath it, climbing from the surface on a cushion of bent space. Rugged and plain, built to be flown again within the hour.',
+    role: 'The craft that brings people up from the freezing coast to the terminal. You escort convoys of them through storms and raider passes.' },
+  { m: 'interceptor', name: 'Interceptor', tag: 'YOUR FIGHTER · SHORT-RANGE INTERCEPTOR',
+    desc: "A small, fast single-seat craft launched from the Windward's hangar, almost all engine and gun behind a thin armoured nose. It is what you fly when the carrier cannot be where the fight is.",
+    role: 'Your own hands on the controls in a battle. When raiders close on the yard or a convoy, you launch ahead of the Windward and break up what you can.' },
+  { m: 'raider', name: 'Apex raider', tag: 'THE ENEMY · APEX RAIDER',
+    desc: 'Lean, scarred and lopsided, cobbled from salvage and bad intent. It does not carry people; it takes from those who do. Weathered armour, exposed guns, a hull that has already seen too much war.',
+    role: 'The ships of the Apex War, striking at the lifts and the yard through 2095 to 2097. Every one driven off is a convoy that reaches orbit.' },
+];
+
+/** The fleet page shell. The selector and live viewer are wired in main.js (fleetScreen). */
+export function fleetHtml() {
+  const first = FLEET[0];
+  const chips = FLEET.map((f, i) =>
+    `<button class="fleet-chip${i === 0 ? ' on' : ''}" data-i="${i}" data-m="${f.m}">${esc(f.name)}</button>`).join('');
+  const caps = FLEET.map((f, i) =>
+    `<div class="fleet-entry${i === 0 ? ' on' : ''}" data-i="${i}">
+      <div class="eyebrow">${esc(f.tag)}</div>
+      <div class="fleet-name">${esc(f.name)}</div>
+      <p>${esc(f.desc)}</p>
+      <div class="eyebrow">WHY IT MATTERS</div>
+      <p>${esc(f.role)}</p>
+    </div>`).join('');
+  return `<div class="eyebrow">THE FLEET</div><h2>Ships of the Noah Protocol</h2>
+    <p class="lead">Every craft that flies in the evacuation, turned in the light by the game's own engine. Pick a ship to see it.</p>
+    <div class="fleet-view"><iframe id="fleet-frame" title="A rotating view of the selected ship" src="models.html?m=${first.m}&spin=1&zoom=1.05&yaw=0.7&pitch=0.26"></iframe></div>
+    <div class="fleet-pick">${chips}</div>
+    <div class="fleet-cap">${caps}</div>
+    <p class="small">Every ship here is drawn live by the game, not a saved picture. All designs are original fan art made for this game in the spirit of the setting, not Ex Uno artwork. This game is unofficial and fan-made, not endorsed by Ex Uno's creators; Ex Uno, its names and its story belong to Jon Hill, and every ship, person, place and number here is a placeholder, not canon.</p>`;
+}

@@ -11,7 +11,8 @@ const GAME = join(ROOT, 'game');
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
-for (const name of ['index.html', 'css', 'js', 'lib']) cpSync(join(GAME, name), join(OUT, name), { recursive: true });
+// models.html is the single-ship viewer the fleet codex embeds; it carries its own noindex tag.
+for (const name of ['index.html', 'models.html', 'css', 'js', 'lib']) cpSync(join(GAME, name), join(OUT, name), { recursive: true });
 writeFileSync(join(OUT, 'robots.txt'), 'User-agent: *\nDisallow: /\n');
 writeFileSync(join(OUT, '.nojekyll'), '');
 

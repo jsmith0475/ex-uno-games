@@ -7,7 +7,7 @@ import { Hud } from './ui/hud.js';
 import { Sound } from './ui/audio.js';
 import { Mission } from './sim/mission.js';
 import { MISSIONS, ACTS, newCampaign, storyFor, record, nextMission, introOf, daysLeft, load, save, kept, keep, recall, dropKept, KEPT_MAX } from './story/campaign.js';
-import { historyHtml, scienceHtml, aboutHtml, liveNumbers, liveHtml } from './ui/pages.js';
+import { historyHtml, scienceHtml, aboutHtml, fleetHtml, FLEET, liveNumbers, liveHtml } from './ui/pages.js';
 import { drawMap } from './ui/map.js';
 import { iceLat, lightsAt } from './story/freeze.js';
 import { CAST } from './story/cast.js';
@@ -62,6 +62,7 @@ const MENU_IC = {
   compass: '<circle cx="12" cy="12" r="8"/><polygon points="15.5 8.5 11 11 8.5 15.5 13 13" fill="currentColor" stroke="none"/>',
   info: '<circle cx="12" cy="12" r="8"/><path d="M12 16v-4"/><path d="M12 8.5h.01"/>',
   keys: '<rect x="3" y="7" width="18" height="10" rx="1.5"/><path d="M7 11h.01M11 11h.01M15 11h.01M8 14.5h8"/>',
+  ship: '<path d="M4 13h16l-2 5a2 2 0 0 1-1.8 1.2H7.8A2 2 0 0 1 6 18z"/><path d="M12 13V5M8 8h8M12 3v2"/>',
 };
 const mIcon = k => `<svg class="mr-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${MENU_IC[k]}</svg>`;
 const mRow = (id, icon, label, desc, cls = '') => `<button class="menu-row ${cls}" id="${id}">${mIcon(icon)}<span class="mr-label">${label}</span><span class="mr-desc">${desc}</span></button>`;
@@ -86,6 +87,7 @@ function titleScreen() {
     <div class="mgroup"><div class="glabel">LEARN AND TOUR</div>
       ${mRow('s-history', 'globe', 'THE STORY SO FAR', 'how the world ends')}
       ${mRow('s-science', 'flask', 'THE SCIENCE', 'the maths that moves the ships')}
+      ${mRow('s-fleet', 'ship', 'THE FLEET', 'the ships, and why they matter')}
       ${mRow('s-demo', 'compass', 'WATCH A DEMO', 'a mission, flown by itself')}
     </div>
     <div class="mgroup"><div class="glabel">MORE</div>
@@ -99,6 +101,7 @@ function titleScreen() {
   $('#s-demo').onclick = () => { sound.start(); sound.click(); demo(); };
   $('#s-history').onclick = () => { sound.start(); sound.click(); readScreen(historyHtml(ACTS), titleScreen); };
   $('#s-science').onclick = () => { sound.start(); sound.click(); readScreen(scienceHtml(), titleScreen); };
+  $('#s-fleet').onclick = () => { sound.start(); sound.click(); fleetScreen(titleScreen); };
   $('#s-about').onclick = () => { sound.start(); sound.click(); readScreen(aboutHtml(), titleScreen); };
   $('#s-keys').onclick = () => { sound.start(); sound.click(); keysScreen(titleScreen); };
 }
@@ -109,6 +112,19 @@ function readScreen(html, back) {
   show('', `<div class="card wide">${html}<div class="btns"><button class="go" id="s-back">BACK</button></div></div>`);
   liveAt = 0;
   $('#s-back').onclick = () => { sound.click(); back(); };
+}
+
+/** The fleet codex: a live viewer plus a selector that swaps which ship it turns. */
+function fleetScreen(back) {
+  readScreen(fleetHtml(), back);
+  const frame = $('#fleet-frame'), chips = [...screenEl.querySelectorAll('.fleet-chip')], caps = [...screenEl.querySelectorAll('.fleet-entry')];
+  const pick = i => {
+    const f = FLEET[i]; if (!f) return;
+    chips.forEach(c => c.classList.toggle('on', +c.dataset.i === i));
+    caps.forEach(c => c.classList.toggle('on', +c.dataset.i === i));
+    if (frame) frame.src = `models.html?m=${f.m}&spin=1&zoom=1.05&yaw=0.7&pitch=0.26`;
+  };
+  chips.forEach(c => { c.onclick = () => { sound.click(); pick(+c.dataset.i); }; });
 }
 
 /** Demo mode: the crew flies a few missions from a throwaway story, one after another. Nothing is saved. */

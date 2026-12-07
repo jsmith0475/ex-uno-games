@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Mission } from '../../js/sim/mission.js';
 import { MISSIONS, ACTS, newCampaign, load, save, kept, keep, recall, dropKept, KEPT_KEY, KEPT_MAX } from '../../js/story/campaign.js';
-import { historyHtml, scienceHtml, liveNumbers, liveHtml } from '../../js/ui/pages.js';
+import { historyHtml, scienceHtml, liveNumbers, liveHtml, fleetHtml, FLEET } from '../../js/ui/pages.js';
 import { circularSpeed } from '../../js/physics/orbit.js';
 import { GM_EARTH } from '../../js/physics/earth.js';
 
@@ -38,6 +38,19 @@ test('the reading pages name every act and say what is invented', () => {
   assert.match(h, /Jon Hill/); assert.match(h, /placeholders/i);
   assert.match(sc, /id="live"/); assert.match(sc, /Yoshida/); assert.match(sc, /WHAT IS FICTION/);
   assert.ok(!/<script|<img|https?:/i.test(h + sc), 'no scripts, pictures or outside links');
+});
+
+test('the fleet codex shows every ship, each tied to the story, from a real builder', () => {
+  const h = fleetHtml();
+  assert.ok(FLEET.length >= 6, 'the fleet has a full roster');
+  for (const f of FLEET) {
+    assert.match(f.m, /^[a-z]+$/, `${f.m} is a plain builder key`);   // the engine renders this kind; the e2e proves it loads
+    assert.ok(h.includes(f.name), `the page names ${f.name}`);
+    assert.ok(f.desc.length > 40 && f.role.length > 40, `${f.name} has a description and a story role`);
+  }
+  assert.match(h, /models\.html\?m=/);          // the live viewer, drawn from the engine
+  assert.match(h, /Jon Hill/); assert.match(h, /placeholder/i);
+  assert.ok(!/<script|<img|https?:/i.test(h), 'no scripts, pictures or outside links');
 });
 
 test('the live numbers on the science page agree with the physics', () => {

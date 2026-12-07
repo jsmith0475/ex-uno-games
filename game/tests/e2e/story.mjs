@@ -155,6 +155,13 @@ check(/minutes/.test(live1) && /km away today/.test(live1), 'the science page sh
 check(live1 !== live2, 'and they change as the ship moves');
 await page.click('#s-back'); await page.click('#s-history');
 check((await page.textContent('.card')).includes('Human Remnant') && (await page.textContent('.card')).includes('Jon Hill'), 'the back history page opens and says whose story it is');
+await page.click('#s-back'); await page.click('#s-fleet');
+await page.waitForSelector('#fleet-frame');
+check(/RSN Windward/.test(await page.textContent('.card')) && /WHY IT MATTERS/i.test(await page.textContent('.card')), 'the fleet codex opens with a ship and its story role');
+const src0 = await page.getAttribute('#fleet-frame', 'src');
+await page.click('.fleet-chip[data-m="raider"]');
+const src1 = await page.getAttribute('#fleet-frame', 'src');
+check(/m=carrier/.test(src0) && /m=raider/.test(src1), 'picking a ship turns that ship in the live viewer');
 await page.click('#s-back'); await page.click('#s-log');
 const entries = await page.locator('.entry').count();
 check(entries > 0, "the ship's log lists the missions flown (" + entries + ')');
