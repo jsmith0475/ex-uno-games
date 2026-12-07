@@ -1,4 +1,4 @@
-// The Noah Protocol: start-up, screens, keys and the frame loop.
+// Ex Uno: The Noah Protocol — start-up, screens, keys and the frame loop.
 // Address options (for showing and checking the game): ?auto=1 the crew flies everything; ?q=low a lighter picture;
 // ?demo=1 start in demo mode (?demo=0 never start it from an idle title);
 // ?start=flight skip the title and briefing (with &m=<mission id>, and &flags=name:value,... for what was decided before); ?warp=N start with the clock running faster; ?seed=N.
@@ -30,7 +30,7 @@ const keys = new Set(), mouse = { x: 0, y: 0, down: false, drag: null, inside: f
 
 function fatal(e) {
   screenEl.className = 'screen show';
-  screenEl.innerHTML = `<div class="card"><div class="eyebrow">THE NOAH PROTOCOL</div><h2>Could not start</h2><p>This game needs a browser with 3D graphics (WebGL 2) switched on. Try a current Chrome, Edge, Firefox or Safari on a computer.</p><p class="small">${String(e && e.message || e)}</p></div>`;
+  screenEl.innerHTML = `<div class="card"><div class="eyebrow">EX UNO: THE NOAH PROTOCOL</div><h2>Could not start</h2><p>This game needs a browser with 3D graphics (WebGL 2) switched on. Try a current Chrome, Edge, Firefox or Safari on a computer.</p><p class="small">${String(e && e.message || e)}</p></div>`;
 }
 
 // ------------------------------------------------------------------------------------------ screens
@@ -71,8 +71,9 @@ function titleScreen() {
   const saved = load(localStorage);
   backdrop((saved && nextMission(saved)) || MISSIONS[0]);
   show('title', `<div class="card menu">
-    <div class="eyebrow">AN EX UNO UNIVERSE FAN GAME · AN INTERACTIVE STORY</div>
+    <div class="series">EX UNO</div>
     <h1>The Noah Protocol</h1>
+    <div class="eyebrow tagline">AN INTERACTIVE STORY · AN UNOFFICIAL FAN GAME</div>
     <p class="lead">2089. A dark world is falling toward the Moon. You have eight years, one ship, and seats for far too few.</p>
     ${saved ? `<p class="grade">${saved.ship.toUpperCase()} · ${saved.log.length} OF ${MISSIONS.length} MISSIONS · ${saved.saved.toLocaleString('en-US')} PEOPLE BROUGHT ABOARD</p>` : ''}
     <div class="mgroup"><div class="glabel">PLAY</div>
@@ -171,7 +172,7 @@ function deck() {
       <div class="stats n3">${e.tally.map(([k, v]) => `<div><b>${esc(v)}</b><span>${esc(k.toUpperCase())}</span></div>`).join('')}</div>
       <div class="epilogue">${e.paras.map(t => `<p>${esc(t)}</p>`).join('')}</div>
       <div class="eyebrow" style="margin-top:16px">THE END</div>
-      <p class="small">The Noah Protocol is an unofficial fan game set in the Ex Uno universe, which was created by and belongs to Jon Hill. Every ship, person, place and number in this story was invented for the game. Any mission can be flown again from the list, and a new story will remember different things.</p>
+      <p class="small">Ex Uno: The Noah Protocol is an unofficial fan game set in the Ex Uno universe, which was created by and belongs to Jon Hill. Every ship, person, place and number in this story was invented for the game. Any mission can be flown again from the list, and a new story will remember different things.</p>
       <div class="btns"><button class="go" id="s-list">MISSIONS</button><button id="s-dlog">SHIP'S LOG</button><button id="s-crew">CREW</button><button id="s-title">TITLE</button></div>`; })()}
   </div>`);
   if (next) $('#s-orders').onclick = () => { sound.click(); briefing(next); };
@@ -329,7 +330,7 @@ function begin(scn = sc) {
   setSky(scn);
   view.reset(); view.mode = 'chase'; mapMode = false;
   hud.commQueue.length = 0; hud.commUntil = 0;
-  $('#mtitle').textContent = 'THE NOAH PROTOCOL · ' + scn.title.toUpperCase();
+  $('#mtitle').textContent = 'EX UNO: THE NOAH PROTOCOL · ' + scn.title.toUpperCase();
   flightEl.hidden = false; state = 'flight'; warp = Math.max(1, opt.warp); acc = 0; last = performance.now();
   if (opt.auto || watch) mission.carrier.ctl.helm = mission.carrier.ctl.helmWanted = true;
   hud.banner(scn.title, 4);

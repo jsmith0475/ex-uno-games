@@ -152,6 +152,9 @@ button:hover { border-color: var(--teal); background: rgba(53, 245, 208, .12); }
 
 /* grouped title menu: play / learn and tour / more */
 .title .card.menu { width: min(560px, 92vw); margin-bottom: 4vh; }
+.series { font-family: var(--mono); font-size: clamp(13px, 1.9vw, 19px); letter-spacing: .42em; font-weight: 700; color: var(--teal); margin: 0 0 -2px 2px; }
+.card.menu h1 { margin-top: 2px; }
+.eyebrow.tagline { margin-top: 8px; opacity: .85; }
 .card.menu .lead { font-size: 17px; margin: 8px 0 2px; max-width: 46ch; }
 .card.menu .grade { margin: 8px 0 0; }
 .mgroup { margin-top: 20px; }
