@@ -9,13 +9,13 @@ let _m = null;
 function mats() {
   if (_m) return _m;
   _m = {
-    hull: hullMaterial({ base: '#6d737a', vary: 0.05, seam: '#2c3036', lights: '#cfefff', lightChance: 0.1, grime: 1, seed: 11 }),
-    armor: hullMaterial({ base: '#a4a9ae', vary: 0.04, seam: '#3a3f45', lights: null, lightChance: 0, grime: 0.6, seed: 5, rough: 0.42 }),
-    dark: hullMaterial({ base: '#30353b', vary: 0.05, seam: '#15171a', lights: '#9fe', lightChance: 0.05, grime: 1, seed: 23, rough: 0.6 }),
+    hull: hullMaterial({ base: '#6d737a', vary: 0.06, seam: '#2c3036', lights: '#cfefff', lightChance: 0.1, grime: 1.2, wear: 1.1, seed: 11 }),
+    armor: hullMaterial({ base: '#a4a9ae', vary: 0.05, seam: '#3a3f45', lights: null, lightChance: 0, grime: 0.9, wear: 1, seed: 5, rough: 0.42 }),
+    dark: hullMaterial({ base: '#30353b', vary: 0.05, seam: '#15171a', lights: '#9fe', lightChance: 0.05, grime: 1.1, wear: 1, seed: 23, rough: 0.6 }),
     deck: plainMaterial(0x24313a, { rough: 0.8, metal: 0.3 }),
     rust: hullMaterial({ base: '#5e3a2a', vary: 0.08, seam: '#1e0f08', lights: '#ffb060', lightChance: 0.07, grime: 1.6, seed: 31, rust: true, rough: 0.82, metal: 0.4, bump: 2 }),
     rust2: hullMaterial({ base: '#463a34', vary: 0.07, seam: '#150d08', lights: null, lightChance: 0, grime: 1.8, seed: 37, rust: true, rough: 0.85, metal: 0.45, bump: 2 }),
-    station: hullMaterial({ base: '#a59b8a', vary: 0.08, seam: '#3a342b', lights: '#ffd9a0', lightChance: 0.16, grime: 0.8, seed: 41 }),
+    station: hullMaterial({ base: '#a59b8a', vary: 0.09, seam: '#3a342b', lights: '#ffd9a0', lightChance: 0.16, grime: 1, wear: 0.85, seed: 41 }),
     glass: new THREE.MeshStandardMaterial({ color: 0x0a1418, metalness: 0.9, roughness: 0.08 }),
     panel: new THREE.MeshStandardMaterial({ color: 0x0c1830, metalness: 0.8, roughness: 0.3, emissive: 0x06224a, emissiveIntensity: 0.6, flatShading: true }),
     teal: glowMaterial(TEAL, 1.7), tealSoft: glowMaterial(TEAL, 0.5), blue: glowMaterial(BLUE, 2.0), warm: glowMaterial(WARM, 1.5),
@@ -244,7 +244,8 @@ export function buildStation() {
   b.tube(M.dark, 50, 50, 8, 0, 0, 0, 24, 0);
   b.add(M.station, new THREE.SphereGeometry(45, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0, 22, 0, 0, 0, 0, 1, 0.55, 1);
   b.tube(M.station, 44, 30, 30, 0, -37, 0, 20, 0);
-  b.tube(M.dark, 10, 12, 330, 0, -215, 0, 12, 0);
+  b.tube(M.dark, 16, 18, 330, 0, -215, 0, 12, 0);     // the spindle, thick enough to read as a spine, not a wire
+  for (const cy of [-120, -200, -280]) b.tube(M.station, 21, 21, 7, 0, cy, 0, 16, 0);  // collar rings so it reads structural at distance
   b.tube(M.station, 20, 20, 24, 0, -322, 0, 16, 0);
   b.tube(M.warm, 20.3, 20.3, 3, 0, -322, 0, 24, 0);
   b.tube(M.dark, 6, 2, 40, 0, -400, 0, 8, 0);
@@ -258,10 +259,17 @@ export function buildStation() {
   }
   b.tube(M.dark, 6, 9, 130, 0, 100, 0, 10, 0);
   b.box(M.red, 3, 3, 3, 0, 167, 0);
-  b.box(M.dark, 400, 4, 4, 0, 96, 0);          // one spar straight through the mast carries both solar wings, so they read as attached
+  // solar wings on a visible braced truss, brought in close to the mast so they never read as floating
+  b.box(M.station, 290, 7, 7, 0, 96, 0);                                   // main spar straight through the mast
+  b.box(M.station, 290, 4, 4, 0, 96, 20); b.box(M.station, 290, 4, 4, 0, 96, -20);  // two rails fore and aft of it
+  for (let x = -132; x <= 132; x += 24) b.box(M.dark, 5, 5, 46, x, 96, 0); // cross-ties along the truss, so it reads solid
   for (const s of [-1, 1]) {
-    b.box(M.panel, 120, 1, 46, s * 150, 96, 34); b.box(M.panel, 120, 1, 46, s * 150, 96, -34);
-    b.box(M.dark, 2, 2, 120, s * 150, 96, 0);
+    b.box(M.station, 60, 6, 6, s * 40, 93, 0, 0, 0, 0.14 * s);             // a diagonal brace from the mast out to the wing
+    for (const z of [34, -34]) {
+      b.box(M.panel, 116, 1, 42, s * 118, 96, z);                          // the panel
+      b.box(M.station, 120, 3, 3, s * 118, 96, z + 21); b.box(M.station, 120, 3, 3, s * 118, 96, z - 21); // its frame rails
+    }
+    b.box(M.station, 5, 5, 118, s * 118, 96, 0);                           // spine tying the two panels of the wing together
   }
   const still = b.build('core');
   const hubBand = new THREE.Mesh(new THREE.CylinderGeometry(46.4, 46.4, 26, 64, 1, true), band); still.add(hubBand);
