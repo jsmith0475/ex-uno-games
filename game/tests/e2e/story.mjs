@@ -182,7 +182,9 @@ await page.click('.recall'); await page.click('.recall'); await page.waitForSele
 check(await page.evaluate(() => { const c = JSON.parse(localStorage.getItem('exuno-noah.campaign.v1')); return [c.at, c.log.length, c.saved].join(); }) === was, 'and recalled as the story in progress');
 const before = await page.evaluate(() => localStorage.getItem('exuno-noah.campaign.v1'));
 await page.click('#s-title'); await page.click('#s-missions'); check(await page.locator('.mrow').count() === 25, 'missions can be opened from the title');
-await page.click('#s-back'); await page.click('#s-demo');
+await page.keyboard.press('Escape'); await page.waitForSelector('#s-demo');
+check(await page.isVisible('#s-fleet') && await page.locator('.mrow').count() === 0, 'Escape returns to the main menu from a sub-screen');
+await page.click('#s-demo');
 await page.waitForFunction(() => window.__np.state === 'flight'); await page.waitForTimeout(2500);
 check(await page.isVisible('#demo') && await page.evaluate(() => window.__np.mission.time > 1), 'demo mode flies a mission by itself');
 await page.screenshot({ path: join(OUT, 'demo.png') });
