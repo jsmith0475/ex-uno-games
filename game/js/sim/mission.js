@@ -372,7 +372,7 @@ export class Mission {
     if (tgt && this.phase !== 'return') {
       const rel = sub(tgt.pos, f.pos), range = len(rel);
       if (range > 2600) { want = add(tgt.vel, closingVelocity(rel, vmax, acc, 700)); const need = sub(want, f.vel); face = len(need) > 30 ? need : rel; }
-      else { const aim = sub(leadPoint(f, tgt, S.gun.speed), f.pos); want = add(tgt.vel, closingVelocity(rel, 240, 30, 420)); face = aim;
+      else { const aim = sub(leadPoint(f, tgt, S.gun.speed), f.pos); want = add(tgt.vel, closingVelocity(rel, 240, 30, 260)); face = aim;
         fire = range < 1600 && noseError(f, aim) < 0.004 + 0.3 * tgt.spec.radius / range; }
     } else if (g && g.shoot && S.gun) {
       const rel = sub(g.shoot.pos, f.pos), range = len(rel), aim = sub(leadPoint(f, g.shoot, S.gun.speed), f.pos);
@@ -462,17 +462,20 @@ export class Mission {
     const pl = this.fighter && this.fighter.alive && !this.fighter.kinematic ? this.fighter : null;
     let target = (r.preyId && prey.find(e => e.id === r.preyId)) || nearest(r, prey) || pl || this.carrier;
     r.preyId = target.id;
-    if (pl && target !== pl && r.state !== 'duel' && r.state !== 'approach' && t - r.lastHit < 0.3 && dist(pl.pos, r.pos) < 1600 && this.rng() < 0.03) { r.state = 'duel'; r.stateT = 0; }
-    if (r.state === 'duel' && (!pl || r.stateT > 7)) { r.state = 'attack'; r.stateT = 0; }
+    if (pl && target !== pl && r.state !== 'duel' && r.state !== 'approach') {
+      const dpl = dist(pl.pos, r.pos);  // peel off to make a close firing pass at the player, so the captain sees the enemy up close
+      if ((t - r.lastHit < 1.2 && dpl < 3000 && this.rng() < 0.1) || (dpl < 2000 && this.rng() < 0.025)) { r.state = 'duel'; r.stateT = 0; }
+    }
+    if (r.state === 'duel' && (!pl || r.stateT > 9)) { r.state = 'attack'; r.stateT = 0; }
     if (r.state === 'duel') target = pl;
     let want, face, fire = false;
-    const rel = sub(target.pos, r.pos), range = len(rel), big = target.spec.radius > 100, reach = big ? target.spec.radius + 900 : 0;
+    const rel = sub(target.pos, r.pos), range = len(rel), big = target.spec.radius > 100, reach = big ? target.spec.radius + 230 : 0;
     if (r.state === 'approach') {
       want = add(target.vel, closingVelocity(rel, 520, 18, 1200 + reach)); face = rel;
       if (range < 1500 + reach) { r.state = 'attack'; r.stateT = 0; if (!this.flags.hail) { this.flags.hail = true; if (this.sc.onHail) this.sc.onHail(this, r); } }
     } else if (r.state === 'attack' || r.state === 'duel') {
       const aim = sub(leadPoint(r, target, S.gun.speed), r.pos);
-      want = add(target.vel, r.state === 'duel' ? closingVelocity(rel, 150, 14, 500) : scale(norm(rel), big ? 40 : 105)); face = aim;
+      want = add(target.vel, r.state === 'duel' ? closingVelocity(rel, 190, 14, 150) : scale(norm(rel), big ? 95 : 115)); face = aim;
       fire = range < 1500 + reach && noseError(r, aim) < 0.06;
       if (r.state === 'attack' && (range < 330 + reach * 0.6 || r.stateT > 16)) {
         r.state = 'break'; r.stateT = 0;

@@ -85,6 +85,39 @@ export function platingTextures(o) {
   }
   // fine scratches in the finish
   for (let i = 0; i < 500; i++) { q.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '60,60,60'},0.12)`; q.fillRect(r() * S, r() * S, 4 + r() * 40, 0.5); }
+  // battle wear: this is an end-of-Earth war with scarce resources, so hulls are scorched, pocked and streaked
+  const wear = o.wear ?? Math.min(1.2, (o.grime ?? 0.5) * 0.85);
+  if (wear > 0) {
+    // long dark drip streaks, heavier and longer than the grime pass
+    for (let i = 0; i < 70 * wear; i++) {
+      const x = r() * S, y = r() * S, l = 40 + r() * 170, w = 1 + r() * 2.6, gr = c.createLinearGradient(x, y, x, y + l);
+      gr.addColorStop(0, `rgba(${o.rust ? '28,13,6' : '6,8,10'},${0.1 + r() * 0.15})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = gr; c.fillRect(x, y, w, l);
+    }
+    // scorch blotches: charred, matte, uneven
+    for (let i = 0; i < 16 * wear; i++) {
+      const x = r() * S, y = r() * S, rad = 12 + r() * 56, gr = c.createRadialGradient(x, y, 0, x, y, rad);
+      gr.addColorStop(0, `rgba(8,6,6,${0.45 + r() * 0.35})`); gr.addColorStop(0.55, `rgba(26,17,12,${0.28 + r() * 0.2})`); gr.addColorStop(1, 'rgba(22,15,11,0)');
+      c.fillStyle = gr; c.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+      const qr = q.createRadialGradient(x, y, 0, x, y, rad); qr.addColorStop(0, 'rgba(235,235,235,0.5)'); qr.addColorStop(1, 'rgba(235,235,235,0)');
+      q.fillStyle = qr; q.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    }
+    // blast pocks and micrometeor pits: a dark pit with a bright scraped rim
+    for (let i = 0; i < 60 * wear; i++) {
+      const x = r() * S, y = r() * S, rad = 1.2 + r() * 3.6;
+      c.fillStyle = `rgba(0,0,0,${0.4 + r() * 0.3})`; c.beginPath(); c.arc(x, y, rad, 0, 7); c.fill();
+      c.fillStyle = 'rgba(208,212,218,0.22)'; c.beginPath(); c.arc(x - rad * 0.3, y - rad * 0.3, rad * 0.5, 0, 7); c.fill();
+      b.fillStyle = '#585858'; b.beginPath(); b.arc(x, y, rad, 0, 7); b.fill();
+    }
+    // torn paint: bare-metal gouges, lighter than the base, with a dark lower edge
+    for (let i = 0; i < 40 * wear; i++) {
+      const x = r() * S, y = r() * S, w = 3 + r() * 16, h = 1 + r() * 3, a = (r() - 0.5) * 1.4;
+      c.save(); c.translate(x, y); c.rotate(a);
+      c.fillStyle = 'rgba(152,158,164,0.45)'; c.fillRect(-w / 2, -h / 2, w, h);
+      c.fillStyle = 'rgba(0,0,0,0.28)'; c.fillRect(-w / 2, h / 2 - 0.6, w, 0.6);
+      c.restore();
+    }
+  }
   return { map: tex(col), bumpMap: tex(bump, true, false), roughnessMap: tex(rough, true, false), emissiveMap: o.lights ? tex(glow) : null };
 }
 
