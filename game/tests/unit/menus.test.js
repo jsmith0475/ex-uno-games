@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { Mission } from '../../js/sim/mission.js';
 import { MISSIONS, ACTS, newCampaign, load, save, kept, keep, recall, dropKept, KEPT_KEY, KEPT_MAX } from '../../js/story/campaign.js';
 import { historyHtml, scienceHtml, liveNumbers, liveHtml, fleetHtml, FLEET } from '../../js/ui/pages.js';
+import { INTROS, introFor } from '../../js/story/intros.js';
 import { circularSpeed } from '../../js/physics/orbit.js';
 import { GM_EARTH } from '../../js/physics/earth.js';
 
@@ -51,6 +52,24 @@ test('the fleet codex shows every ship, each tied to the story, from a real buil
   assert.match(h, /models\.html\?m=/);          // the live viewer, drawn from the engine
   assert.match(h, /Jon Hill/); assert.match(h, /placeholder/i);
   assert.ok(!/<script|<img|https?:/i.test(h), 'no scripts, pictures or outside links');
+});
+
+test('each act opens with an intro keyed to that act\'s first mission, with a fallback line', () => {
+  // the first mission of each act, in order
+  const firsts = [1, 2, 3, 4].map(a => MISSIONS.find(m => m.act === a));
+  assert.equal(INTROS.length, 4);
+  for (const m of firsts) {
+    const info = introFor(m.id);
+    assert.ok(info, `${m.id} (first of act ${m.act}) has an intro`);
+    assert.equal(info.act, m.act);
+    assert.match(info.key, /^[a-z0-9-]+$/);              // the bundled clip media/intros/<key>.mp4
+    assert.ok(info.line.length > 60, 'a narration line to fall back on if the clip is missing');
+    assert.ok(info.flag, 'a flag so the intro plays once per campaign');
+  }
+  // a mid-act mission has no intro
+  assert.equal(introFor('a2-ice-from-the-moon'), null);
+  // every intro points at a real mission
+  for (const i of INTROS) assert.ok(MISSIONS.some(m => m.id === i.id), `${i.id} is a real mission`);
 });
 
 test('the live numbers on the science page agree with the physics', () => {

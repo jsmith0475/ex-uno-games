@@ -194,3 +194,22 @@ button:hover { border-color: var(--teal); background: rgba(53, 245, 208, .12); }
 .fleet-entry.on { display: block; }
 .fleet-entry .eyebrow { margin-top: 12px; display: block; }
 .fleet-name { font-weight: 300; font-size: 23px; letter-spacing: .14em; color: #fff; text-transform: uppercase; margin: 4px 0 2px; }
+
+/* Act-intro cinematics: a full-bleed stage with the clip (or a title card), a caption bar and a skip. */
+.screen.intro { background: #02080a; padding: 0; }
+.intro-wrap { position: fixed; inset: 0; display: flex; flex-direction: column; }
+.intro-stage { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; background: #02080a; }
+.intro-vid { width: 100%; height: 100%; object-fit: contain; display: block; background: #02080a; }
+.intro-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 6vh 8vw; gap: 4px; }
+.intro-fallback[hidden] { display: none; }
+.intro-text .eyebrow { font-family: var(--mono); }
+.intro-text h2 { font-weight: 200; font-size: clamp(28px, 5vw, 56px); letter-spacing: .16em; color: #fff; text-transform: uppercase; margin: 6px 0 10px; }
+.intro-text p { max-width: 54ch; line-height: 1.6; font-size: clamp(15px, 2vw, 19px); color: var(--ink); }
+.intro-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 20px; background: rgba(2, 10, 12, .9); border-top: 1px solid var(--teal-dim); }
+.intro-cap { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.intro-cap .eyebrow { font-family: var(--mono); }
+.intro-disc { font-size: 11px; letter-spacing: .03em; color: var(--ink); opacity: .55; }
+.intro-bar .go { white-space: nowrap; }
+.intro-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--teal-dim); }
+.intro-row:last-of-type { border-bottom: 0; }
+.intro-watch { white-space: nowrap; }

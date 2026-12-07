@@ -45,7 +45,8 @@ const state = want => page.waitForFunction(`window.__np && __np.state === "${wan
 const skipTo = async (test, max = 40) => { for (let i = 0; i < max; i++) { if (await np(test)) return true; await np('__np.skip(15)'); await page.waitForTimeout(150); } return false; };
 
 // --- title, the story so far, the command deck, orders
-await page.goto(base + '?q=low');
+// introvid=0 shows the act intro as its title-card fallback, so the flow is tested without loading video.
+await page.goto(base + '?q=low&introvid=0');
 await page.waitForSelector('#s-new', { timeout: 60000 });
 check(/NOAH PROTOCOL/i.test(await page.textContent('#screen')), 'title screen names the game');
 check(/unofficial/i.test(await page.textContent('body')), 'the page says it is unofficial');
@@ -60,7 +61,11 @@ check(/COMMAND DECK/.test(deck1) && /DAYS TO DEPARTURE/.test(deck1) && /Okafor/.
 await page.waitForTimeout(800); await shot('2-deck');
 await page.click('#s-crew'); check(/Lindqvist/.test(await page.textContent('#screen')), 'crew screen lists the crew'); await page.click('#s-back');
 await page.click('#s-list'); check(/THE FREEZE/i.test(await page.textContent('#screen')), 'mission list shows the acts'); await page.click('#s-back');
-await page.click('#s-orders'); await page.waitForSelector('#s-go');
+await page.click('#s-orders');
+// the Act 1 intro cinematic plays before the first mission, then hands off to the orders screen
+await page.waitForSelector('#intro-skip');
+check(/not Ex Uno canon/i.test(await page.textContent('.intro-bar')) && /Interloper/.test(await page.textContent('.intro-stage')), 'the act intro plays before the first mission, labelled fan-made');
+await page.click('#intro-skip'); await page.waitForSelector('#s-go');
 check(/ORDERS/.test(await page.textContent('#screen')), 'orders screen opens'); await shot('3-orders');
 await page.click('#s-go'); await state('flight');
 check(await np('__np.mission.player.kind') === 'carrier', 'the mission starts on the bridge of the carrier');
@@ -148,7 +153,7 @@ await page.click('#s-list'); await page.waitForSelector('.mrow');
 check((await page.$$('.mrow')).length === 25 && /DEPARTURE/.test(await page.textContent('#screen')), 'all 25 missions are listed, with the day of departure');
 
 // the title menus: reading pages, the ship's log with a kept story, and demo mode
-await page.goto(base + '?q=low'); await page.waitForSelector('#s-demo');
+await page.goto(base + '?q=low&introvid=0'); await page.waitForSelector('#s-demo');
 await page.click('#s-science'); await page.waitForSelector('#live div');
 const live1 = await page.textContent('#live'); await page.waitForTimeout(2500); const live2 = await page.textContent('#live');
 check(/minutes/.test(live1) && /km away today/.test(live1), 'the science page shows live numbers from the flight code');
@@ -162,6 +167,11 @@ const src0 = await page.getAttribute('#fleet-frame', 'src');
 await page.click('.fleet-chip[data-m="raider"]');
 const src1 = await page.getAttribute('#fleet-frame', 'src');
 check(/m=carrier/.test(src0) && /m=raider/.test(src1), 'picking a ship turns that ship in the live viewer');
+await page.click('#s-back'); await page.click('#s-intros');
+check((await page.locator('.intro-row').count()) === 4 && /Interloper/.test(await page.textContent('.card')), 'the cinematics menu lists all four act intros');
+await page.click('.intro-watch[data-id="a3-first-lift"]'); await page.waitForSelector('#intro-skip');
+check(/not Ex Uno canon/i.test(await page.textContent('.intro-bar')) && /The Lifts/.test(await page.textContent('.intro-stage')), 'an act intro can be re-watched from the menu, with the fan-made label');
+await page.click('#intro-skip'); await page.waitForSelector('.intro-row');
 await page.click('#s-back'); await page.click('#s-log');
 const entries = await page.locator('.entry').count();
 check(entries > 0, "the ship's log lists the missions flown (" + entries + ')');

@@ -8,6 +8,7 @@ import { Sound } from './ui/audio.js';
 import { Mission } from './sim/mission.js';
 import { MISSIONS, ACTS, newCampaign, storyFor, record, nextMission, introOf, daysLeft, load, save, kept, keep, recall, dropKept, KEPT_MAX } from './story/campaign.js';
 import { historyHtml, scienceHtml, aboutHtml, fleetHtml, FLEET, liveNumbers, liveHtml } from './ui/pages.js';
+import { INTROS, introFor } from './story/intros.js';
 import { drawMap } from './ui/map.js';
 import { iceLat, lightsAt } from './story/freeze.js';
 import { CAST } from './story/cast.js';
@@ -16,7 +17,7 @@ import { DT } from './sim/world.js';
 import { qRot, norm } from './physics/vec.js';
 
 const Q = new URLSearchParams(location.search);
-const opt = { pick: Number(Q.get('pick')) || 0, mission: Q.get('m'), auto: Q.get('auto') === '1', quality: Q.get('q') === 'low' ? 'low' : 'high', start: Q.get('start'), warp: Number(Q.get('warp')) || 1, seed: Number(Q.get('seed')) || 7 };
+const opt = { pick: Number(Q.get('pick')) || 0, mission: Q.get('m'), auto: Q.get('auto') === '1', quality: Q.get('q') === 'low' ? 'low' : 'high', start: Q.get('start'), warp: Number(Q.get('warp')) || 1, seed: Number(Q.get('seed')) || 7, introVideo: Q.get('introvid') !== '0' };
 const $ = s => document.querySelector(s);
 const gl = $('#gl'), flightEl = $('#flight'), screenEl = $('#screen');
 
@@ -63,6 +64,7 @@ const MENU_IC = {
   info: '<circle cx="12" cy="12" r="8"/><path d="M12 16v-4"/><path d="M12 8.5h.01"/>',
   keys: '<rect x="3" y="7" width="18" height="10" rx="1.5"/><path d="M7 11h.01M11 11h.01M15 11h.01M8 14.5h8"/>',
   ship: '<path d="M4 13h16l-2 5a2 2 0 0 1-1.8 1.2H7.8A2 2 0 0 1 6 18z"/><path d="M12 13V5M8 8h8M12 3v2"/>',
+  film: '<rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M7 5v14M17 5v14M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4"/>',
 };
 const mIcon = k => `<svg class="mr-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${MENU_IC[k]}</svg>`;
 const mRow = (id, icon, label, desc, cls = '') => `<button class="menu-row ${cls}" id="${id}">${mIcon(icon)}<span class="mr-label">${label}</span><span class="mr-desc">${desc}</span></button>`;
@@ -88,6 +90,7 @@ function titleScreen() {
       ${mRow('s-history', 'globe', 'THE STORY SO FAR', 'how the world ends')}
       ${mRow('s-science', 'flask', 'THE SCIENCE', 'the maths that moves the ships')}
       ${mRow('s-fleet', 'ship', 'THE FLEET', 'the ships, and why they matter')}
+      ${mRow('s-intros', 'film', 'CINEMATICS', 'the film that opens each act')}
       ${mRow('s-demo', 'compass', 'WATCH A DEMO', 'a mission, flown by itself')}
     </div>
     <div class="mgroup"><div class="glabel">MORE</div>
@@ -102,6 +105,7 @@ function titleScreen() {
   $('#s-history').onclick = () => { sound.start(); sound.click(); readScreen(historyHtml(ACTS), titleScreen); };
   $('#s-science').onclick = () => { sound.start(); sound.click(); readScreen(scienceHtml(), titleScreen); };
   $('#s-fleet').onclick = () => { sound.start(); sound.click(); fleetScreen(titleScreen); };
+  $('#s-intros').onclick = () => { sound.start(); sound.click(); introsScreen(titleScreen); };
   $('#s-about').onclick = () => { sound.start(); sound.click(); readScreen(aboutHtml(), titleScreen); };
   $('#s-keys').onclick = () => { sound.start(); sound.click(); keysScreen(titleScreen); };
 }
@@ -273,6 +277,69 @@ function crewScreen() {
 }
 
 function briefing(scn) {
+  // The first time the player reaches an act's first mission, its intro cinematic plays first.
+  const info = introFor(scn.id);
+  if (info && camp && !camp.flags[info.flag] && !opt.auto && !demoOn) {
+    camp.flags[info.flag] = true; save(localStorage, camp);
+    playIntro(info, () => showBriefing(scn), false);
+    return;
+  }
+  showBriefing(scn);
+}
+
+let introKeyHandler = null;
+/** Play an act intro over a dim stage: the clip if it is there, else a title-and-narration card. A
+ *  SKIP/CLOSE button and Escape always end it; a clip that will not load falls back without blocking. */
+function playIntro(info, done, replay) {
+  state = 'intro';
+  const stage = opt.introVideo
+    ? `<video id="intro-vid" class="intro-vid" playsinline preload="auto" src="media/intros/${info.key}.mp4"></video>`
+    : `<div class="intro-vid intro-text"><div class="eyebrow">ACT ${info.act} · ${esc(info.years)}</div><h2>${esc(info.title)}</h2><p>${esc(info.line)}</p></div>`;
+  show('intro', `<div class="intro-wrap">
+    <div class="intro-stage">${stage}
+      <div class="intro-text intro-fallback" id="intro-fallback" hidden><div class="eyebrow">ACT ${info.act} · ${esc(info.years)}</div><h2>${esc(info.title)}</h2><p>${esc(info.line)}</p></div>
+    </div>
+    <div class="intro-bar">
+      <div class="intro-cap"><span class="eyebrow">ACT ${info.act} · ${esc(info.title.toUpperCase())}</span><span class="intro-disc">Fan-made cinematic, AI-generated · not Ex Uno canon</span></div>
+      <button class="go" id="intro-skip">${replay ? 'CLOSE' : 'SKIP'}</button>
+    </div>
+  </div>`);
+  let ended = false;
+  const finish = () => {
+    if (ended) return; ended = true;
+    if (introKeyHandler) { removeEventListener('keydown', introKeyHandler); introKeyHandler = null; }
+    const v = $('#intro-vid'); if (v) { try { v.pause(); v.removeAttribute('src'); v.load(); } catch { /* already gone */ } }
+    done();
+  };
+  if (introKeyHandler) { removeEventListener('keydown', introKeyHandler); }
+  introKeyHandler = e => { if (e.key === 'Escape') { e.preventDefault(); finish(); } };
+  addEventListener('keydown', introKeyHandler);
+  $('#intro-skip').onclick = () => { sound.click(); finish(); };
+  const v = $('#intro-vid');
+  if (v) {
+    v.addEventListener('ended', finish);
+    v.addEventListener('error', () => { const f = $('#intro-fallback'); if (f) f.hidden = false; v.hidden = true; });
+    const pr = v.play();
+    if (pr && pr.catch) pr.catch(() => { v.muted = true; const p2 = v.play(); if (p2 && p2.catch) p2.catch(() => {}); });
+  }
+}
+
+/** The Cinematics page: watch any act intro again. */
+function introsScreen(back) {
+  state = 'briefing';
+  const rows = INTROS.map(i => `<div class="intro-row">
+    <div><div class="eyebrow">ACT ${i.act} · ${esc(i.years)}</div><div class="fleet-name">${esc(i.title)}</div></div>
+    <button class="go intro-watch" data-id="${i.id}">WATCH</button></div>`).join('');
+  show('', `<div class="card wide"><div class="eyebrow">CINEMATICS</div><h2>Act intros</h2>
+    <p class="lead">The story-so-far films that open each act. Watch any of them again.</p>
+    ${rows}
+    <p class="small">These cinematics are fan-made for this game and AI-generated; they are not Ex Uno artwork or canon. Ex Uno, its names and its story belong to Jon Hill.</p>
+    <div class="btns"><button class="go" id="s-back">BACK</button></div></div>`);
+  $('#s-back').onclick = () => { sound.click(); back(); };
+  screenEl.querySelectorAll('.intro-watch').forEach(b => { b.onclick = () => { sound.click(); const info = introFor(b.dataset.id); if (info) playIntro(info, () => introsScreen(back), true); }; });
+}
+
+function showBriefing(scn) {
   state = 'briefing'; sc = scn;
   if (!mission || mission.sc !== scn) backdrop(scn);
   show('', `<div class="card">
