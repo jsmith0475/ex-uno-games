@@ -8,24 +8,39 @@
 <script type="module">
 // A plain look at one model: models.html?m=carrier|interceptor|lifter|raider|station&yaw=0.6&pitch=0.3&zoom=1
 import * as THREE from 'three';
+import { EffectComposer } from './lib/three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from './lib/three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from './lib/three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from './lib/three/addons/postprocessing/OutputPass.js';
 import { BUILDERS } from './js/render/ships.js';
 const Q = new URLSearchParams(location.search), kind = Q.get('m') || 'carrier';
 const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
-r.setPixelRatio(1); r.setSize(innerWidth, innerHeight, false);
+r.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); r.setSize(innerWidth, innerHeight, false);
 r.toneMapping = THREE.ACESFilmicToneMapping;
+r.toneMappingExposure = 0.95;
 const s = new THREE.Scene();
-const sun = new THREE.DirectionalLight(0xfff4e2, 2.3); sun.position.set(-0.5, 0.7, -0.4); s.add(sun);
+const sun = new THREE.DirectionalLight(0xfff4e2, 2.05); sun.position.set(-0.5, 0.7, -0.4); s.add(sun);
 const fill = new THREE.DirectionalLight(0x86b4ff, 0.8); fill.position.set(0.2, -1, 0.3); s.add(fill);
-s.add(new THREE.AmbientLight(0x8899aa, 0.12));
-const g = new THREE.SphereGeometry(10, 32, 16), col = new Float32Array(g.attributes.position.count * 3);
-for (let i = 0; i < g.attributes.position.count; i++) { const y = g.attributes.position.getY(i) / 10, e = THREE.MathUtils.smoothstep(-y, -0.05, 0.5); col.set([0.02 + e * 0.5, 0.025 + e * 0.7, 0.04 + e], i * 3); }
+s.add(new THREE.AmbientLight(0x8899aa, 0.1));
+// a bright banded Earth, a warm horizon and a fierce Sun, so the metal catches real reflections
+const g = new THREE.SphereGeometry(10, 48, 24), col = new Float32Array(g.attributes.position.count * 3);
+for (let i = 0; i < g.attributes.position.count; i++) {
+  const y = g.attributes.position.getY(i) / 10, x = g.attributes.position.getX(i) / 10, z = g.attributes.position.getZ(i) / 10;
+  const earth = THREE.MathUtils.smoothstep(-y, -0.1, 0.55), horizon = Math.pow(Math.max(0, 1 - Math.abs(y + 0.08) * 3.2), 2) * 0.9;
+  const band = 0.82 + 0.18 * Math.sin(x * 9 + z * 7), sun2 = Math.pow(Math.max(0, x * 0.72 + y * 0.52 + z * 0.3), 60) * 46, space = 0.012 + Math.max(0, y) * 0.02;
+  col.set([space + earth * 0.42 * band + horizon * 0.9 + sun2, space + earth * 0.62 * band + horizon * 0.62 + sun2, space * 1.4 + earth * 1.05 * band + horizon * 0.34 + sun2 * 0.96], i * 3);
+}
 g.setAttribute('color', new THREE.BufferAttribute(col, 3));
 const es = new THREE.Scene(); es.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
-const pm = new THREE.PMREMGenerator(r); s.environment = pm.fromScene(es, 0.02).texture;
+const pm = new THREE.PMREMGenerator(r); s.environment = pm.fromScene(es, 0.015).texture; s.environmentIntensity = 0.85;
 const o = BUILDERS[kind](); s.add(o);
 const e = { throttle: Number(Q.get('thr') || 0.5), spin: 0.4, docked: false };
 const box = new THREE.Box3().setFromObject(o), size = box.getSize(new THREE.Vector3()).length();
 const cam = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, size / 200, size * 20);
+const comp = new EffectComposer(r, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 }));
+comp.addPass(new RenderPass(s, cam));
+comp.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight).multiplyScalar(0.5), 0.3, 0.5, 1.05));
+comp.addPass(new OutputPass());
 let yaw = Number(Q.get('yaw') ?? 0.7), pitch = Number(Q.get('pitch') ?? 0.3); const zoom = Number(Q.get('zoom') || 1), spin = Q.get('spin') !== '0';
 function frame(t) {
   requestAnimationFrame(frame);
@@ -34,7 +49,8 @@ function frame(t) {
   const d = size * 0.95 * zoom;
   cam.position.set(Math.sin(yaw) * Math.cos(pitch) * d, Math.sin(pitch) * d, Math.cos(yaw) * Math.cos(pitch) * d);
   cam.lookAt(box.getCenter(new THREE.Vector3()));
-  r.render(s, cam);
+  comp.render();
 }
+addEventListener('resize', () => { r.setSize(innerWidth, innerHeight, false); comp.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); });
 requestAnimationFrame(frame);
 </script></body></html>

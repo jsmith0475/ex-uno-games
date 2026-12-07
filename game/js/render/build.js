@@ -35,35 +35,40 @@ export function platingTextures(o) {
   // panels: a recursive split of the square
   const panels = [];
   (function split(x, y, w, h, d) {
-    if (d <= 0 || (w < 48 && h < 48) || (d < 3 && r() < 0.18)) { panels.push([x, y, w, h]); return; }
+    if (d <= 0 || (w < 30 && h < 30) || (d < 3 && r() < 0.16)) { panels.push([x, y, w, h]); return; }
     if (w > h) { const k = Math.round(w * (0.35 + r() * 0.3) / 8) * 8; split(x, y, k, h, d - 1); split(x + k, y, w - k, h, d - 1); }
     else { const k = Math.round(h * (0.35 + r() * 0.3) / 8) * 8; split(x, y, w, k, d - 1); split(x, y + k, w, h - k, d - 1); }
-  })(0, 0, S, S, 6);
+  })(0, 0, S, S, 7);
   for (const [x, y, w, h] of panels) {
-    const v = (r() - 0.5) * o.vary + (r() < 0.08 ? (r() < 0.5 ? -0.07 : 0.05) : 0);
+    // every plate a slightly different grey, with a good share markedly darker or lighter: the quilted-armour read
+    const v = (r() - 0.5) * o.vary * 2.6 + (r() < 0.3 ? (r() < 0.5 ? -0.05 - r() * 0.07 : 0.045 + r() * 0.06) : 0);
     const k = base.clone().offsetHSL(o.rust ? (r() - 0.5) * 0.04 : 0, o.rust ? (r() - 0.5) * 0.2 : 0, v);
     c.fillStyle = '#' + k.getHexString(); c.fillRect(x, y, w, h);
-    c.strokeStyle = o.seam; c.globalAlpha = o.rust ? 0.9 : 0.45; c.lineWidth = 1.5; c.strokeRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5); c.globalAlpha = 1;
-    b.strokeStyle = '#3a3a3a'; b.lineWidth = 2; b.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    // bump: the plate stands proud, its border cut in, with a bevel along the edge so the normal map carries real thickness
+    const lift = 152 + Math.round((r() - 0.5) * 22);
+    b.fillStyle = `rgb(${lift},${lift},${lift})`; b.fillRect(x + 1.5, y + 1.5, w - 3, h - 3);
+    b.strokeStyle = '#222222'; b.lineWidth = 2; b.strokeRect(x + 0.8, y + 0.8, w - 1.6, h - 1.6);
+    b.fillStyle = '#e8e8e8'; b.fillRect(x + 1.8, y + 1.6, w - 3.6, 1.3); b.fillRect(x + 1.6, y + 1.8, 1.3, h - 3.6);
+    b.fillStyle = '#383838'; b.fillRect(x + 1.8, y + h - 2.9, w - 3.6, 1.3); b.fillRect(x + w - 2.9, y + 1.8, 1.3, h - 3.6);
+    // colour: a crisp recessed seam, a bright bevel on the sunward (top/left) edge, a shadow on the far edge
+    c.strokeStyle = o.seam; c.globalAlpha = o.rust ? 0.95 : 0.72; c.lineWidth = 1.6; c.strokeRect(x + 0.8, y + 0.8, w - 1.6, h - 1.6); c.globalAlpha = 1;
+    if (!o.rust) { c.fillStyle = 'rgba(255,255,255,0.16)'; c.fillRect(x + 1.8, y + 1.4, w - 3.6, 0.8); c.fillRect(x + 1.4, y + 1.8, 0.8, h - 3.6);
+      c.fillStyle = 'rgba(0,0,0,0.26)'; c.fillRect(x + 1.8, y + h - 2.2, w - 3.6, 0.8); c.fillRect(x + w - 2.2, y + 1.8, 0.8, h - 3.6); }
     // each plate has its own finish, so the Sun slides across the hull unevenly
     const ro = Math.round(150 + r() * 90 - (r() < 0.1 ? 70 : 0));
     q.fillStyle = `rgb(${ro},${ro},${ro})`; q.fillRect(x, y, w, h);
     q.strokeStyle = '#f0f0f0'; q.lineWidth = 1.5; q.strokeRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5);
-    // worn edge: a thin light line on the upper and left side of the plate
-    if (!o.rust) { c.fillStyle = 'rgba(255,255,255,0.10)'; c.fillRect(x + 2, y + 2, w - 4, 0.6); c.fillRect(x + 2, y + 2, 0.6, h - 4); }
-    // rivets and a sub-seam on the larger plates
-    if (w > 40 && h > 24) {
-      c.fillStyle = 'rgba(0,0,0,0.35)'; b.fillStyle = '#9a9a9a';
-      for (let i = x + 5; i < x + w - 4; i += 6) { c.fillRect(i, y + 3.2, 0.9, 0.9); c.fillRect(i, y + h - 4.2, 0.9, 0.9); b.fillRect(i, y + 3.2, 1, 1); b.fillRect(i, y + h - 4.2, 1, 1); }
-      if (r() < 0.5) { const k = r() < 0.5; c.fillStyle = 'rgba(0,0,0,0.22)'; b.fillStyle = '#5a5a5a';
-        if (k) { const xx = x + w * (0.3 + r() * 0.4); c.fillRect(xx, y + 3, 0.7, h - 6); b.fillRect(xx, y + 3, 1, h - 6); }
-        else { const yy = y + h * (0.3 + r() * 0.4); c.fillRect(x + 3, yy, w - 6, 0.7); b.fillRect(x + 3, yy, w - 6, 1); } }
+    // rivet rows and a sub-seam on the larger plates
+    if (w > 36 && h > 22) {
+      c.fillStyle = 'rgba(0,0,0,0.4)'; b.fillStyle = '#8a8a8a';
+      for (let i = x + 5; i < x + w - 4; i += 6) { c.fillRect(i, y + 3.4, 1, 1); c.fillRect(i, y + h - 4.4, 1, 1); b.fillRect(i, y + 3.4, 1.2, 1.2); b.fillRect(i, y + h - 4.4, 1.2, 1.2); }
+      if (r() < 0.6) { const kk = r() < 0.5; c.fillStyle = 'rgba(0,0,0,0.26)'; b.fillStyle = '#484848';
+        if (kk) { const xx = x + w * (0.3 + r() * 0.4); c.fillRect(xx, y + 3, 0.8, h - 6); b.fillRect(xx, y + 3, 1.2, h - 6); }
+        else { const yy = y + h * (0.3 + r() * 0.4); c.fillRect(x + 3, yy, w - 6, 0.8); b.fillRect(x + 3, yy, w - 6, 1.2); } }
     }
-    const lift = 128 + Math.round((r() - 0.5) * 26);
-    b.fillStyle = `rgb(${lift},${lift},${lift})`; b.fillRect(x + 2, y + 2, w - 4, h - 4);
     // small fittings
     if (r() < 0.3) { c.fillStyle = 'rgba(0,0,0,0.3)'; const fw = 6 + r() * 14, fh = 3 + r() * 6; c.fillRect(x + 6 + r() * Math.max(1, w - fw - 12), y + 6 + r() * Math.max(1, h - fh - 12), fw, fh); }
-    if (r() < 0.12) { b.fillStyle = '#b0b0b0'; b.fillRect(x + w * 0.3, y + h * 0.3, w * 0.4, h * 0.4); c.fillStyle = 'rgba(255,255,255,0.04)'; c.fillRect(x + w * 0.3, y + h * 0.3, w * 0.4, h * 0.4); }
+    if (r() < 0.12) { b.fillStyle = '#bcbcbc'; b.fillRect(x + w * 0.3, y + h * 0.3, w * 0.4, h * 0.4); c.fillStyle = 'rgba(255,255,255,0.04)'; c.fillRect(x + w * 0.3, y + h * 0.3, w * 0.4, h * 0.4); }
     if (o.lights && r() < o.lightChance && w > 40) {
       // a row of windows
       const n = Math.floor((w - 16) / 10), yy = y + 8 + Math.floor(r() * Math.max(1, h - 20));
@@ -118,7 +123,27 @@ export function platingTextures(o) {
       c.restore();
     }
   }
-  return { map: tex(col), bumpMap: tex(bump, true, false), roughnessMap: tex(rough, true, false), emissiveMap: o.lights ? tex(glow) : null };
+  return { map: tex(col), normalMap: tex(normalFromHeight(bump, K, o.bump ?? 1), true, false),
+    roughnessMap: tex(rough, true, false), emissiveMap: o.lights ? tex(glow) : null };
+}
+
+/**
+ * Turn a grey height canvas into a tangent-space normal map, so plate seams, rivets and pocks catch the light with
+ * crisp directional highlights instead of the soft wash a bump map gives. `strength` scales the slope.
+ */
+function normalFromHeight(height, K, strength = 1) {
+  const S = height.width, hc = height.getContext('2d'), src = hc.getImageData(0, 0, S, S).data;
+  const out = canvas(S, S), oc = out.getContext('2d'), img = oc.createImageData(S, S), d = img.data;
+  // (out matches the height canvas size S×S, which is already the padded S*K resolution)
+  const at = (x, y) => src[((((y + S) % S) * S) + ((x + S) % S)) * 4] / 255;
+  const sc = 2.2 * strength;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const dx = (at(x - 1, y) - at(x + 1, y)) * sc, dy = (at(x, y - 1) - at(x, y + 1)) * sc;
+    const l = Math.hypot(dx, dy, 1), i = (y * S + x) * 4;
+    d[i] = (dx / l * 0.5 + 0.5) * 255; d[i + 1] = (dy / l * 0.5 + 0.5) * 255; d[i + 2] = (1 / l * 0.5 + 0.5) * 255; d[i + 3] = 255;
+  }
+  oc.putImageData(img, 0, 0);
+  return out;
 }
 
 /** A strip of lit windows (for rims and wheels): u runs round, v across. */
@@ -144,9 +169,13 @@ export function glowTexture(inner = 0.0, power = 2) {
 // ------------------------------------------------------------------------------------------ materials
 export function hullMaterial(o) {
   const t = platingTextures(o);
-  return new THREE.MeshStandardMaterial({ map: t.map, bumpMap: t.bumpMap, bumpScale: o.bump ?? 0.8, roughnessMap: t.roughnessMap,
+  const m = new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normalMap, normalScale: new THREE.Vector2(o.norm ?? 0.9, o.norm ?? 0.9),
+    roughnessMap: t.roughnessMap,
     emissiveMap: t.emissiveMap, emissive: t.emissiveMap ? new THREE.Color(0xffffff) : new THREE.Color(0),
-    emissiveIntensity: o.lightPower ?? 1.6, metalness: o.metal ?? 0.7, roughness: (o.rough ?? 0.46) * 1.45 });
+    emissiveIntensity: o.lightPower ?? 1.6, metalness: o.metal ?? 0.66, roughness: (o.rough ?? 0.46) * (o.rust ? 1.5 : 1.32) });
+  // a hull is bare metal under paint, so let it catch the Sun and the Earthlight as crisp reflections
+  m.envMapIntensity = o.envInt ?? (o.rust ? 0.8 : 1.0);
+  return m;
 }
 export function glowMaterial(colour, power = 2) {
   const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(colour).multiplyScalar(power), toneMapped: false });
