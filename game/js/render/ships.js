@@ -239,8 +239,8 @@ export function buildLifter() {
   const M = mats(), g = new THREE.Group();
   g.name = 'lifter';
   const top = new THREE.LatheGeometry([[0, 14], [10, 13.6], [22, 12.2], [36, 9.6], [48, 6.6], [56, 3.4], [60, 0.8], [60.6, -0.6]].map(p => new THREE.Vector2(p[0], p[1])), 72);
-  const silver = new THREE.MeshStandardMaterial({ color: 0xcfd4d8, metalness: 0.9, roughness: 0.28, bumpMap: M.armor.bumpMap, bumpScale: 0.6 });
-  silver.bumpMap.repeat.set(1, 1);
+  const silver = new THREE.MeshStandardMaterial({ color: 0xcfd4d8, metalness: 0.9, roughness: 0.28, normalMap: M.armor.normalMap, normalScale: new THREE.Vector2(0.6, 0.6) });
+  if (silver.normalMap) silver.normalMap.repeat.set(1, 1);
   g.add(new THREE.Mesh(top, silver));
   const rim = new THREE.Mesh(new THREE.CylinderGeometry(60.7, 59.2, 3.2, 96, 1, true), new THREE.MeshBasicMaterial({ map: windowBand('#ffd9a0', 9, 2), color: new THREE.Color(WARM).multiplyScalar(1.5), toneMapped: false }));
   rim.material.map.repeat.set(5, 1);
