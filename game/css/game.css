@@ -182,3 +182,15 @@ button:hover { border-color: var(--teal); background: rgba(53, 245, 208, .12); }
 .links { display: flex; flex-wrap: wrap; gap: 8px 10px; margin: 8px 0 6px; }
 .links a { font-family: var(--mono); font-size: 12.5px; letter-spacing: .03em; color: var(--teal); text-decoration: none; padding: 7px 13px; border: 1px solid var(--teal-dim); border-radius: 8px; }
 .links a:hover { border-color: var(--teal); background: rgba(53, 245, 208, .1); }
+
+/* The fleet codex: a live ship viewer, a selector of chips, and the entry it shows. */
+.fleet-view { margin: 14px 0 12px; border: 1px solid var(--teal-dim); background: #02080a; aspect-ratio: 16 / 9; position: relative; overflow: hidden; }
+.fleet-view iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+.fleet-pick { display: flex; flex-wrap: wrap; gap: 8px 8px; margin: 2px 0 14px; }
+.fleet-chip { font-family: var(--mono); font-size: 12px; letter-spacing: .04em; color: var(--ink); padding: 7px 12px; border: 1px solid var(--teal-dim); border-radius: 8px; background: rgba(6, 20, 22, .6); }
+.fleet-chip:hover { border-color: var(--teal); background: rgba(53, 245, 208, .1); }
+.fleet-chip.on { color: #02080a; background: var(--teal); border-color: var(--teal); }
+.fleet-entry { display: none; }
+.fleet-entry.on { display: block; }
+.fleet-entry .eyebrow { margin-top: 12px; display: block; }
+.fleet-name { font-weight: 300; font-size: 23px; letter-spacing: .14em; color: #fff; text-transform: uppercase; margin: 4px 0 2px; }
