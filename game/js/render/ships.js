@@ -35,11 +35,15 @@ function driveDisc(colour, radius) {
 // ------------------------------------------------------------------------------------------ your ship (400 m)
 export function buildCarrier(e) {
   const M = mats(), b = new Builder(72), r = rand(101);
-  // prow: a long armoured wedge
+  // rounded cross-sections: flat-ish sides and deck with softly radiused edges, so the hull reads as a sculpted
+  // capital ship rather than a chamfered box. High point count lets the normal-smoother curve the surface.
+  const HR = { n: 28, round: 2.7 }, HR2 = { n: 24, round: 2.5 };
+  // prow: a long hull that swells from a fine nose, its underside tucked and its back gently cambered
   b.loft(M.hull, [
-    { z: -200, w: 2.2, h: 1.4, y: -3 }, { z: -186, w: 8, h: 4, y: -2.6 }, { z: -150, w: 19, h: 8, y: -1.5 },
-    { z: -105, w: 30, h: 12.5 }, { z: -72, w: 36, h: 15.5 }, { z: -58, w: 38, h: 16.5 },
-  ]);
+    { z: -200, w: 2.2, h: 1.6, y: -3, round: 3 }, { z: -186, w: 8, h: 4.6, y: -2.6 }, { z: -168, w: 13.5, h: 6.4, y: -2 },
+    { z: -150, w: 19, h: 8.4, y: -1.5 }, { z: -128, w: 25, h: 10.6, y: -1 }, { z: -105, w: 30, h: 12.8 },
+    { z: -86, w: 33.8, h: 14.6 }, { z: -72, w: 36, h: 15.6 }, { z: -58, w: 38, h: 16.5 },
+  ].map(q => ({ ...HR, ...q })));
   b.loft(M.armor, [
     { z: -197, w: 1.8, h: 0.5, y: -1.4 }, { z: -150, w: 15.5, h: 0.7, y: 6.9 }, { z: -106, w: 25, h: 0.7, y: 12.9 }, { z: -74, w: 30, h: 0.7, y: 16 },
   ]);
@@ -49,7 +53,7 @@ export function buildCarrier(e) {
     b.box(M.dark, 3, 3, 26, s * 30, -9, -86, 0, s * 0.1, 0);
   }
   // mid body: a narrow core between two open hangar galleries
-  b.loft(M.dark, [{ z: -58, w: 20, h: 16.5 }, { z: 102, w: 20, h: 16.5 }], false);
+  b.loft(M.dark, [{ z: -58, w: 20, h: 16.5 }, { z: 102, w: 20, h: 16.5 }].map(q => ({ ...HR2, ...q })), false);
   for (const s of [-1, 1]) {
     b.box(M.hull, 18.5, 4.5, 160, s * 29, 14.5, 22);                             // gallery roof
     b.box(M.hull, 18.5, 4.5, 160, s * 29, -14.5, 22);                            // gallery floor
@@ -66,17 +70,17 @@ export function buildCarrier(e) {
       b.box(M.dark, 9, 0.3, 3, s * 28, -10.2, z + 2.5);
     }
   }
-  // aft body
-  b.loft(M.hull, [{ z: 102, w: 38, h: 16.5 }, { z: 120, w: 35, h: 15.5 }, { z: 152, w: 22, h: 11 }, { z: 178, w: 11, h: 6 }]);
-  // spine and bridge
-  b.loft(M.hull, [{ z: -34, w: 9, h: 3, y: 19 }, { z: -12, w: 14, h: 5, y: 21 }, { z: 74, w: 15, h: 6, y: 22 }, { z: 104, w: 9, h: 4, y: 20 }]);
-  b.loft(M.armor, [{ z: 30, w: 6, h: 4, y: 31 }, { z: 40, w: 8.5, h: 5.5, y: 33 }, { z: 64, w: 8.5, h: 5.5, y: 33 }, { z: 76, w: 5, h: 3.5, y: 31 }]);
+  // aft body, tapering to the drive mounts
+  b.loft(M.hull, [{ z: 102, w: 38, h: 16.5 }, { z: 120, w: 35, h: 15.5 }, { z: 138, w: 29, h: 13.4 }, { z: 152, w: 22, h: 11 }, { z: 166, w: 15.5, h: 8.2 }, { z: 178, w: 11, h: 6 }].map(q => ({ ...HR, ...q })));
+  // spine and bridge — rounded dorsal fairings
+  b.loft(M.hull, [{ z: -34, w: 9, h: 3, y: 19 }, { z: -12, w: 14, h: 5, y: 21 }, { z: 74, w: 15, h: 6, y: 22 }, { z: 104, w: 9, h: 4, y: 20 }].map(q => ({ n: 20, round: 2.6, ...q })));
+  b.loft(M.armor, [{ z: 30, w: 6, h: 4, y: 31 }, { z: 40, w: 8.5, h: 5.5, y: 33 }, { z: 64, w: 8.5, h: 5.5, y: 33 }, { z: 76, w: 5, h: 3.5, y: 31 }].map(q => ({ n: 18, round: 2.4, ...q })));
   b.box(M.warm, 14, 1.1, 0.6, 0, 35, 32.2, 0.5, 0, 0);
   b.box(M.warm, 0.5, 1.0, 20, 8.6, 34.5, 52); b.box(M.warm, 0.5, 1.0, 20, -8.6, 34.5, 52);
   b.tube(M.dark, 0.5, 0.8, 30, 4, 52, 62, 6, 0); b.tube(M.dark, 0.3, 0.5, 20, -5, 47, 68, 6, 0);
   b.box(M.red, 0.9, 0.9, 0.9, 4, 67.4, 62);
   b.add(M.armor, new THREE.SphereGeometry(5, 12, 8), 0, 39, 14, 0, 0, 0, 1, 0.7, 1);
-  b.loft(M.dark, [{ z: -92, w: 7, h: 4, y: -17 }, { z: -44, w: 12, h: 6, y: -20.5 }, { z: 112, w: 12, h: 6, y: -20.5 }, { z: 144, w: 6, h: 3, y: -16 }]);
+  b.loft(M.dark, [{ z: -92, w: 7, h: 4, y: -17 }, { z: -44, w: 12, h: 6, y: -20.5 }, { z: 112, w: 12, h: 6, y: -20.5 }, { z: 144, w: 6, h: 3, y: -16 }].map(q => ({ n: 20, round: 2.6, ...q })));
   // deck clutter on the roofs and spine
   for (let i = 0; i < 46; i++) {
     const s = r() < 0.5 ? -1 : 1, top = r() < 0.7;
@@ -88,7 +92,7 @@ export function buildCarrier(e) {
   const fx = new THREE.Group();
   for (const s of [-1, 1]) {
     const x = s * 44, z = 176;
-    b.loft(M.dark, [{ z: 134, w: 15, h: 4.5, x: s * 28 }, { z: 170, w: 13, h: 3.5, x: s * 32 }]);
+    b.loft(M.dark, [{ z: 134, w: 15, h: 4.5, x: s * 28 }, { z: 170, w: 13, h: 3.5, x: s * 32 }].map(q => ({ n: 16, round: 2.6, ...q })));
     b.add(M.hull, new THREE.TorusGeometry(36, 4.6, 16, 96), x, 0, z, 0, 0, 0, 1, 1, 3.0);
     b.add(M.armor, new THREE.TorusGeometry(40, 1.3, 10, 96), x, 0, z - 6, 0, 0, 0, 1, 1, 3);
     for (let k = 0; k < 24; k++) { const a = k / 24 * 6.2832; b.box(M.dark, 2.2, 1.0, 16, x + Math.sin(a) * 40.6, Math.cos(a) * 40.6, z + 1, 0, 0, -a); }
@@ -185,10 +189,11 @@ export function buildLifter() {
 // ------------------------------------------------------------------------------------------ raider (40 m)
 export function buildRaider() {
   const M = mats(), b = new Builder(18), r = rand(202);
+  // a lumpen welded body: rounded so it reads as a hammered hull, not a crystal, but kept irregular by its x-kinks
   b.loft(M.rust, [
     { z: -20, w: 2.6, h: 2.2, y: -1.2 }, { z: -14, w: 5.6, h: 4.2, x: 0.5, y: -0.4 }, { z: -4, w: 7.4, h: 5.4, x: 1 }, { z: 6, w: 6.4, h: 6, x: -0.6 },
     { z: 13, w: 5, h: 4.6 }, { z: 17, w: 3.6, h: 3.6 },
-  ]);
+  ].map(q => ({ n: 18, round: 2.8, ...q })));
   // jaw
   for (let i = -2; i <= 2; i++) b.box(M.rust2, 0.7, 2.2, 3, i * 1.1 + 0.3, -3.2, -19.5, 0.5, 0, 0);
   // welded patches
@@ -384,7 +389,7 @@ export function buildCrate() {
 // ------------------------------------------------------------------------------------------ keel section (90 m)
 export function buildSection() {
   const M = mats(), b = new Builder(40), r = rand(909);
-  b.loft(M.hull, [{ z: -45, w: 22, h: 14 }, { z: 45, w: 22, h: 14 }].map(q => ({ ...q, cut: 0.3 })));
+  b.loft(M.hull, [{ z: -45, w: 22, h: 14 }, { z: 45, w: 22, h: 14 }].map(q => ({ ...q, n: 22, round: 2.6 })));
   for (let i = 0; i < 6; i++) { const z = -40 + i * 16; b.box(M.dark, 46, 3, 2.4, 0, 0, z); b.box(M.dark, 3, 30, 2.4, 0, 0, z); }
   b.box(M.dark, 8, 8, 94, 0, -17, 0); b.box(M.armor, 30, 1.2, 80, 0, 14.4, 0);
   for (let i = 0; i < 14; i++) b.box(r() < 0.5 ? M.dark : M.armor, 2 + r() * 6, 1 + r() * 2, 3 + r() * 8, (r() - 0.5) * 36, 15.5, (r() - 0.5) * 80);
@@ -445,7 +450,7 @@ export function buildYard(e) {
   const hb = new THREE.Mesh(new THREE.CylinderGeometry(34.4, 34.4, 60, 48, 1, true), band); hb.rotation.x = Math.PI / 2; hb.position.set(W + 70, H - 20, -230); g.add(hb);
   for (const p of lights) { const f = flare(M.glow, WARM, 46); f.position.set(p[0], p[1], p[2]); g.add(f); }
   // what is in the cradle, by stage: 1 to 3 keel sections, then ribs, then a half-plated hull
-  const keel = [0, 1, 2].map(i => { const k = new Builder(60); k.loft(M.hull, [{ z: -200, w: 46, h: 20 }, { z: 200, w: 46, h: 20 }].map(q => ({ ...q, cut: 0.3 })));
+  const keel = [0, 1, 2].map(i => { const k = new Builder(60); k.loft(M.hull, [{ z: -200, w: 46, h: 20 }, { z: 200, w: 46, h: 20 }].map(q => ({ ...q, n: 24, round: 2.7 })));
     for (let j = 0; j < 9; j++) { k.box(M.dark, 96, 4, 4, 0, 0, -180 + j * 45); k.box(M.dark, 4, 50, 4, 0, 0, -180 + j * 45); }
     k.box(M.dark, 14, 14, 404, 0, -28, 0);
     const m = k.build('keel' + i); m.position.set(0, -118, -400 + i * 400); g.add(m); return m; });
@@ -513,10 +518,13 @@ export function buildArk(e) {
 // four square drives in a row and turrets along the spine.
 export function buildCruiser(e) {
   const M = mats(), b = new Builder(40), r = rand(909);
-  b.loft(M.armor, [{ z: -160, w: 10, h: 6 }, { z: -128, w: 40, h: 14 }, { z: -60, w: 62, h: 20 }, { z: 60, w: 66, h: 22 }, { z: 128, w: 58, h: 20 }, { z: 150, w: 50, h: 18 }].map(q => ({ ...q, n: 8, round: 1.4 })));
-  b.loft(M.dark, [{ z: -110, w: 4, h: 6, y: -9 }, { z: -70, w: 7, h: 34, y: -24 }, { z: 70, w: 7, h: 38, y: -26 }, { z: 120, w: 4, h: 10, y: -12 }].map(q => ({ ...q, n: 6, round: 1 })));   // keel blade
-  // citadel: three steps and a bridge
-  b.box(M.hull, 38, 8, 110, 0, 14, 12); b.box(M.hull, 28, 7, 70, 0, 21, 24); b.box(M.dark, 18, 6, 34, 0, 27, 34);
+  // a curved armoured hull: flat deck and flanks that radius into a rounded belly, swelling amidships
+  b.loft(M.armor, [{ z: -160, w: 10, h: 6 }, { z: -140, w: 26, h: 10 }, { z: -128, w: 40, h: 14 }, { z: -94, w: 53, h: 17.4 }, { z: -60, w: 62, h: 20 }, { z: 0, w: 65, h: 21.4 }, { z: 60, w: 66, h: 22 }, { z: 128, w: 58, h: 20 }, { z: 150, w: 50, h: 18 }].map(q => ({ ...q, n: 24, round: 2.7 })));
+  b.loft(M.dark, [{ z: -110, w: 4, h: 6, y: -9 }, { z: -70, w: 7, h: 34, y: -24 }, { z: 0, w: 8, h: 40, y: -27 }, { z: 70, w: 7, h: 38, y: -26 }, { z: 120, w: 4, h: 10, y: -12 }].map(q => ({ ...q, n: 16, round: 2.3 })));   // keel blade, knife-edged but rounded
+  // citadel: three softened tiers and a bridge
+  b.loft(M.hull, [{ z: -43, w: 15, h: 4, y: 12 }, { z: -34, w: 19, h: 4, y: 14 }, { z: 56, w: 19, h: 4, y: 14 }, { z: 67, w: 14, h: 4, y: 12 }].map(q => ({ ...q, n: 18, round: 2.6 })));
+  b.loft(M.hull, [{ z: -11, w: 11, h: 3.5, y: 21 }, { z: 0, w: 14, h: 3.5, y: 21 }, { z: 48, w: 14, h: 3.5, y: 21 }, { z: 59, w: 10, h: 3.5, y: 21 }].map(q => ({ ...q, n: 16, round: 2.5 })));
+  b.loft(M.dark, [{ z: 18, w: 8, h: 3, y: 27 }, { z: 26, w: 9, h: 3, y: 27 }, { z: 50, w: 9, h: 3, y: 27 }, { z: 56, w: 6, h: 3, y: 27 }].map(q => ({ ...q, n: 14, round: 2.4 })));
   b.box(M.glass, 16, 2.2, 0.6, 0, 28, 16.8); b.box(M.warm, 15, 0.5, 0.3, 0, 26.4, 16.7);
   b.tube(M.dark, 0.5, 0.5, 30, 6, 44, 40, 6, 0); b.tube(M.dark, 0.4, 0.4, 20, -5, 40, 46, 6, 0); b.box(M.red, 0.8, 0.8, 0.8, 6, 59.4, 40);
   // faded hull stripe and plates
