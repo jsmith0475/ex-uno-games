@@ -34,7 +34,7 @@ export class View {
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: quality !== 'low', powerPreference: 'high-performance' });
     r.setPixelRatio(quality === 'low' ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     r.toneMapping = THREE.ACESFilmicToneMapping;
-    r.toneMappingExposure = 1.0;
+    r.toneMappingExposure = 0.95;
     r.autoClear = false;
     r.shadowMap.enabled = quality !== 'low';
     r.shadowMap.type = THREE.PCFShadowMap;
@@ -60,7 +60,7 @@ export class View {
     const near = new RenderPass(this.scene, this.camera);
     near.clear = false; near.clearDepth = true;
     comp.addPass(far); comp.addPass(near);
-    if (quality !== 'low') { this.bloom = new UnrealBloomPass(size.clone().multiplyScalar(0.5), 0.32, 0.4, 1.05); comp.addPass(this.bloom); }
+    if (quality !== 'low') { this.bloom = new UnrealBloomPass(size.clone().multiplyScalar(0.5), 0.3, 0.5, 1.05); comp.addPass(this.bloom); }
     comp.addPass(new OutputPass());
     if (quality !== 'low') { this.finish = new ShaderPass(FINISH); comp.addPass(this.finish); }
     this.camQ = new THREE.Quaternion();
@@ -74,20 +74,28 @@ export class View {
   }
 
   _environment() {
-    // a tiny painted sky for reflections: bright Earth below, dark space above, one hot spot for the Sun
-    const g = new THREE.SphereGeometry(10, 32, 16), col = new Float32Array(g.attributes.position.count * 3);
+    // a painted sky the hull reflects: a bright banded Earth below, cold deep space above, a warm terminator
+    // glow at the horizon and one hot defined Sun. Structure here is what gives metal its moving highlights.
+    const g = new THREE.SphereGeometry(10, 48, 24), col = new Float32Array(g.attributes.position.count * 3);
     for (let i = 0; i < g.attributes.position.count; i++) {
-      const y = g.attributes.position.getY(i) / 10, x = g.attributes.position.getX(i) / 10;
-      const e = THREE.MathUtils.smoothstep(-y, -0.05, 0.5);
-      const sun = Math.pow(Math.max(0, x * 0.8 + y * 0.6), 40) * 30;
-      col.set([0.02 + e * 0.5 + sun, 0.025 + e * 0.7 + sun, 0.04 + e * 1.0 + sun * 0.9], i * 3);
+      const y = g.attributes.position.getY(i) / 10, x = g.attributes.position.getX(i) / 10, z = g.attributes.position.getZ(i) / 10;
+      const earth = THREE.MathUtils.smoothstep(-y, -0.1, 0.55);          // how much of the blue planet fills this direction
+      const horizon = Math.pow(Math.max(0, 1 - Math.abs(y + 0.08) * 3.2), 2) * 0.9;   // warm band where day meets night
+      const band = 0.82 + 0.18 * Math.sin(x * 9 + z * 7);               // faint cloud/ocean banding, so the reflection moves
+      const sun = Math.pow(Math.max(0, x * 0.72 + y * 0.52 + z * 0.3), 60) * 46;      // the Sun: small, fierce, white
+      const space = 0.012 + Math.max(0, y) * 0.02;                      // deep space is not pure black
+      col.set([
+        space + earth * 0.42 * band + horizon * 0.9 + sun,
+        space + earth * 0.62 * band + horizon * 0.62 + sun,
+        space * 1.4 + earth * 1.05 * band + horizon * 0.34 + sun * 0.96,
+      ], i * 3);
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     const es = new THREE.Scene();
     es.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
     const pm = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pm.fromScene(es, 0.02).texture;
-    this.scene.environmentIntensity = 0.9;
+    this.scene.environment = pm.fromScene(es, 0.015).texture;
+    this.scene.environmentIntensity = 1.0;
     pm.dispose();
   }
 
@@ -359,7 +367,7 @@ export class View {
     const lit = THREE.MathUtils.clamp(-(down.x * sun[0] + down.y * sun[1] + down.z * sun[2]) / sl * 1.5 + 0.35, 0.05, 1);
     this.earthLight.position.copy(down).multiplyScalar(1000);
     this.earthLight.intensity = 0.9 * lit;
-    this.scene.environmentIntensity = 0.35 + 0.75 * lit;
+    this.scene.environmentIntensity = 0.4 + 0.72 * lit;
     _q.setFromUnitVectors(_v2.set(0, -1, 0), down);
     this.scene.environmentRotation.setFromQuaternion(_q);
     // --- shots

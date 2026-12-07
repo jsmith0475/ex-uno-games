@@ -25,6 +25,77 @@ function mats() {
   return _m;
 }
 
+// ------------------------------------------------------------------------------------------ greebling
+// Real ships are not bare shells: their hulls are crusted with conduits, junction boxes, vents, pipe runs,
+// sensor masts and dishes — the small mechanical clutter ("greebles") that gives a surface scale and life.
+// These helpers sample a lofted hull's curved surface so the detail sits ON it, then scatter graded clutter:
+// a few big hero features, more medium boxes, many small pipes, clustered where a ship does its work.
+function sampleHull(sections, z) {
+  let a = sections[0], b = sections[sections.length - 1];
+  for (let i = 0; i < sections.length - 1; i++) if (z >= sections[i].z && z <= sections[i + 1].z) { a = sections[i]; b = sections[i + 1]; break; }
+  const t = (z - a.z) / ((b.z - a.z) || 1);
+  return { w: a.w + (b.w - a.w) * t, h: a.h + (b.h - a.h) * t, y: (a.y || 0) + ((b.y || 0) - (a.y || 0)) * t };
+}
+function deckY(sec, u, round = 2.6) { const k = Math.min(1, Math.abs(u)); return sec.y + sec.h * Math.pow(Math.max(0, 1 - Math.pow(k, round)), 1 / round); }
+function sideX(sec, v, round = 2.6) { const k = Math.min(1, Math.abs(v)); return sec.w * Math.pow(Math.max(0, 1 - Math.pow(k, round)), 1 / round); }
+
+/** Crust a lofted hull (given its cross-sections) in graded mechanical detail. */
+function greeble(b, M, sections, o = {}) {
+  const r = rand(o.seed || 7), round = o.round || 2.6, scl = o.scale || 1;
+  const z0 = o.zMin ?? sections[0].z + 6 * scl, z1 = o.zMax ?? sections[sections.length - 1].z - 6 * scl, span = z1 - z0;
+  const metals = [M.dark, M.hull, M.armor], pick = () => metals[(r() * metals.length) | 0];
+  // lengthwise conduit runs with junction boxes, following the deck camber
+  for (let i = 0; i < (o.conduits ?? 5); i++) {
+    const u = r() * 1.5 - 0.75, gz0 = z0 + r() * span * 0.35, gz1 = gz0 + span * (0.25 + r() * 0.5);
+    const rad = (0.5 + r() * 1.3) * scl, mat = pick(), segs = 6 + (r() * 6 | 0);
+    for (let s = 0; s < segs; s++) {
+      const za = gz0 + (gz1 - gz0) * s / segs, zb = gz0 + (gz1 - gz0) * (s + 1) / segs, sec = sampleHull(sections, (za + zb) / 2);
+      const x = u * sec.w, y = deckY(sec, u, round) + rad * 0.3;
+      b.tube(mat, rad, rad, (zb - za) * 1.06, x, y, (za + zb) / 2, 7);
+      if (s % 3 === 0) b.box(M.dark, rad * 3.4, rad * 2.6, rad * 3.4, x, y + rad * 0.5, za);           // junction bracket
+    }
+  }
+  // junction boxes, raised panels and slatted vents on the deck
+  for (let i = 0; i < (o.blocks ?? 60); i++) {
+    const z = z0 + r() * span, sec = sampleHull(sections, z), u = r() * 1.6 - 0.8, x = u * sec.w, y = deckY(sec, u, round), t = r();
+    if (t < 0.42) { const w = (2 + r() * 6) * scl, h = (0.8 + r() * 2.6) * scl, d = (2 + r() * 7) * scl; b.box(pick(), w, h, d, x, y + h * 0.4, z, 0, (r() - 0.5) * 0.2, 0); }
+    else if (t < 0.72) { const w = (5 + r() * 15) * scl, d = (5 + r() * 18) * scl; b.box(M.armor, w, (0.5 + r() * 0.8) * scl, d, x, y + 0.3 * scl, z, 0, (r() - 0.5) * 0.08, 0); }
+    else { const w = (3 + r() * 6) * scl, d = (3 + r() * 8) * scl; b.box(M.dark, w, 1.0 * scl, d, x, y, z);
+      for (let k = -1; k <= 1; k++) b.box(M.hull, w * 0.9, 0.5 * scl, 0.5 * scl, x, y + 0.7 * scl, z + k * d * 0.28); }
+  }
+  // pipe bundles clinging to the flanks
+  for (const s of [-1, 1]) for (let i = 0; i < (o.pipes ?? 3); i++) {
+    const v = 0.1 + r() * 0.6, gz0 = z0 + r() * span * 0.4, gz1 = gz0 + span * (0.3 + r() * 0.4), rad = (0.4 + r() * 0.8) * scl, n = 2 + (r() * 3 | 0);
+    for (let p = 0; p < n; p++) for (let sg = 0; sg < 5; sg++) {
+      const za = gz0 + (gz1 - gz0) * sg / 5, zb = gz0 + (gz1 - gz0) * (sg + 1) / 5, sec = sampleHull(sections, (za + zb) / 2);
+      b.tube(pick(), rad, rad, (zb - za) * 1.06, s * (sideX(sec, v, round) + rad), sec.y + v * sec.h + p * rad * 2.3, (za + zb) / 2, 6);
+    }
+  }
+  // sensor masts with a warning light, and a couple of dishes — the hero clutter
+  for (let i = 0; i < (o.masts ?? 3); i++) {
+    const z = z0 + r() * span, sec = sampleHull(sections, z), u = (r() - 0.5) * 0.4, x = u * sec.w, y = deckY(sec, u, round), hgt = (3 + r() * 7) * scl;
+    b.tube(M.dark, 0.2 * scl, 0.35 * scl, hgt, x, y + hgt / 2, z, 6, 0); b.box(M.dark, 0.9 * scl, 0.9 * scl, 0.9 * scl, x, y + hgt * 0.5, z); b.box(M.warm, 0.3 * scl, 0.3 * scl, 0.3 * scl, x, y + hgt + 0.3 * scl, z);
+  }
+  for (let i = 0; i < (o.dishes ?? 2); i++) {
+    const z = z0 + span * (0.3 + r() * 0.5), sec = sampleHull(sections, z), u = (r() - 0.5) * 0.6, x = u * sec.w, y = deckY(sec, u, round), post = (1.5 + r() * 2) * scl;
+    b.tube(M.dark, 0.3 * scl, 0.3 * scl, post, x, y + post / 2, z, 6, 0);
+    b.add(M.armor, new THREE.SphereGeometry((2 + r() * 2.5) * scl, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2.2), x, y + post, z, -0.5 + r() * 0.4, r() * 3, 0, 1, 0.5, 1);
+  }
+  // raised armour strakes running the length, for the heavy ridged-plating silhouette
+  for (let i = 0; i < (o.strakes ?? 4); i++) {
+    const u = r() * 1.4 - 0.7, rz0 = z0 + r() * span * 0.2, rz1 = rz0 + span * (0.4 + r() * 0.5), wdt = (1.5 + r() * 3) * scl;
+    for (let s = 0; s < 10; s++) { const za = rz0 + (rz1 - rz0) * s / 10, zb = rz0 + (rz1 - rz0) * (s + 1) / 10, sec = sampleHull(sections, (za + zb) / 2);
+      b.box(M.armor, wdt, (0.8 + r() * 1.2) * scl, (zb - za) * 1.03, u * sec.w, deckY(sec, u, round) + 0.4 * scl, (za + zb) / 2); }
+  }
+  // transverse rib bands: rows of raised armour segments across the deck, following its camber
+  const ribs = o.ribs ?? 6;
+  for (let i = 0; i < ribs; i++) {
+    const z = z0 + span * (i + 0.5) / ribs + (r() - 0.5) * span * 0.04, sec = sampleHull(sections, z);
+    for (let u = -0.85; u <= 0.85; u += 0.17) { const uu = u + (r() - 0.5) * 0.05;
+      b.box(M.dark, (2.5 + r() * 2) * scl, (1.1 + r() * 1.3) * scl, (3 + r() * 2) * scl, uu * sec.w, deckY(sec, uu, round) + 0.5 * scl, z); }
+  }
+}
+
 function driveDisc(colour, radius) {
   const M = mats();
   const m = new THREE.Mesh(new THREE.CircleGeometry(radius, 40), new THREE.MeshBasicMaterial({ map: M.disc, color: colour,
@@ -39,11 +110,12 @@ export function buildCarrier(e) {
   // capital ship rather than a chamfered box. High point count lets the normal-smoother curve the surface.
   const HR = { n: 28, round: 2.7 }, HR2 = { n: 24, round: 2.5 };
   // prow: a long hull that swells from a fine nose, its underside tucked and its back gently cambered
-  b.loft(M.hull, [
+  const PROW = [
     { z: -200, w: 2.2, h: 1.6, y: -3, round: 3 }, { z: -186, w: 8, h: 4.6, y: -2.6 }, { z: -168, w: 13.5, h: 6.4, y: -2 },
     { z: -150, w: 19, h: 8.4, y: -1.5 }, { z: -128, w: 25, h: 10.6, y: -1 }, { z: -105, w: 30, h: 12.8 },
     { z: -86, w: 33.8, h: 14.6 }, { z: -72, w: 36, h: 15.6 }, { z: -58, w: 38, h: 16.5 },
-  ].map(q => ({ ...HR, ...q })));
+  ];
+  b.loft(M.hull, PROW.map(q => ({ ...HR, ...q })));
   b.loft(M.armor, [
     { z: -197, w: 1.8, h: 0.5, y: -1.4 }, { z: -150, w: 15.5, h: 0.7, y: 6.9 }, { z: -106, w: 25, h: 0.7, y: 12.9 }, { z: -74, w: 30, h: 0.7, y: 16 },
   ]);
@@ -81,6 +153,8 @@ export function buildCarrier(e) {
   b.box(M.red, 0.9, 0.9, 0.9, 4, 67.4, 62);
   b.add(M.armor, new THREE.SphereGeometry(5, 12, 8), 0, 39, 14, 0, 0, 0, 1, 0.7, 1);
   b.loft(M.dark, [{ z: -92, w: 7, h: 4, y: -17 }, { z: -44, w: 12, h: 6, y: -20.5 }, { z: 112, w: 12, h: 6, y: -20.5 }, { z: 144, w: 6, h: 3, y: -16 }].map(q => ({ n: 20, round: 2.6, ...q })));
+  // crust the long foredeck and aft deck in armour plating detail, as on the cruiser
+  greeble(b, M, PROW, { seed: 303, round: 2.7, zMin: -184, zMax: -64, conduits: 6, blocks: 80, pipes: 4, masts: 1, dishes: 1, strakes: 4, ribs: 6 });
   // deck clutter on the roofs and spine
   for (let i = 0; i < 46; i++) {
     const s = r() < 0.5 ? -1 : 1, top = r() < 0.7;
@@ -389,7 +463,9 @@ export function buildCrate() {
 // ------------------------------------------------------------------------------------------ keel section (90 m)
 export function buildSection() {
   const M = mats(), b = new Builder(40), r = rand(909);
-  b.loft(M.hull, [{ z: -45, w: 22, h: 14 }, { z: 45, w: 22, h: 14 }].map(q => ({ ...q, n: 22, round: 2.6 })));
+  const SECT = [{ z: -45, w: 22, h: 14 }, { z: 45, w: 22, h: 14 }];
+  b.loft(M.hull, SECT.map(q => ({ ...q, n: 22, round: 2.6 })));
+  greeble(b, M, SECT, { seed: 414, round: 2.6, scale: 0.8, zMin: -42, zMax: 42, conduits: 4, blocks: 36, pipes: 3, masts: 1, dishes: 0, strakes: 2, ribs: 4 });
   for (let i = 0; i < 6; i++) { const z = -40 + i * 16; b.box(M.dark, 46, 3, 2.4, 0, 0, z); b.box(M.dark, 3, 30, 2.4, 0, 0, z); }
   b.box(M.dark, 8, 8, 94, 0, -17, 0); b.box(M.armor, 30, 1.2, 80, 0, 14.4, 0);
   for (let i = 0; i < 14; i++) b.box(r() < 0.5 ? M.dark : M.armor, 2 + r() * 6, 1 + r() * 2, 3 + r() * 8, (r() - 0.5) * 36, 15.5, (r() - 0.5) * 80);
@@ -484,6 +560,8 @@ export function buildArk(e) {
   b.box(M.dark, 44, 12, 520, 0, -98, 60);
   for (const s of [-1, 1]) for (const y of [-34, -8, 18, 44]) b.box(M.warm, 0.8, 2.2, 640, s * (119.5 - Math.abs(y - 5) * 0.16), y, 40);   // berth decks, lit
   b.tube(M.dark, 3, 3, 150, 0, 180, -300, 8, 0); b.box(M.red, 3, 3, 3, 0, 256, -300);
+  // armour-plate the long hull: conduits, rib bands and clutter scaled up for a 1.2 km ship
+  greeble(b, M, ARK_HULL, { seed: 606, round: 3.2, scale: 3, zMin: -540, zMax: 540, conduits: 16, blocks: 160, pipes: 8, masts: 5, dishes: 4, strakes: 9, ribs: 14 });
   // stern: four ring drives, the same family as the carrier's
   const fx = new THREE.Group();
   for (const [x, y] of [[1, 1], [1, -1], [-1, -1], [-1, 1]]) {
@@ -519,7 +597,8 @@ export function buildArk(e) {
 export function buildCruiser(e) {
   const M = mats(), b = new Builder(40), r = rand(909);
   // a curved armoured hull: flat deck and flanks that radius into a rounded belly, swelling amidships
-  b.loft(M.armor, [{ z: -160, w: 10, h: 6 }, { z: -140, w: 26, h: 10 }, { z: -128, w: 40, h: 14 }, { z: -94, w: 53, h: 17.4 }, { z: -60, w: 62, h: 20 }, { z: 0, w: 65, h: 21.4 }, { z: 60, w: 66, h: 22 }, { z: 128, w: 58, h: 20 }, { z: 150, w: 50, h: 18 }].map(q => ({ ...q, n: 24, round: 2.7 })));
+  const HULL = [{ z: -160, w: 10, h: 6 }, { z: -140, w: 26, h: 10 }, { z: -128, w: 40, h: 14 }, { z: -94, w: 53, h: 17.4 }, { z: -60, w: 62, h: 20 }, { z: 0, w: 65, h: 21.4 }, { z: 60, w: 66, h: 22 }, { z: 128, w: 58, h: 20 }, { z: 150, w: 50, h: 18 }];
+  b.loft(M.armor, HULL.map(q => ({ ...q, n: 24, round: 2.7 })));
   b.loft(M.dark, [{ z: -110, w: 4, h: 6, y: -9 }, { z: -70, w: 7, h: 34, y: -24 }, { z: 0, w: 8, h: 40, y: -27 }, { z: 70, w: 7, h: 38, y: -26 }, { z: 120, w: 4, h: 10, y: -12 }].map(q => ({ ...q, n: 16, round: 2.3 })));   // keel blade, knife-edged but rounded
   // citadel: three softened tiers and a bridge
   b.loft(M.hull, [{ z: -43, w: 15, h: 4, y: 12 }, { z: -34, w: 19, h: 4, y: 14 }, { z: 56, w: 19, h: 4, y: 14 }, { z: 67, w: 14, h: 4, y: 12 }].map(q => ({ ...q, n: 18, round: 2.6 })));
@@ -538,6 +617,8 @@ export function buildCruiser(e) {
   // drives
   for (const x of [-21, -7, 7, 21]) { b.box(M.dark, 12, 14, 16, x, 0, 156); b.box(M.blue, 9.5, 11, 0.4, x, 0, 164.2); }
   b.box(M.hull, 70, 3, 22, 0, 0, 140);
+  // crust the hull in mechanical detail so it reads as a working warship, not a smooth shell
+  greeble(b, M, HULL, { seed: 77, round: 2.7, zMin: -150, zMax: 132, conduits: 9, blocks: 120, pipes: 5, masts: 5, dishes: 3 });
   const g = b.build('cruiser');
   const np = nameplate(((e && e.name) || 'HALCYON').toUpperCase(), 54); np.position.set(33.4, 3.5, 20); np.rotation.y = Math.PI / 2; g.add(np);
   const np2 = nameplate(((e && e.name) || 'HALCYON').toUpperCase(), 54); np2.position.set(-33.4, 3.5, 20); np2.rotation.y = -Math.PI / 2; g.add(np2);
