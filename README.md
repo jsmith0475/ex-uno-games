@@ -35,9 +35,9 @@ Real orbital mechanics. All 25 missions across 2089&ndash;2097. Runs directly in
 
 Every launch opens on **What's New** whenever a new update ships (and you can revisit it anytime from **WHAT'S NEW** on the title menu):
 
-- **Guided Missiles, Flares &amp; Afterburner Boost** &mdash; Lock on and fire guided missiles (`G`), pop decoy flares (`C`) to break enemy locks, and hit `Shift` for an afterburner surge with FOV kick and drive bloom.
+- **Guided Missiles, Flares &amp; Afterburner Boost** &mdash; Lock on and fire guided missiles (`G`), pop decoy flares (`C`) to break incoming Apex raider missile locks, and hit `Shift` for an afterburner surge with FOV kick and drive bloom.
 - **Point-Defense Turrets, Ship Collisions &amp; Wingman Orders** &mdash; *HRV Windward* and allied cruisers fire automated PDC tracers at incoming missiles and rubble, hostile ships collide with sparks and damage, and escorts obey **Cover / Attack / Hold** (`4` / `5` / `6`).
-- **Skirmish Mode &amp; Dynamic Camera Beats** &mdash; Jump straight into repeatable fleet engagements from **SKIRMISH** on the title menu, with hit-confirm markers, directional damage vignettes, and live crew callouts.
+- **Skirmish Mode &amp; Loadouts** &mdash; Jump straight into repeatable fleet engagements from **SKIRMISH** on the title menu, choose **Swift Interceptor** or **RSN Windward**, toggle **Standard / Veteran** difficulty, and track best clear records.
 - **Volumetric Clouds &amp; Atmospheric Lighting** &mdash; Earth now wears a raymarched volumetric cloud shell (`RE + 6 km` to `RE + 26 km`) with Beer-Lambert absorption, Henyey-Greenstein sun-lit silver linings, and reddened terminator light.
 - **Dynamic Drive &amp; Impact Lighting** &mdash; Focused ships cast a dynamic thruster glow onto nearby hulls, while impacts and explosions flash with pooled point lights.
 - **Post-Processing &amp; Adaptive 60 fps** &mdash; Subtle edge chromatic dispersion sharpens the final pass, and an adaptive pixel-ratio governor holds a smooth 60 fps.

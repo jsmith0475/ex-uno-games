@@ -71,3 +71,15 @@ test('escort orders and skirmish scenarios step cleanly', () => {
     assert.ok(m.world.entities.length >= 3);
   }
 });
+
+test('fighter destruction resets phase and launching state cleanly', () => {
+  const m = new Mission(SKIRMISHES[0], { seed: 7 });
+  m.launch();
+  for (let i = 0; i < 240; i++) m.step(DT);
+  m.phase = 'return';
+  m.world.damage(m.fighter, 9999);
+  m.step(DT);
+  assert.equal(m.playerCraft, 'carrier');
+  assert.equal(m.phase, 'play');
+  assert.equal(m.flags.launching, null);
+});

@@ -353,16 +353,56 @@ function playIntro(info, done, replay) {
   }
 }
 
-/** Instant-action Skirmish selector. */
+const SKIRMISH_KEY = 'exuno-noah.skirmish.v1';
+function loadSkirmishBest() { try { return JSON.parse(localStorage.getItem(SKIRMISH_KEY) || '{}'); } catch { return {}; } }
+function saveSkirmishBest(id, kills, time) {
+  try {
+    const b = loadSkirmishBest(), prev = b[id];
+    if (!prev || kills > prev.kills || (kills === prev.kills && time < prev.time)) {
+      b[id] = { kills, time: Math.round(time) };
+      localStorage.setItem(SKIRMISH_KEY, JSON.stringify(b));
+    }
+  } catch { /* private mode */ }
+}
+
+/** Instant-action Skirmish selector with craft & difficulty loadout. */
 function skirmishScreen(back = titleScreen) {
   state = 'briefing';
-  const rows = SKIRMISHES.map((s, i) => `<button class="mrow" data-i="${i}"><span><b>${esc(s.title)}</b><small>${esc(s.desc)}</small></span><i>FLY</i></button>`).join('');
-  show('', `<div class="card wide"><div class="eyebrow">INSTANT ACTION</div><h2>Skirmish</h2>
-    <p class="small" style="margin-bottom:10px">Jump straight into fleet combat with full missiles, flares, and boost. Does not affect your campaign log.</p>
-    <div class="list">${rows}</div>
-    <div class="btns"><button id="s-back">BACK</button></div></div>`);
-  for (const b of screenEl.querySelectorAll('.mrow')) b.onclick = () => { sound.click(); watch = false; begin(SKIRMISHES[Number(b.dataset.i)]); };
-  $('#s-back').onclick = () => { sound.click(); back(); };
+  let craft = 'interceptor', diff = 'standard';
+  const render = () => {
+    const best = loadSkirmishBest();
+    const rows = SKIRMISHES.map((s, i) => {
+      const rec = best[s.id] ? ` · BEST: ${best[s.id].kills} KILLS IN ${best[s.id].time}s` : '';
+      return `<button class="mrow" data-i="${i}"><span><b>${esc(s.title)}</b><small>${esc(s.desc)}${esc(rec)}</small></span><i>FLY</i></button>`;
+    }).join('');
+    show('', `<div class="card wide"><div class="eyebrow">INSTANT ACTION</div><h2>Skirmish</h2>
+      <p class="small" style="margin-bottom:10px">Jump straight into fleet combat with full missiles, flares, and boost. Does not affect your campaign log.</p>
+      <div class="btns" style="margin-bottom:12px">
+        <button id="sk-craft">FLY AS: ${craft === 'interceptor' ? 'SWIFT INTERCEPTOR' : 'RSN WINDWARD'}</button>
+        <button id="sk-diff">DIFFICULTY: ${diff === 'veteran' ? 'VETERAN (+RAIDERS)' : 'STANDARD'}</button>
+      </div>
+      <div class="list">${rows}</div>
+      <div class="btns"><button id="s-back">BACK</button></div></div>`);
+    $('#sk-craft').onclick = () => { sound.click(); craft = craft === 'interceptor' ? 'carrier' : 'interceptor'; render(); };
+    $('#sk-diff').onclick = () => { sound.click(); diff = diff === 'standard' ? 'veteran' : 'standard'; render(); };
+    for (const b of screenEl.querySelectorAll('.mrow')) b.onclick = () => {
+      sound.click(); watch = false;
+      const base = SKIRMISHES[Number(b.dataset.i)];
+      const scn = {
+        ...base,
+        setup(m) {
+          base.setup(m);
+          if (diff === 'veteran') m.raid(2, { from: 5600, tough: 1.25 });
+        },
+        steps: craft === 'carrier'
+          ? (m) => base.steps(m).filter(st => !st.text || !/launch/i.test(st.text))
+          : base.steps,
+      };
+      begin(scn);
+    };
+    $('#s-back').onclick = () => { sound.click(); back(); };
+  };
+  render();
 }
 
 /** The Cinematics page: watch any act intro again. */
@@ -444,7 +484,7 @@ function debrief(r) {
     ${lines.length ? `<div class="stats n${Math.min(4, lines.length)}">${lines.slice(0, 4).map(([k, v]) => `<div><b>${esc(v)}</b><span>${esc(k.toUpperCase())}</span></div>`).join('')}</div>` : ''}
     <div class="btns">${shipLost ? '' : '<button class="go" id="s-cont">CONTINUE</button>'}<button class="${shipLost ? 'go' : ''}" id="s-again">FLY IT AGAIN</button></div>
     <p class="small">Continue writes this into the ship's log. Fly it again and it never happened. ${FAN}</p></div>`);
-  const c = $('#s-cont'); if (c) c.onclick = () => { sound.click(); if (sc.id.startsWith('skirmish-')) { titleScreen(); return; } record(camp, sc, r, d); save(localStorage, camp); deck(); };
+  const c = $('#s-cont'); if (c) c.onclick = () => { sound.click(); if (sc.id.startsWith('skirmish-')) { if (r.success) saveSkirmishBest(sc.id, mission.kills, mission.time); titleScreen(); return; } record(camp, sc, r, d); save(localStorage, camp); deck(); };
   $('#s-again').onclick = () => { sound.click(); if (sc.id.startsWith('skirmish-')) begin(sc); else briefing(sc); };
 }
 
@@ -477,6 +517,7 @@ window.addEventListener('keydown', e => {
   if (state === 'paused' && (k === 'p' || k === 'Escape')) { const b = $('#s-ok'); if (b) b.click(); return; }
   if (state === 'choice' && /^[1-4]$/.test(k)) { pickChoice(Number(k) - 1); return; }
   if (state !== 'flight') return;
+  sound.start();
   if (!e.repeat) {
     const m = mission;
     if (k === 'h') { const on = m.toggleHelm(); hud.banner(on ? 'Helm assist' : 'You have the controls', 1.6); sound.click(); }

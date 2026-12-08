@@ -170,8 +170,8 @@ export const FLEET = [
     desc: "A small, fast single-seat craft launched from the Windward's hangar, almost all engine and gun behind a thin armoured nose. Armed with rapid-fire cannons, 6 lock-on guided missiles (G), 8 decoy flares (C), and an afterburner boost (Shift).",
     role: 'Your own hands on the controls in a battle, and your wingman escort in fleet engagements. When raiders close on the yard or a convoy, you launch ahead of the Windward and break up what you can.' },
   { m: 'raider', name: 'Apex raider', tag: 'THE ENEMY · APEX RAIDER',
-    desc: 'Lean, scarred and lopsided, cobbled from salvage and bad intent. It does not carry people; it takes from those who do. Weathered armour, exposed guns, a hull that has already seen too much war.',
-    role: 'The ships of the Apex War, striking at the lifts and the yard through 2095 to 2097. Every one driven off is a convoy that reaches orbit.' },
+    desc: 'Lean, scarred and lopsided, cobbled from salvage and bad intent. It does not carry people; it takes from those who do. Weathered armour, exposed cannons, and salvage-rigged guided missiles on a hull that has already seen too much war.',
+    role: 'The ships of the Apex War, striking at the lifts and the yard through 2095 to 2097. Their missile salvos force you to rely on Windward PDCs, decoy flares, and afterburner dodges.' },
 ];
 
 /** The fleet page shell. The selector and live viewer are wired in main.js (fleetScreen). */

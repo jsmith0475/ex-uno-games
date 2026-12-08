@@ -7,7 +7,7 @@ export const RELEASES = [
     id: 'combat-and-skirmish',
     date: '2026-12-08',
     title: 'Guided missiles, flares, afterburner boost, PDCs, and Skirmish mode',
-    text: 'The Swift interceptor now carries lock-on guided missiles (G), decoy flares (C), and an afterburner boost (Shift) with FOV kick. Capital ships and cruisers fire automated point-defense tracers against incoming missiles and rubble, ships collide with sparks and impact shake, escorts obey Cover/Attack/Hold orders (4/5/6), and a new Skirmish menu lets you jump straight into fleet battles.',
+    text: 'The Swift interceptor now carries lock-on guided missiles (G), decoy flares (C), and an afterburner boost (Shift) with FOV kick, while Apex raiders fire guided missiles of their own. Capital ships and cruisers fire automated point-defense tracers against incoming missiles and rubble, ships collide with sparks and impact shake, escorts obey Cover/Attack/Hold orders (4/5/6), and Skirmish lets you pick Swift or Windward, Standard or Veteran difficulty, and tracks best runs.',
   },
   {
     id: 'noah-3d-graphics',
