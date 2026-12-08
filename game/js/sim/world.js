@@ -26,6 +26,8 @@ export class World {
     this.t = this.nb.t;
     this.entities = [];
     this.shots = [];
+    this.missiles = [];
+    this.flares = [];
     this.events = [];          // drained by whoever draws and plays sound
     this._bodies();
   }
@@ -44,8 +46,40 @@ export class World {
   /** Fire one shot from `e` along `dir` (world, unit). */
   fire(e, dir, gun, muzzle = e.pos) {
     this.shots.push({ pos: muzzle.slice(), vel: addScaled(e.vel, dir, gun.speed), life: gun.life, team: e.team,
-      gun, from: e.id, kind: e.kind });
-    this.emit('shot', { kind: e.kind, id: e.id });
+      gun, from: e.id, kind: e.kind, pdc: !!gun.pdc });
+    this.emit(gun.pdc ? 'pdc' : 'shot', { kind: e.kind, id: e.id, pos: muzzle.slice(), dir: dir.slice() });
+  }
+
+  /** Launch a guided missile from `e` toward `target`. */
+  fireMissile(e, target, spec, muzzle = e.pos) {
+    const dir = target ? norm(sub(target.pos, muzzle)) : qRot(e.q, [0, 0, -1]);
+    this.missiles.push({
+      id: nextId++,
+      pos: muzzle.slice(),
+      vel: addScaled(e.vel, dir, spec.speed * 0.45),
+      dir,
+      life: spec.life,
+      team: e.team,
+      from: e.id,
+      kind: e.kind,
+      targetId: target ? target.id : null,
+      spec,
+      hp: 8,
+    });
+    this.emit('missile', { id: e.id, kind: e.kind, pos: muzzle.slice(), targetId: target ? target.id : null });
+  }
+
+  /** Deploy decoy flares from `e` to break incoming missile locks. */
+  deployFlare(e) {
+    const fwd = qRot(e.q, [0, 0, -1]);
+    const right = qRot(e.q, [1, 0, 0]);
+    const up = qRot(e.q, [0, 1, 0]);
+    for (let i = -1; i <= 1; i++) {
+      const side = addScaled(scale(right, i * 38), up, (i === 0 ? 1 : -0.5) * 28);
+      const v = add(addScaled(e.vel, fwd, -25), side);
+      this.flares.push({ pos: e.pos.slice(), vel: v, life: 2.8, team: e.team, from: e.id });
+    }
+    this.emit('flare', { id: e.id, pos: e.pos.slice() });
   }
 
   /**
@@ -68,7 +102,102 @@ export class World {
       e.q = qIntegrate(e.q, e.w, dt);
     }
     if (place) place(dt);
+    this._collisions();
+    this._flares(dt);
+    this._missiles(dt);
     this._shots(dt);
+  }
+
+  _collisions() {
+    const list = this.entities;
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i];
+      if (!a.alive || a.hidden || a.noHit || a.kinematic) continue;
+      for (let j = i + 1; j < list.length; j++) {
+        const b = list[j];
+        if (!b.alive || b.hidden || b.noHit || b.kinematic || a.team === b.team) continue;
+        if (a.kind === 'pod' || b.kind === 'pod' || a.kind === 'buoy' || b.kind === 'buoy' || a.kind === 'crate' || b.kind === 'crate') continue;
+        const d = sub(b.pos, a.pos);
+        const minR = (a.spec.radius + b.spec.radius) * 0.82;
+        const dist = len(d);
+        if (dist > 0 && dist < minR) {
+          const n = scale(d, 1 / dist);
+          const relV = sub(a.vel, b.vel);
+          const vn = dot(relV, n);
+          const mid = addScaled(a.pos, n, a.spec.radius * 0.82);
+          // Separate gently
+          const push = (minR - dist) * 0.5;
+          a.pos = addScaled(a.pos, n, -push);
+          b.pos = addScaled(b.pos, n, push);
+          if (vn > 0) {
+            const impulse = vn * 0.65;
+            a.vel = addScaled(a.vel, n, -impulse);
+            b.vel = addScaled(b.vel, n, impulse);
+            const dmg = Math.min(45, Math.max(2, vn * 0.14));
+            this.emit('collision', { a: a.id, b: b.id, pos: mid, speed: vn });
+            this.damage(a, dmg, { pos: mid, from: b.id, kind: b.kind });
+            this.damage(b, dmg, { pos: mid, from: a.id, kind: a.kind });
+          }
+        }
+      }
+    }
+  }
+
+  _flares(dt) {
+    const keep = [];
+    for (const f of this.flares) {
+      f.vel = addScaled(f.vel, this.gravity(f.pos), dt);
+      f.pos = addScaled(f.pos, f.vel, dt);
+      f.life -= dt;
+      if (f.life > 0) keep.push(f);
+    }
+    this.flares = keep;
+  }
+
+  _missiles(dt) {
+    const keep = [];
+    for (const m of this.missiles) {
+      m.life -= dt;
+      if (m.life <= 0 || m.hp <= 0) continue;
+      let tgt = m.targetId ? this.byId(m.targetId) : null;
+      if (tgt && (!tgt.alive || tgt.hidden)) tgt = null;
+      // Check if an active decoy flare near the target seduces this missile
+      if (tgt && this.flares.length) {
+        const decoy = this.flares.find(f => f.team === tgt.team && len(sub(f.pos, tgt.pos)) < 650);
+        if (decoy) { tgt = null; m.targetId = null; m.decoyed = true; }
+      }
+      if (tgt) {
+        const rel = sub(tgt.pos, m.pos);
+        const dist = len(rel);
+        const tGo = Math.min(1.5, dist / Math.max(200, len(sub(tgt.vel, m.vel)) + 350));
+        const aim = norm(sub(addScaled(tgt.pos, tgt.vel, tGo), m.pos));
+        const cur = m.dir;
+        const maxTurn = m.spec.turnRate * dt;
+        const c = clamp(dot(cur, aim), -1, 1);
+        const ang = Math.acos(c);
+        if (ang > 1e-4) {
+          const t = Math.min(1, maxTurn / ang);
+          m.dir = norm(add(scale(cur, 1 - t), scale(aim, t)));
+        }
+      }
+      const g = this.gravity(m.pos);
+      m.vel = addScaled(m.vel, addScaled(g, m.dir, m.spec.acc), dt);
+      m.pos = addScaled(m.pos, m.vel, dt);
+      // Hit check
+      let hit = null;
+      for (const e of this.entities) {
+        if (!e.alive || e.hidden || e.team === m.team || e.id === m.from || e.noHit) continue;
+        const r = e.spec.radius * 1.35 + 18;
+        if (len(sub(e.pos, m.pos)) <= r) { hit = e; break; }
+      }
+      if (hit) {
+        this.damage(hit, m.spec.damage, { pos: m.pos.slice(), from: m.from, kind: 'missile' });
+        this.emit('missileHit', { pos: m.pos.slice(), targetId: hit.id, kind: hit.kind });
+      } else if (len(m.pos) > R_EARTH) {
+        keep.push(m);
+      }
+    }
+    this.missiles = keep;
   }
 
   _shots(dt) {

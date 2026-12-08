@@ -146,16 +146,17 @@ export class Sound {
   }
 
   /** The drive: `throttle` 0..1, `small` true for an interceptor or tug. Also turns the hull and channel beds on in flight. */
-  setDrive(throttle, small) {
+  setDrive(throttle, small, boostOn = false) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
+    const b = boostOn ? 1.4 : 1;
     if (!this.inFlight) { this.inFlight = true; this.hull.gain.setTargetAtTime(0.02, t, 1); this.channel.gain.setTargetAtTime(0.008, t, 1.5); if (this.space.gain.value < 0.02) this.space.gain.setTargetAtTime(0.09, t, 2); }
-    this.drive.gain.setTargetAtTime(0.045 + throttle * (small ? 0.18 : 0.26), t, 0.15);
-    this.o1.frequency.setTargetAtTime((small ? 70 : 38) + throttle * (small ? 60 : 16), t, 0.2);
-    this.o2.frequency.setTargetAtTime((small ? 105 : 57) + throttle * (small ? 90 : 24), t, 0.2);
-    this.nf.frequency.setTargetAtTime(200 + throttle * (small ? 900 : 300), t, 0.2);
-    this.whine.gain.setTargetAtTime(small ? throttle * 0.05 : 0, t, 0.2);    // the fighter's rising whine
-    this.wo.frequency.setTargetAtTime(420 + throttle * 520, t, 0.2);
+    this.drive.gain.setTargetAtTime(Math.min(0.36, (0.045 + throttle * (small ? 0.18 : 0.26)) * b), t, 0.15);
+    this.o1.frequency.setTargetAtTime((small ? 70 : 38) + throttle * (small ? 60 : 16) + (boostOn ? 22 : 0), t, 0.2);
+    this.o2.frequency.setTargetAtTime((small ? 105 : 57) + throttle * (small ? 90 : 24) + (boostOn ? 32 : 0), t, 0.2);
+    this.nf.frequency.setTargetAtTime((200 + throttle * (small ? 900 : 300)) * (boostOn ? 1.35 : 1), t, 0.2);
+    this.whine.gain.setTargetAtTime(small ? Math.min(0.11, throttle * 0.05 * b) : 0, t, 0.2);    // the fighter's rising whine
+    this.wo.frequency.setTargetAtTime(420 + throttle * 520 + (boostOn ? 240 : 0), t, 0.2);
   }
 
   /** On the deck and the title: cut the drive and settle the beds to calm. */
@@ -230,6 +231,20 @@ export class Sound {
     this._tone('square', 120, 60, 0.08, 0.14); this._burst(1.6, 0.4, 300, 2600, 'bandpass', 0.05, 0.8, 0.4); this._tone('sawtooth', 50, 440, 1.3, 0.14, 0.05);
   }
   click() { this._tone('sine', 1000, 680, 0.06, 0.15); }
+  missileFire() {
+    this._burst(0.35, 0.22, 1600, 320, 'bandpass', 0, 1.1, 0.25);
+    this._tone('sawtooth', 260, 620, 0.22, 0.12);
+  }
+  missileLock() {
+    this._tone('sine', 1480, 1480, 0.06, 0.09, 0);
+    this._tone('sine', 1960, 1960, 0.08, 0.1, 0.07);
+  }
+  hitConfirm() { this._tone('triangle', 1420, 980, 0.05, 0.09); }
+  flare() {
+    this._burst(0.14, 0.14, 3400, 900, 'highpass', 0, 1.2);
+    this._tone('sine', 920, 420, 0.09, 0.07);
+  }
+  pdc() { this._tone('square', 1700, 640, 0.035, 0.045); }
 
   _verbDest() { if (!this.ctx) return null; const g = this.ctx.createGain(); g.gain.value = 0.6; g.connect(this.verb); return g; }
 }

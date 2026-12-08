@@ -46,7 +46,8 @@ const skipTo = async (test, max = 40) => { for (let i = 0; i < max; i++) { if (a
 
 // --- title, the story so far, the command deck, orders
 // introvid=0 shows the act intro as its title-card fallback, so the flow is tested without loading video.
-await page.goto(base + '?q=low&introvid=0');
+// whatsnew=0 skips the startup What's New card so the test goes straight to the title menu.
+await page.goto(base + '?q=low&introvid=0&whatsnew=0');
 await page.waitForSelector('#s-new', { timeout: 60000 });
 check(/NOAH PROTOCOL/i.test(await page.textContent('#screen')), 'title screen names the game');
 check(/unofficial/i.test(await page.textContent('body')), 'the page says it is unofficial');
@@ -112,7 +113,7 @@ await page.click('#s-cont'); await page.waitForSelector('#s-orders');
 check(await np('__np.camp.flags.data') === 'sealed' && await np('__np.camp.log.length') === 2, 'the decision is in the campaign record');
 
 // --- the save: a fresh page offers to continue from mission three
-await page.goto(base + '?q=low'); await page.waitForSelector('#s-cont', { timeout: 60000 });
+await page.goto(base + '?q=low&whatsnew=0'); await page.waitForSelector('#s-cont', { timeout: 60000 });
 check(/2 OF/.test(await page.textContent('#screen')), 'a new visit finds the saved story');
 await page.click('#s-cont'); await page.waitForSelector('#s-orders');
 check(/The Pass/i.test(await page.textContent('#screen')), 'continue goes to mission three');
@@ -140,7 +141,7 @@ for (const [id, test, what] of [
 await page.waitForSelector('#s-again'); await shot('9-after-action');
 
 // --- the end of the story: the record is read back on the command deck
-await page.goto(base + '?q=low'); await page.waitForSelector('#s-new', { timeout: 60000 });
+await page.goto(base + '?q=low&whatsnew=0'); await page.waitForSelector('#s-new', { timeout: 60000 });
 await page.evaluate(() => { const ids = __np.MISSIONS.map(m => m.id), done = {}; for (const id of ids) done[id] = { success: true, saved: 0, lost: 0, title: 'Done', text: 'Done.', lines: [] };
   localStorage.setItem('exuno-noah.campaign.v1', JSON.stringify({ v: 1, at: ids.length, ship: 'HRV Windward', saved: 19955, lost: 310, done, log: ids, flags: { haleDeal: 'hull', riggersListed: true, cruiserAlly: true, lastSite: 'camp', stowaways: true, gaveBarge: true, tender: 'saved' } })); });
 await page.reload(); await page.waitForSelector('#s-cont', { timeout: 60000 }); await page.click('#s-cont'); await page.waitForSelector('.epilogue');
@@ -153,7 +154,7 @@ await page.click('#s-list'); await page.waitForSelector('.mrow');
 check((await page.$$('.mrow')).length === 25 && /DEPARTURE/.test(await page.textContent('#screen')), 'all 25 missions are listed, with the day of departure');
 
 // the title menus: reading pages, the ship's log with a kept story, and demo mode
-await page.goto(base + '?q=low&introvid=0'); await page.waitForSelector('#s-demo');
+await page.goto(base + '?q=low&introvid=0&whatsnew=0'); await page.waitForSelector('#s-demo');
 await page.click('#s-science'); await page.waitForSelector('#live div');
 const live1 = await page.textContent('#live'); await page.waitForTimeout(2500); const live2 = await page.textContent('#live');
 check(/minutes/.test(live1) && /km away today/.test(live1), 'the science page shows live numbers from the flight code');

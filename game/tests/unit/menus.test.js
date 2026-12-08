@@ -96,3 +96,21 @@ test('the ice comes down year by year and reaches each lift site by the day it i
   // sites named for ice (shelf, front) are at the ice edge on their day, within the ragged margin the picture uses
   for (const m of MISSIONS) { const s = m.place && m.place.site; if (s && /Ice/.test(s.name)) assert.ok(Math.abs(s.lat - iceLat(m.date)) < 6, `${s.name}: ${s.lat} vs ${iceLat(m.date).toFixed(1)}`); }
 });
+
+test("what's new shows unseen updates on launch, respects whatsnew=0/1, and marks seen", async () => {
+  const { RELEASES, SEEN_KEY, unseenReleases, shouldShowWhatsNew, markWhatsNewSeen, whatsNewHtml } = await import('../../js/ui/whatsnew.js');
+  assert.ok(SEEN_KEY.startsWith('exuno-noah.'));
+  assert.ok(RELEASES.length >= 1);
+  assert.equal(unseenReleases(null).length, RELEASES.length);
+  assert.equal(unseenReleases(RELEASES[0].id).length, 0);
+  const s = store();
+  assert.equal(shouldShowWhatsNew('', s), true);
+  assert.equal(shouldShowWhatsNew('?whatsnew=0', s), false);
+  markWhatsNewSeen(s);
+  assert.equal(shouldShowWhatsNew('', s), false);
+  assert.equal(shouldShowWhatsNew('?whatsnew=1', s), true);
+  const html = whatsNewHtml({ unseen: [RELEASES[0]], onLaunch: true });
+  assert.match(html, /What's New/);
+  assert.match(html, /CONTINUE TO GAME/);
+  assert.ok(!/<script|<img|https?:/i.test(html), 'no scripts, pictures or outside links');
+});

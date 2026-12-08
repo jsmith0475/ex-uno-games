@@ -15,7 +15,7 @@ function mulberry(seed) {
 }
 const nearest = (me, list) => list.reduce((b, e) => (!b || dist(e.pos, me.pos) < dist(b.pos, me.pos) ? e : b), null);
 const fmtKm = d => d >= 10000 ? (d / 1000).toFixed(0) + ' km' : d >= 1000 ? (d / 1000).toFixed(1) + ' km' : d.toFixed(0) + ' m';
-export const blankInput = () => ({ pitch: 0, yaw: 0, roll: 0, thrust: 0, strafeX: 0, strafeY: 0, fire: false, cut: false, full: false });
+export const blankInput = () => ({ pitch: 0, yaw: 0, roll: 0, thrust: 0, strafeX: 0, strafeY: 0, fire: false, cut: false, full: false, boost: false, fireMissile: false, flare: false });
 
 export class Mission {
   /**
@@ -60,12 +60,15 @@ export class Mission {
     const start = sc.start || {};
     this.carrier = w.add(makeEntity(SPECS.carrier, { name: story.ship || 'RSN Windward', ...this.at(this.station, { along: -(start.behind ?? 20e3), up: start.up || 0, across: start.across || 0 }) }));
     this.carrier.q = this._frameQ(this.carrier);
-    this.carrier.ctl = { throttle: 0, helm: false, order: 'manual' };
+    this.carrier.ctl = { throttle: 0, helm: false, order: 'manual', boost: SPECS.carrier.boost.cap, boostOn: false, pdcCool: 0 };
     this.cfg = { ship: this.carrier.name, station: this.station.name, site: P.site || null, alarm: 0 };
     this.raiders = []; this.items = []; this.movers = []; this.hazards = []; this.allies = [];
     this.fighter = null; this.craftKind = 'interceptor';
     this.fightersLeft = 3; this.fightersLost = 0; this.craftNames = { interceptor: ['Kite One', 'Kite Two', 'Kite Three'], tug: ['Mule One', 'Mule Two', 'Mule Three'] };
     this.playerCraft = 'carrier';
+    this.escortOrder = 'attack';
+    this.lockId = null; this.lockProgress = 0; this.missileCool = 0; this.flareCool = 0;
+    this.lastCombatCall = -20; this.hullWarned = false;
     this.input = blankInput();
     this.time = 0; this.phase = 'play';
     this.flags = {}; this.comms = []; this.stats = {};
@@ -210,7 +213,14 @@ export class Mission {
     const c = this.carrier, kind = this.craftKind, n = 3 - this.fightersLeft;
     this.fightersLeft--;
     const f = this.fighter = this.world.add(makeEntity(SPECS[kind], { name: this.craftNames[kind][n], kinematic: true }));
-    f.ctl = { setSpeed: 0, assist: true, helm: c.ctl.helmWanted || false, refId: c.id };
+    const fSpec = SPECS[kind];
+    f.ctl = {
+      setSpeed: 0, assist: true, helm: c.ctl.helmWanted || false, refId: c.id,
+      missiles: fSpec.missile ? fSpec.missile.count : 0,
+      flares: fSpec.flares || 0,
+      boost: fSpec.boost ? fSpec.boost.cap : 0,
+      boostOn: false,
+    };
     this.flags.launching = { t: 0 }; this.flags.launched = true;
     this.playerCraft = 'fighter'; c.ctl.helm = true; this.selected = null;
     this._ride(f, 0);
@@ -221,6 +231,26 @@ export class Mission {
   toggleHelm() { const c = this.player.ctl; c.helm = !c.helm; this.carrier.ctl.helmWanted = c.helm; return c.helm; }
   toggleAssist() { if (this.fighter) { this.fighter.ctl.assist = !this.fighter.ctl.assist; return this.fighter.ctl.assist; } return true; }
   order(o) { if (this.playerCraft === 'carrier') { this.carrier.ctl.order = o; this.carrier.ctl.helm = false; } }
+  setEscortOrder(o) { if (o === 'cover' || o === 'attack' || o === 'hold') this.escortOrder = o; }
+  fireMissile() {
+    const p = this.player, M = p && p.spec.missile;
+    if (!p || !p.alive || !M || !p.ctl || p.ctl.missiles <= 0 || this.missileCool > 0) return false;
+    const tgt = this.lockId ? this.world.byId(this.lockId) : this.target();
+    if (!tgt || !tgt.alive || tgt.team === p.team || this.lockProgress < 0.99) return false;
+    this.world.fireMissile(p, tgt, M);
+    p.ctl.missiles--;
+    this.lockProgress = 0;
+    this.missileCool = 1.1;
+    return true;
+  }
+  deployFlare() {
+    const p = this.player;
+    if (!p || !p.alive || !p.ctl || !p.ctl.flares || p.ctl.flares <= 0 || this.flareCool > 0) return false;
+    this.world.deployFlare(p);
+    p.ctl.flares--;
+    this.flareCool = 1.2;
+    return true;
+  }
   /** Answer the question on the screen. */
   choose(i) {
     const c = this.pendingChoice; if (!c) return;
@@ -239,12 +269,16 @@ export class Mission {
     if (this.pendingChoice) return;                       // the world waits for the captain's answer
     const w = this.world;
     this.time += dt;
+    if (this.missileCool > 0) this.missileCool = Math.max(0, this.missileCool - dt);
+    if (this.flareCool > 0) this.flareCool = Math.max(0, this.flareCool - dt);
     this._beats();
     this._stepTick(dt);
     this._flyCarrier(dt);
     this._flyFighter(dt);
     for (const r of this.raiders) this._flyRaider(r, dt);
     for (const a of this.allies) this._flyAlly(a, dt);
+    this._pdcTick(dt);
+    this._updateLock(dt);
     for (const e of w.entities) if (e.gunCool > 0) e.gunCool -= dt;
     w.step(dt, () => {
       if (this.station.spin !== undefined) this.station.spin += dt * 0.105;
@@ -256,6 +290,7 @@ export class Mission {
     });
     this._collide(dt);
     this._watch();
+    this._combatCallouts();
     if (this.phase !== 'done') {
       const why = (this.carrier.hull <= 0 && 'The ship is lost.') || (this.sc.lose && this.sc.lose(this));
       if (why) this._finish(false, why);
@@ -334,6 +369,17 @@ export class Mission {
     else if (ctl.order === 'retro') { const tv = sub(c.vel, base); if (len(tv) > 0.5) face = scale(tv, -1); }
     else if (ctl.order === 'pro') { const tv = sub(c.vel, base); if (len(tv) > 0.5) face = tv; }
     capitalManual(c, inp, ctl.throttle, dt, face);
+    const B = c.spec.boost;
+    if (B) {
+      if (inp.boost && ctl.boost > 0.15 && ctl.throttle > 0.05) {
+        ctl.boostOn = true;
+        ctl.boost = Math.max(0, ctl.boost - B.rate * dt);
+        c.acc = scale(c.acc, B.mult);
+      } else {
+        ctl.boostOn = false;
+        ctl.boost = Math.min(B.cap, ctl.boost + B.regen * dt);
+      }
+    }
   }
 
   // ---------------------------------------------------------------------------------------- the small craft
@@ -360,6 +406,19 @@ export class Mission {
       ctl.setSpeed = clamp(dot(sub(f.vel, ref.vel), qRot(f.q, FWD)), -150, S.maxSetSpeed);
     }
     if (inp.fire && S.gun) tryFire(this.world, f, dt, this.rng);
+    if (inp.fireMissile) this.fireMissile();
+    if (inp.flare) this.deployFlare();
+    const B = S.boost;
+    if (B) {
+      if (inp.boost && ctl.boost > 0.15 && (inp.thrust > 0 || ctl.setSpeed > 20)) {
+        ctl.boostOn = true;
+        ctl.boost = Math.max(0, ctl.boost - B.rate * dt);
+        f.acc = scale(f.acc, B.mult);
+      } else {
+        ctl.boostOn = false;
+        ctl.boost = Math.min(B.cap, ctl.boost + B.regen * dt);
+      }
+    }
   }
 
   /** The crew's flight computer for the small craft. The step in hand says what it is after. */
@@ -499,7 +558,17 @@ export class Mission {
   // ---------------------------------------------------------------------------------------- friends
   _flyAlly(e, dt) {
     if (!e.alive || e.idle) return;
-    const S = e.spec, act = this.activeRaiders(), tgt = act.length ? nearest(e, act) : null;
+    const S = e.spec, act = this.activeRaiders();
+    let tgt = null;
+    if (this.escortOrder !== 'hold' && act.length) {
+      if (this.escortOrder === 'cover') {
+        const vip = this.movers.find(m => m.e.alive && m.e.team === 'remnant')?.e || this.carrier;
+        tgt = nearest(vip, act);
+      } else {
+        const sel = this.selected && this.world.byId(this.selected);
+        tgt = (sel && sel.team === 'raider' && act.includes(sel)) ? sel : nearest(e, act);
+      }
+    }
     if (S.turret) {                       // a capital ship: it is held on its post by a mover; the guns track alone
       const T = S.turret;
       if (tgt && e.gunCool <= 0 && dist(tgt.pos, e.pos) < T.range) {
@@ -524,6 +593,67 @@ export class Mission {
     smallCraftDrive(e, want, 0.8);
     turnToward(e, ratesToFace(e, face), dt);
     if (fire) tryFire(this.world, e, dt, this.rng);
+  }
+
+  _pdcTick(dt) {
+    const defenders = [this.carrier, ...this.allies].filter(e => e && e.alive && e.spec.pdc);
+    for (const d of defenders) {
+      d.pdcCool = Math.max(0, (d.pdcCool || 0) - dt);
+      if (d.pdcCool > 0) continue;
+      const P = d.spec.pdc;
+      // 1. Intercept incoming enemy missiles first
+      const m = this.world.missiles.find(ms => ms.team !== d.team && dist(ms.pos, d.pos) < P.range);
+      if (m) {
+        d.pdcCool = 1 / P.rate;
+        m.hp -= 3;
+        const dir = norm(sub(m.pos, d.pos));
+        this.world.fire(d, dir, { ...P, pdc: true }, d.pos);
+        continue;
+      }
+      // 2. Otherwise shred close hazardous rubble threatening the ship
+      const h = this.hazards.find(hz => hz.alive && dist(hz.pos, d.pos) < P.range * 0.75);
+      if (h) {
+        d.pdcCool = 1 / P.rate;
+        const dir = norm(sub(h.pos, d.pos));
+        this.world.fire(d, dir, { ...P, pdc: true }, d.pos);
+      }
+    }
+  }
+
+  _updateLock(dt) {
+    const p = this.player, M = p && p.spec.missile;
+    if (!p || !p.alive || !M || !p.ctl || p.ctl.missiles <= 0 || this.missileCool > 0) {
+      this.lockId = null; this.lockProgress = 0; return;
+    }
+    const tgt = this.target();
+    if (!tgt || !tgt.alive || tgt.team === p.team) { this.lockId = null; this.lockProgress = 0; return; }
+    const rel = sub(tgt.pos, p.pos), r = len(rel);
+    const inCone = r > 1 && r <= M.lockRange && noseError(p, rel) <= M.lockCone;
+    if (!inCone) {
+      this.lockId = tgt.id;
+      this.lockProgress = Math.max(0, this.lockProgress - dt * 0.9);
+      return;
+    }
+    if (this.lockId !== tgt.id) { this.lockId = tgt.id; this.lockProgress = 0; }
+    const prev = this.lockProgress;
+    this.lockProgress = Math.min(1, this.lockProgress + dt / M.lockTime);
+    if (prev < 1 && this.lockProgress >= 1) this.world.emit('lock', { id: p.id, targetId: tgt.id });
+  }
+
+  _combatCallouts() {
+    if (!this.carrier || !this.carrier.alive) return;
+    if (!this.hullWarned && this.carrier.hull < this.carrier.spec.hull * 0.45) {
+      this.hullWarned = true;
+      this.say('Chief Lindqvist', 'Hull integrity below forty-five percent. Hold her together, Captain.', 'crew');
+    }
+    if (this.time - this.lastCombatCall < 16) return;
+    for (const ev of this.world.events) {
+      if (ev.type === 'destroyed' && ev.kind === 'raider') {
+        this.lastCombatCall = this.time;
+        this.say('Cmdr. Okafor', 'Splash one raider. Stay sharp.', 'crew');
+        break;
+      }
+    }
   }
 
   // ---------------------------------------------------------------------------------------- things that bump

@@ -20,6 +20,7 @@ export class Hud {
       banner: $('#banner', root), where: $('#where', root),
     };
     this.commUntil = 0; this.commQueue = []; this.bannerUntil = 0; this._objKey = ''; this._slow = 0;
+    this.hitConfirmUntil = 0; this.dmgFlashUntil = 0;
     this.resize();
   }
   resize() {
@@ -27,6 +28,8 @@ export class Hud {
     this.w = c.clientWidth; this.h = c.clientHeight; c.width = this.w * d; c.height = this.h * d; this.d = d;
   }
   comm(m) { this.commQueue.push(m); }
+  hitConfirm() { this.hitConfirmUntil = performance.now() + 240; }
+  dmgFlash() { this.dmgFlashUntil = performance.now() + 360; }
   banner(text, secs = 3, kind = '') { const b = this.el.banner; b.textContent = text; b.className = 'show ' + kind; this.bannerUntil = performance.now() + secs * 1000; }
 
   /** Draw one frame. `st` = { mission, view, mouse: {x, y} (-1..1), now, warp, mapMode } */
@@ -36,6 +39,15 @@ export class Hud {
     g.clearRect(0, 0, W, H);
     const me = m.player, fighter = m.playerCraft === 'fighter', tgt = m.target();
     g.lineWidth = 1.25; g.font = '11px ui-monospace, Menlo, Consolas, monospace'; g.textBaseline = 'middle';
+    // Damage / low-hull edge vignette
+    const hpFrac = me.spec.hull ? me.hull / me.spec.hull : 1;
+    if (now < this.dmgFlashUntil || hpFrac < 0.4) {
+      const pulse = now < this.dmgFlashUntil ? (this.dmgFlashUntil - now) / 360 * 0.28 : (0.12 + 0.08 * Math.sin(now * 0.008));
+      const grad = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.7);
+      grad.addColorStop(0, 'rgba(255,60,30,0)');
+      grad.addColorStop(1, `rgba(255,60,30,${pulse.toFixed(3)})`);
+      g.fillStyle = grad; g.fillRect(0, 0, W, H);
+    }
     // --- every contact gets a small mark; the target gets a full bracket
     const placed = [], map = view.mode === 'map';
     const order = m.world.entities.slice().sort((a, b) => (b === tgt) - (a === tgt));
@@ -77,7 +89,7 @@ export class Hud {
       g.strokeStyle = TEAL;
       if (nose.front) { g.beginPath(); g.arc(nose.x, nose.y, 14, 0, 6.283); g.moveTo(nose.x - 24, nose.y); g.lineTo(nose.x - 8, nose.y); g.moveTo(nose.x + 8, nose.y); g.lineTo(nose.x + 24, nose.y); g.moveTo(nose.x, nose.y - 24); g.lineTo(nose.x, nose.y - 8); g.stroke(); g.fillStyle = TEAL; g.fillRect(nose.x - 1, nose.y - 1, 2, 2); }
       // where the mouse is steering
-      if (!me.ctl.helm) { const mx = cx + st.mouse.x * H * 0.35, my = cy + st.mouse.y * H * 0.35; g.strokeStyle = DIM; g.beginPath(); g.arc(mx, my, 5, 0, 6.283); g.moveTo(cx, cy); g.lineTo(mx, my); g.stroke(); }
+      if (!me.ctl.helm && st.mouse.inside) { const mx = cx + st.mouse.x * H * 0.35, my = cy + st.mouse.y * H * 0.35; g.strokeStyle = DIM; g.beginPath(); g.arc(mx, my, 5, 0, 6.283); g.moveTo(cx, cy); g.lineTo(mx, my); g.stroke(); }
       // lead mark: put the sight on it to hit
       if (tgt && tgt.team === 'raider') {
         const d = dist(tgt.pos, me.pos);
@@ -96,6 +108,42 @@ export class Hud {
       if (sp > 2) {
         const p = view.project(add(me.pos, scale(norm(rv), 20000)));
         if (p.front) { g.strokeStyle = WARM; g.beginPath(); g.arc(p.x, p.y, 8, 0, 6.283); g.moveTo(p.x - 14, p.y); g.lineTo(p.x - 8, p.y); g.moveTo(p.x + 8, p.y); g.lineTo(p.x + 14, p.y); g.moveTo(p.x, p.y - 14); g.lineTo(p.x, p.y - 8); g.stroke(); }
+      }
+    }
+    // Missile lock ring & hit-confirm X & incoming missile alerts
+    if (!map && tgt && tgt.alive && m.lockProgress > 0) {
+      const pt = view.project(tgt.pos);
+      if (pt.front) {
+        const locked = m.lockProgress >= 0.99;
+        g.strokeStyle = locked ? RED : WARM;
+        g.lineWidth = locked ? 2 : 1.5;
+        g.beginPath();
+        g.arc(pt.x, pt.y, 26, -Math.PI / 2, -Math.PI / 2 + m.lockProgress * Math.PI * 2);
+        g.stroke();
+        if (locked) {
+          g.fillStyle = RED; g.textAlign = 'center';
+          g.fillText('LOCK · G', pt.x, pt.y - 34);
+        }
+        g.lineWidth = 1.25;
+      }
+    }
+    if (now < this.hitConfirmUntil) {
+      const hcx = W / 2, hcy = H / 2, a = (this.hitConfirmUntil - now) / 240;
+      g.strokeStyle = `rgba(255, 201, 138, ${a.toFixed(2)})`;
+      g.lineWidth = 2;
+      g.beginPath();
+      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        g.moveTo(hcx + sx * 6, hcy + sy * 6); g.lineTo(hcx + sx * 13, hcy + sy * 13);
+      }
+      g.stroke();
+      g.lineWidth = 1.25;
+    }
+    for (const ms of m.world.missiles || []) {
+      if (ms.team === me.team) continue;
+      const pt = view.project(ms.pos);
+      if (pt.front) {
+        g.strokeStyle = RED; g.beginPath();
+        g.moveTo(pt.x, pt.y - 7); g.lineTo(pt.x + 7, pt.y); g.lineTo(pt.x, pt.y + 7); g.lineTo(pt.x - 7, pt.y); g.closePath(); g.stroke();
       }
     }
     this._scope(g, m, me, tgt, 96, H - 104, 78);
@@ -145,7 +193,7 @@ export class Hud {
     // crew and radio lines, one at a time
     if (now > this.commUntil && this.commQueue.length) {
       const c = this.commQueue.shift();
-      E.commWho.textContent = c.who; E.commText.textContent = c.text; E.comm.className = 'show ' + c.kind;
+      E.commWho.textContent = (c.kind === 'you' ? '▶ ' : '◉ ') + c.who; E.commText.textContent = c.text; E.comm.className = 'show ' + c.kind;
       this.commUntil = now + Math.min(9000, 2200 + c.text.length * 48) / Math.max(1, Math.min(st.warp, 2));
     } else if (now > this.commUntil) E.comm.className = '';
     if (now > this.bannerUntil) E.banner.className = '';
@@ -168,6 +216,14 @@ export class Hud {
       s += `<div class="big">${sp.toFixed(0)}<small> m/s vs ${ref.kind === 'lifter' ? 'convoy' : ref.kind === 'carrier' ? 'ship' : ref.name.toLowerCase()}</small></div>`;
       s += `<div class="row"><span>SET</span><span>${me.ctl.assist ? me.ctl.setSpeed.toFixed(0) + ' m/s' : 'free'}</span></div>`;
       s += `<div class="row"><span>HULL</span><span class="bar ${hp < 35 ? 'bad' : ''}"><i style="width:${hp}%"></i></span></div>`;
+      if (me.spec.boost) {
+        const bp = 100 * (me.ctl.boost || 0) / me.spec.boost.cap;
+        s += `<div class="row"><span>BOOST</span><span class="bar"><i style="width:${bp.toFixed(0)}%"></i></span><span>${me.ctl.boostOn ? 'BURN' : 'SHIFT'}</span></div>`;
+      }
+      if (me.spec.missile) {
+        s += `<div class="row"><span>MISSILES [G]</span><span>${me.ctl.missiles ?? 0}</span></div>`;
+        s += `<div class="row"><span>FLARES [C]</span><span>${me.ctl.flares ?? 0}</span></div>`;
+      }
       s += `<div class="flags"><b class="${me.ctl.assist ? 'on' : 'warn'}">${me.ctl.assist ? 'ASSIST' : 'DRIFT'}</b><b class="${me.ctl.helm ? 'on' : ''}">HELM</b></div>`;
     } else {
       const nav = me.nav || { range: 0, closing: 0 }, hp = 100 * me.hull / me.spec.hull;
@@ -175,8 +231,15 @@ export class Hud {
       s += `<div class="row"><span>TO GO</span><span>${km(nav.range)}</span></div>`;
       s += `<div class="row"><span>CLOSING</span><span>${nav.closing.toFixed(0)} m/s</span></div>`;
       if (hp < 99.5) s += `<div class="row"><span>HULL</span><span class="bar ${hp < 35 ? 'bad' : ''}"><i style="width:${hp}%"></i></span></div>`;
+      if (me.spec.boost) {
+        const bp = 100 * (me.ctl.boost || 0) / me.spec.boost.cap;
+        s += `<div class="row"><span>BOOST</span><span class="bar"><i style="width:${bp.toFixed(0)}%"></i></span><span>${me.ctl.boostOn ? 'BURN' : 'SHIFT'}</span></div>`;
+      }
       const ord = { manual: 'MANUAL', target: 'AT TARGET', retro: 'RETRO', pro: 'PROGRADE' }[me.ctl.order] || 'MANUAL';
       s += `<div class="flags"><b class="${me.ctl.helm ? 'on' : ''}">HELM</b><b class="${!me.ctl.helm && me.ctl.order !== 'manual' ? 'on' : ''}">${me.ctl.helm ? (m.arrived ? 'HOLDING' : 'FLYING') : ord}</b></div>`;
+    }
+    if (m.allies.length) {
+      s += `<div class="row dim"><span>ESCORT [4/5/6]</span><span>${m.escortOrder.toUpperCase()}</span></div>`;
     }
     for (const [a, b2] of m.navRows(me)) s += `<div class="row dim"><span>${a}</span><span>${b2}</span></div>`;
     E.status.innerHTML = s;
