@@ -449,6 +449,7 @@ function debrief(r) {
 
 function begin(scn = sc) {
   hide(); sc = scn;
+  mouse.inside = false; mouse.x = 0; mouse.y = 0;
   if (!camp) camp = load(localStorage) || newCampaign();
   mission = new Mission(scn, { seed: opt.seed + (camp.done[scn.id] ? 1 : 0), story: storyFor(camp) });
   setSky(scn);
@@ -474,6 +475,7 @@ window.addEventListener('keydown', e => {
   if (state === 'paused' && (k === 'p' || k === 'Escape')) { const b = $('#s-ok'); if (b) b.click(); return; }
   if (state === 'choice' && /^[1-4]$/.test(k)) { pickChoice(Number(k) - 1); return; }
   if (state !== 'flight') return;
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) { mouse.inside = false; mouse.x = 0; mouse.y = 0; }
   if (!e.repeat) {
     const m = mission;
     if (k === 'h') { const on = m.toggleHelm(); hud.banner(on ? 'Helm assist' : 'You have the controls', 1.6); sound.click(); }
@@ -502,7 +504,7 @@ gl.addEventListener('mousemove', e => {
   const r = gl.getBoundingClientRect(), half = r.height * 0.35;
   mouse.x = Math.max(-1, Math.min(1, (e.clientX - r.left - r.width / 2) / half));
   mouse.y = Math.max(-1, Math.min(1, (e.clientY - r.top - r.height / 2) / half));
-  mouse.inside = true;
+  if (state === 'flight') mouse.inside = true;
   if (mouse.drag && state === 'flight') {
     const dx = e.clientX - mouse.drag.x, dy = e.clientY - mouse.drag.y; mouse.drag = { x: e.clientX, y: e.clientY };
     if (mapMode) { view.map.yaw += dx * 0.006; view.map.pitch = Math.max(0.1, Math.min(1.45, view.map.pitch + dy * 0.005)); }
