@@ -29,7 +29,7 @@ let mission = null, state = 'boot', warp = 1, acc = 0, last = 0, mapMode = false
 let camp = null, sc = null, watch = false;
 let demoOn = false, demoAt = 0, idleSince = 0, liveAt = 0;
 const DEMO = ['a3-first-lift', 'a1-rescue', 'a2-the-first-raid', 'a3-the-offer'], IDLE_DEMO = 90;
-const keys = new Set(), mouse = { x: 0, y: 0, down: false, rightDown: false, drag: null, inside: false, steer: false };
+const keys = new Set(), mouse = { x: 0, y: 0, down: false, rightDown: false, drag: null, inside: false, steer: true };
 
 function fatal(e) {
   screenEl.className = 'screen show';
@@ -406,7 +406,7 @@ function keysScreen(back) {
         ${k('Drive up / down', '<kbd>W</kbd> <kbd>S</kbd>')}${k('Full drive / cut', '<kbd>Z</kbd> <kbd>X</kbd>')}${k('Turn', '<kbd>A</kbd> <kbd>D</kbd> or arrows')}${k('Nose up / down', '<kbd>↓</kbd> <kbd>↑</kbd>')}${k('Roll', '<kbd>Q</kbd> <kbd>E</kbd>')}
         ${k('Face the target', '<kbd>1</kbd>')}${k('Face backwards to brake', '<kbd>2</kbd>')}${k('Face the way you move', '<kbd>3</kbd>')}${k('Look around', 'drag the mouse')}${k('Launch a small craft', '<kbd>L</kbd>')}</div>
       <div class="col"><h3>INTERCEPTOR AND TUG</h3>
-        ${k('Steer', 'arrow keys (<kbd>Y</kbd> mouse aim)')}${k('Faster / slower', '<kbd>W</kbd> <kbd>S</kbd>')}${k('Stop / full speed', '<kbd>X</kbd> <kbd>Z</kbd>')}${k('Slide sideways', '<kbd>A</kbd> <kbd>D</kbd>')}${k('Slide up / down', '<kbd>R</kbd> <kbd>F</kbd>')}${k('Roll', '<kbd>Q</kbd> <kbd>E</kbd>')}
+        ${k('Steer', 'move the mouse, or arrows (<kbd>Y</kbd> toggle)')}${k('Faster / slower', '<kbd>W</kbd> <kbd>S</kbd>')}${k('Stop / full speed', '<kbd>X</kbd> <kbd>Z</kbd>')}${k('Slide sideways', '<kbd>A</kbd> <kbd>D</kbd>')}${k('Slide up / down', '<kbd>R</kbd> <kbd>F</kbd>')}${k('Roll', '<kbd>Q</kbd> <kbd>E</kbd>')}
         ${k('Fire gun', '<kbd>Space</kbd> or click')}${k('Fire guided missile', '<kbd>G</kbd>')}${k('Deploy flares', '<kbd>C</kbd>')}${k('Next raider / contact', '<kbd>T</kbd> / <kbd>Tab</kbd>')}${k('Flight assist on / off', '<kbd>V</kbd>')}</div>
       <div class="col"><h3>BOTH</h3>
         ${k('Afterburner boost', '<kbd>Shift</kbd>')}${k('Escort: Cover / Attack / Hold', '<kbd>4</kbd> <kbd>5</kbd> <kbd>6</kbd>')}${k('Helm assist: the crew flies', '<kbd>H</kbd>')}${k('Orbital map', '<kbd>M</kbd>')}${k('Clock faster / slower', '<kbd>.</kbd> <kbd>,</kbd>')}</div>
@@ -450,7 +450,7 @@ function debrief(r) {
 
 function begin(scn = sc) {
   hide(); sc = scn;
-  mouse.inside = false; mouse.steer = false; mouse.rightDown = false; mouse.x = 0; mouse.y = 0;
+  mouse.inside = false; mouse.rightDown = false; mouse.x = 0; mouse.y = 0;
   if (!camp) camp = load(localStorage) || newCampaign();
   mission = new Mission(scn, { seed: opt.seed + (camp.done[scn.id] ? 1 : 0), story: storyFor(camp) });
   setSky(scn);
@@ -477,11 +477,10 @@ window.addEventListener('keydown', e => {
   if (state === 'paused' && (k === 'p' || k === 'Escape')) { const b = $('#s-ok'); if (b) b.click(); return; }
   if (state === 'choice' && /^[1-4]$/.test(k)) { pickChoice(Number(k) - 1); return; }
   if (state !== 'flight') return;
-  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) { mouse.steer = false; mouse.inside = false; mouse.x = 0; mouse.y = 0; }
   if (!e.repeat) {
     const m = mission;
     if (k === 'h') { const on = m.toggleHelm(); hud.banner(on ? 'Helm assist' : 'You have the controls', 1.6); sound.click(); }
-    else if (k === 'l') { if (m.launch()) { mouse.steer = false; mouse.inside = false; mouse.x = 0; mouse.y = 0; hud.banner('Launch', 2); mapMode = false; view.mode = 'chase'; } }
+    else if (k === 'l') { if (m.launch()) { mouse.inside = false; mouse.x = 0; mouse.y = 0; hud.banner('Launch', 2); mapMode = false; view.mode = 'chase'; } }
     else if (k === 'v' && m.playerCraft === 'fighter') { const on = m.toggleAssist(); hud.banner(on ? 'Flight assist on' : 'Drift: assist off', 1.6); sound.click(); }
     else if (k === 'y' && m.playerCraft === 'fighter') { mouse.steer = !mouse.steer; mouse.inside = mouse.steer; hud.banner(mouse.steer ? 'Mouse aim on' : 'Mouse aim off', 1.4); sound.click(); }
     else if (k === 't') { m.cycleTarget(true); sound.click(); }
@@ -545,7 +544,7 @@ function readInput() {
   if (fighter) {
     inp.strafeX = on('d') - on('a'); inp.strafeY = on('r') - on('f');
     if (!pitch && !yaw && mouse.inside && !mapMode) {
-      const dz = 0.07, f = v => (Math.abs(v) < dz ? 0 : Math.sign(v) * Math.pow((Math.abs(v) - dz) / (1 - dz), 1.4));
+      const dz = 0.14, f = v => (Math.abs(v) < dz ? 0 : Math.sign(v) * Math.pow((Math.abs(v) - dz) / (1 - dz), 1.7) * 0.72);
       yaw = f(mouse.x); pitch = -f(mouse.y);
     }
     inp.fire = !!on(' ') || (mouse.down && !mapMode);
