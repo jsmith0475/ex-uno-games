@@ -150,6 +150,29 @@ export function aboutHtml() {
 export const FLEET = [
   { m: 'carrier', name: 'RSN Windward', tag: 'YOUR COMMAND · CARRIER-TRANSPORT',
     desc: 'A Royal Space Navy carrier-transport: long-hulled and heavily plated, twin gravity rings aft and a hangar deck amidships. She is slow to turn and hard to kill, built to hold thousands and the small craft that serve them, with automated point-defense turrets (PDCs) and an emergency afterburner surge.',
+    diagram: `<svg viewBox="0 0 360 175" aria-label="Windward PDC dome, hangar launch, and escort control diagram">
+      <circle cx="155" cy="92" r="68" fill="rgba(53,245,208,0.05)" stroke="#35f5d0" stroke-dasharray="4 3"/>
+      <text x="155" y="18" fill="#35f5d0" font-size="9" font-family="monospace" text-anchor="middle">PDC DOME (2.8 km)</text>
+      <rect x="112" y="84" width="86" height="16" rx="4" fill="rgba(53,245,208,0.22)" stroke="#35f5d0" stroke-width="1.5"/>
+      <text x="155" y="95" fill="#fff" font-size="9" font-family="monospace" text-anchor="middle">WINDWARD</text>
+      <path d="M155 100 L155 142" stroke="#ffc98a" stroke-width="1.5" stroke-dasharray="3 2"/>
+      <polygon points="155,148 151,140 159,140" fill="#ffc98a"/>
+      <text x="163" y="138" fill="#ffc98a" font-size="9" font-family="monospace">[L] LAUNCH SWIFT</text>
+      <path d="M46 52 L112 76" stroke="#ff6a3a" stroke-width="1.5"/>
+      <line x1="126" y1="84" x2="78" y2="63" stroke="#7dffe6" stroke-width="1.5" stroke-dasharray="2 2"/>
+      <circle cx="78" cy="63" r="4" fill="#ff6a3a"/>
+      <text x="20" y="45" fill="#ff6a3a" font-size="9" font-family="monospace">INCOMING MISSILE</text>
+      <path d="M198 92 L255 92" stroke="#35f5d0" stroke-width="2"/>
+      <text x="260" y="88" fill="#35f5d0" font-size="9" font-family="monospace">[W/S] + [SHIFT]</text>
+      <text x="260" y="100" fill="#d8f4ee" font-size="8.5" font-family="monospace">2.0× SURGE</text>
+      <text x="14" y="164" fill="#d8f4ee" font-size="8.5" font-family="monospace">[1] TARGET  [2] BRAKE  [3] PROGRADE  ·  [4/5/6] ESCORTS</text>
+    </svg>`,
+    setup: [
+      '<b>Set Attitude:</b> Press <b>1</b> (face target), <b>2</b> (retrograde to brake), or <b>3</b> (prograde), or steer manually with <b>A/D</b> and arrows.',
+      '<b>Thrust &amp; Surge:</b> Use <b>W/S</b> (or <b>Z/X</b>) to set drive, and hold <b>Shift</b> for a 2.0× emergency boost.',
+      '<b>Launch &amp; Defend:</b> Press <b>L</b> when cleared to launch a Swift. Windward PDCs automatically shoot down incoming missiles and close rubble.',
+      '<b>Command Escorts:</b> Press <b>4</b> (Cover convoy), <b>5</b> (Attack raiders), or <b>6</b> (Hold fire) anytime.',
+    ],
     caps: [
       ['Dimensions & Hull', '400 m · 4,000 hull'],
       ['Defense', 'Automated PDCs (2.8 km range vs. missiles & rubble)'],
@@ -159,6 +182,23 @@ export const FLEET = [
     role: 'The ship you command, from her first flight out of Meridian Yard in 2089 to the last departure in 2097. Every mission begins and ends on her deck, and her PDCs shred incoming missiles and rubble.' },
   { m: 'cruiser', name: 'RSN Halcyon', tag: 'ESCORT · ROYAL SPACE NAVY CRUISER',
     desc: 'A warship, not a transport: an armoured spine, long-range forward batteries, automated point-defense turrets, and a citadel of sensor masts. Where the Windward carries people, the Halcyon carries the fight to anything that threatens them.',
+    diagram: `<svg viewBox="0 0 360 175" aria-label="Halcyon 8 km battery cone and escort modes diagram">
+      <polygon points="105,88 300,45 300,131" fill="rgba(53,245,208,0.08)" stroke="#35f5d0" stroke-dasharray="4 3"/>
+      <circle cx="95" cy="88" r="46" fill="none" stroke="#7dffe6" stroke-dasharray="2 3"/>
+      <rect x="64" y="81" width="62" height="14" rx="3" fill="rgba(53,245,208,0.25)" stroke="#35f5d0" stroke-width="1.5"/>
+      <text x="95" y="91" fill="#fff" font-size="8.5" font-family="monospace" text-anchor="middle">HALCYON</text>
+      <text x="210" y="64" fill="#35f5d0" font-size="9" font-family="monospace">FORWARD BATTERIES (8 km)</text>
+      <text x="95" y="34" fill="#7dffe6" font-size="8.5" font-family="monospace" text-anchor="middle">PDCs (2.6 km)</text>
+      <circle cx="290" cy="88" r="7" fill="#ff6a3a"/>
+      <text x="290" y="108" fill="#ff6a3a" font-size="8.5" font-family="monospace" text-anchor="middle">RAIDER</text>
+      <text x="14" y="160" fill="#ffc98a" font-size="9" font-family="monospace">[4] COVER CONVOY   [5] ATTACK RAIDERS   [6] HOLD FIRE</text>
+    </svg>`,
+    setup: [
+      '<b>Cover Mode (4):</b> Halcyon prioritizes raiders closest to the Windward or civilian lifters.',
+      '<b>Attack Mode (5):</b> Halcyon engages your selected target or the nearest active raider.',
+      '<b>Hold Fire (6):</b> Halcyon holds formation and ceases offensive fire (useful during truces or parleys).',
+      '<b>Automated Defense:</b> Her 2.6 km PDCs automatically intercept enemy missiles.',
+    ],
     caps: [
       ['Dimensions & Hull', '320 m · 6,000 hull'],
       ['Primary Weapons', 'Long-range forward batteries (8.0 km reach)'],
@@ -168,6 +208,21 @@ export const FLEET = [
     role: "Captain Ilse Sorensen's ship, flying Royal Space Navy colours though no order has reached her in a year. She stands between the lifts and the Apex raiders, obeying your tactical Cover, Attack, or Hold orders." },
   { m: 'ark', name: 'The Ark', tag: 'THE GOAL · DEEP-SPACE ARK',
     desc: 'The largest thing people have ever built off the Earth: a hull kilometres long, meant to carry a share of the Human Remnant away from a dying Sun. Everything the yard does is in service of filling her.',
+    diagram: `<svg viewBox="0 0 360 175" aria-label="Ark One assembly and departure burn diagram">
+      <rect x="44" y="72" width="176" height="28" rx="6" fill="rgba(53,245,208,0.16)" stroke="#35f5d0" stroke-width="1.5"/>
+      <text x="132" y="89" fill="#fff" font-size="10" font-family="monospace" text-anchor="middle">ARK ONE (1,300 m · 40,000 BERTHS)</text>
+      <path d="M220 86 L310 86" stroke="#ffc98a" stroke-width="2.5"/>
+      <polygon points="318,86 308,81 308,91" fill="#ffc98a"/>
+      <text x="268" y="74" fill="#ffc98a" font-size="9" font-family="monospace" text-anchor="middle">DEPARTURE BURN</text>
+      <path d="M90 36 L112 68" stroke="#7dffe6" stroke-dasharray="3 2"/>
+      <text x="90" y="28" fill="#7dffe6" font-size="8.5" font-family="monospace" text-anchor="middle">PASSENGER SHUTTLES</text>
+      <text x="180" y="148" fill="#d8f4ee" font-size="9" font-family="monospace" text-anchor="middle">ESCORT WITHIN 3 km DURING FIRST BURN &amp; DEPARTURE</text>
+    </svg>`,
+    setup: [
+      '<b>Escort Formation:</b> Stay within station-keeping range during Ark One’s test burn and departure.',
+      '<b>Protect Berthings:</b> Intercept raiders before they strike passenger pods or transfer barges.',
+      '<b>Departure Window:</b> Answer final crew &amp; manifest choices before the 10 August 2097 burn.',
+    ],
     caps: [
       ['Dimensions & Hull', '1,300 m · 9,000 hull'],
       ['Passenger Capacity', '40,000 berths per ark'],
@@ -176,6 +231,20 @@ export const FLEET = [
     role: 'Built at the Ark Yard across the years of the Freeze. When she sails on 10 August 2097, the people aboard are the ones who were given a seat.' },
   { m: 'yard', name: 'Ark Yard', tag: 'WHERE SHE IS BUILT · ORBITAL SHIPYARD',
     desc: "A lattice of docks, spines and tanks at the Earth–Moon L5 point, lit by work lamps and drive glow. Water hauled from the Moon's south pole and metal from the old fleets become ark here.",
+    diagram: `<svg viewBox="0 0 360 175" aria-label="Earth-Moon L5 Ark Yard and lunar ice supply diagram">
+      <circle cx="70" cy="95" r="22" fill="rgba(216,244,238,0.18)" stroke="#d8f4ee"/>
+      <text x="70" y="132" fill="#d8f4ee" font-size="9" font-family="monospace" text-anchor="middle">MOON</text>
+      <path d="M95 88 Q185 45 268 88" fill="none" stroke="#35f5d0" stroke-dasharray="4 3"/>
+      <text x="182" y="54" fill="#35f5d0" font-size="9" font-family="monospace" text-anchor="middle">60° BEHIND (L5) · ICE &amp; KEELS</text>
+      <rect x="250" y="74" width="66" height="28" rx="4" fill="rgba(255,201,138,0.18)" stroke="#ffc98a"/>
+      <text x="283" y="91" fill="#fff" font-size="9" font-family="monospace" text-anchor="middle">ARK YARD</text>
+      <text x="180" y="156" fill="#d8f4ee" font-size="8.5" font-family="monospace" text-anchor="middle">STAKE BEACONS · HAUL LUNAR ICE · DEFEND FROM RAIDERS</text>
+    </svg>`,
+    setup: [
+      '<b>Stake the Point:</b> Fly the tug to each corner buoy to mark the L5 yard boundaries.',
+      '<b>Deliver Ice &amp; Keels:</b> Match velocity gently with ice pods or keel sections so the tug grapple latches.',
+      '<b>Hold the Perimeter:</b> Launch interceptors when raiders approach the yard’s water tanks.',
+    ],
     caps: [
       ['Span & Orbit', '1,500 m · Earth–Moon L5 Lagrange point'],
       ['Facilities', 'Keel assembly spines, lunar-ice tanks, drydocks'],
@@ -184,6 +253,20 @@ export const FLEET = [
     role: "The heart of the Noah Protocol's effort, and a thing worth defending: three unknown ships once closed on it out of the dark." },
   { m: 'station', name: 'Orbital terminal', tag: 'WHERE PEOPLE GATHER · TRANSFER STATION',
     desc: 'A ringed station over the frozen coast, braced trusses and a thick docking spindle, where drop-ships from the surface meet the ships that carry people out.',
+    diagram: `<svg viewBox="0 0 360 175" aria-label="Orbital terminal docking arm and drop-ship transfer diagram">
+      <circle cx="180" cy="82" r="42" fill="rgba(53,245,208,0.08)" stroke="#35f5d0" stroke-width="1.5"/>
+      <circle cx="180" cy="82" r="14" fill="rgba(53,245,208,0.22)" stroke="#35f5d0"/>
+      <text x="180" y="30" fill="#35f5d0" font-size="9" font-family="monospace" text-anchor="middle">ROTATING TRANSFER RING (520 m)</text>
+      <path d="M62 128 L160 88" stroke="#ffc98a" stroke-width="1.5" stroke-dasharray="3 2"/>
+      <polygon points="165,86 156,85 160,92" fill="#ffc98a"/>
+      <text x="78" y="146" fill="#ffc98a" font-size="8.5" font-family="monospace" text-anchor="middle">DOCKING APPROACH (&lt; 8 m/s)</text>
+      <text x="278" y="146" fill="#d8f4ee" font-size="8.5" font-family="monospace" text-anchor="middle">MANIFEST &amp; BERTHING</text>
+    </svg>`,
+    setup: [
+      '<b>Approach Corridor:</b> Match orbital speed with the terminal spindle (&lt; 8 m/s relative).',
+      '<b>Hold Station:</b> Use <b>1</b> (face target) and <b>2</b> (brake) on Windward or <b>A/D/R/F</b> RCS on small craft.',
+      '<b>Defend Approach:</b> Keep raiders and debris clear of the unshuttered docking arms.',
+    ],
     caps: [
       ['Diameter & Orbit', '520 m · Low Earth Orbit transfer hub'],
       ['Docking', 'Rotating habitat ring & GEM drop-ship arms'],
@@ -192,6 +275,20 @@ export const FLEET = [
     role: 'The last stop before the long climb. The sealed lists are checked here; who boards and who is turned back is decided on this deck.' },
   { m: 'lifter', name: 'Drop-ship', tag: 'UP FROM THE ICE · GEM DROP-SHIP',
     desc: 'A broad, blunt lifting body that rides a gravity drive with no flame beneath it, climbing from the surface on a cushion of bent space. Rugged and plain, built to be flown again within the hour.',
+    diagram: `<svg viewBox="0 0 360 175" aria-label="GEM drop-ship surface-to-orbit climb and manual docking diagram">
+      <path d="M28 145 Q180 120 332 145" fill="none" stroke="#35f5d0" stroke-opacity="0.45"/>
+      <path d="M64 132 Q130 72 252 62" fill="none" stroke="#ffc98a" stroke-width="2" stroke-dasharray="4 2"/>
+      <polygon points="258,61 248,57 249,66" fill="#ffc98a"/>
+      <rect x="262" y="50" width="52" height="22" rx="4" fill="rgba(53,245,208,0.2)" stroke="#35f5d0"/>
+      <text x="288" y="64" fill="#fff" font-size="8.5" font-family="monospace" text-anchor="middle">TERMINAL</text>
+      <text x="128" y="64" fill="#ffc98a" font-size="9" font-family="monospace" text-anchor="middle">GEM GRAVITY CLIMB</text>
+      <text x="180" y="162" fill="#d8f4ee" font-size="8.5" font-family="monospace" text-anchor="middle">MANUAL HELM: MATCH TERMINAL SPEED (&lt; 8 m/s) AT DOCKING ARM</text>
+    </svg>`,
+    setup: [
+      '<b>Escort Mode:</b> Keep raiders off climbing lifters and set escorts to <b>4</b> (Cover convoy).',
+      '<b>Manual Flight (Act III):</b> Use mouse or arrows to aim, <b>W/S</b> for climb speed, and <b>A/D/R/F</b> to align with the docking arm.',
+      '<b>Final Clamps:</b> Slow to under 8 m/s within 45 m of the docking port so clamps latch cleanly.',
+    ],
     caps: [
       ['Dimensions & Hull', '120 m · 400 hull'],
       ['Passenger Capacity', '800 berths (up to 1,000 overloaded)'],
@@ -200,6 +297,26 @@ export const FLEET = [
     role: 'The craft that brings people up from the freezing coast to the terminal. You escort convoys of them through storms and raider passes.' },
   { m: 'interceptor', name: 'Interceptor', tag: 'YOUR FIGHTER · SHORT-RANGE INTERCEPTOR',
     desc: "A small, fast single-seat craft launched from the Windward's hangar, almost all engine and gun behind a thin armoured nose. Armed with rapid-fire cannons, 6 lock-on guided missiles (G), 8 decoy flares (C), and an afterburner boost (Shift).",
+    diagram: `<svg viewBox="0 0 360 175" aria-label="Interceptor mouse ring, missile lock, boost, and flare diagram">
+      <circle cx="78" cy="82" r="34" fill="rgba(53,245,208,0.05)" stroke="rgba(53,245,208,0.4)"/>
+      <circle cx="78" cy="82" r="10" fill="none" stroke="#35f5d0" stroke-width="1.5"/>
+      <line x1="78" y1="82" x2="98" y2="68" stroke="#ffc98a" stroke-width="1.5"/>
+      <circle cx="98" cy="68" r="3" fill="#ffc98a"/>
+      <text x="78" y="132" fill="#35f5d0" font-size="8.5" font-family="monospace" text-anchor="middle">CENTER RING: STRAIGHT</text>
+      <text x="78" y="144" fill="#d8f4ee" font-size="8" font-family="monospace" text-anchor="middle">[Y] MOUSE AIM ON/OFF</text>
+      <circle cx="248" cy="70" r="24" fill="none" stroke="#ff6a3a" stroke-width="1.8" stroke-dasharray="6 2"/>
+      <text x="248" y="73" fill="#ff6a3a" font-size="9" font-family="monospace" text-anchor="middle">LOCK · G</text>
+      <line x1="142" y1="80" x2="216" y2="72" stroke="#35f5d0" stroke-width="2"/>
+      <text x="248" y="114" fill="#ffc98a" font-size="8.5" font-family="monospace" text-anchor="middle">[C] FLARES DECOY LOCKS</text>
+      <text x="248" y="128" fill="#35f5d0" font-size="8.5" font-family="monospace" text-anchor="middle">[SHIFT] 2.2× BOOST</text>
+      <text x="180" y="164" fill="#d8f4ee" font-size="8.5" font-family="monospace" text-anchor="middle">[SPACE / CLICK] GUN  ·  [T / TAB] TARGET  ·  [V] ASSIST</text>
+    </svg>`,
+    setup: [
+      '<b>Steer Smoothly:</b> Keep the cursor inside the center ring to fly straight; move outside it to turn (or use Arrow keys / press <b>Y</b> to toggle Mouse Aim).',
+      '<b>Lock &amp; Fire Missiles:</b> Target a raider (<b>T</b>), hold your nose near it for 1s until the red <b>LOCK · G</b> ring fills, then press <b>G</b>.',
+      '<b>Evade &amp; Boost:</b> Press <b>C</b> to pop 3 decoy flares when a red missile diamond closes in, and hold <b>Shift</b> for a 2.2× boost.',
+      '<b>Return to Hangar:</b> Fly within 140 m of the Windward’s hangar approach at &lt; 45 m/s to dock automatically.',
+    ],
     caps: [
       ['Dimensions & Hull', '18 m · 100 hull (auto-repairs out of fire)'],
       ['Weapons', 'Rapid cannon (Space) · 6× Guided Missiles (G, 6.5 km)'],
@@ -209,6 +326,21 @@ export const FLEET = [
     role: 'Your own hands on the controls in a battle, and your wingman escort in fleet engagements. When raiders close on the yard or a convoy, you launch ahead of the Windward and break up what you can.' },
   { m: 'raider', name: 'Apex raider', tag: 'THE ENEMY · APEX RAIDER',
     desc: 'Lean, scarred and lopsided, cobbled from salvage and bad intent. It does not carry people; it takes from those who do. Weathered armour, exposed cannons, and salvage-rigged guided missiles on a hull that has already seen too much war.',
+    diagram: `<svg viewBox="0 0 360 175" aria-label="Apex raider attack pass, missile launch, and break-off diagram">
+      <polygon points="74,78 96,70 96,86" fill="#ff6a3a"/>
+      <text x="85" y="60" fill="#ff6a3a" font-size="8.5" font-family="monospace" text-anchor="middle">RAIDER</text>
+      <path d="M98 78 L195 78" stroke="#ff6a3a" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <text x="148" y="70" fill="#ffc98a" font-size="8.5" font-family="monospace" text-anchor="middle">MISSILE (4.2 km)</text>
+      <rect x="208" y="68" width="54" height="20" rx="3" fill="rgba(53,245,208,0.2)" stroke="#35f5d0"/>
+      <text x="235" y="81" fill="#fff" font-size="8" font-family="monospace" text-anchor="middle">TARGET</text>
+      <path d="M180 95 Q150 132 70 136" fill="none" stroke="#7dffe6" stroke-dasharray="3 2"/>
+      <text x="180" y="148" fill="#7dffe6" font-size="8.5" font-family="monospace" text-anchor="middle">BELOW 30% HULL: BREAKS OFF &amp; FLEES</text>
+    </svg>`,
+    setup: [
+      '<b>Lead Your Shots:</b> Aim at the round lead reticle ahead of the raider once within 1.6 km.',
+      '<b>Counter Missiles:</b> Watch for the red diamond alert and Lt. Reyes’s warning — press <b>C</b> for flares or let Windward PDCs intercept.',
+      '<b>Break Their Morale:</b> Dropping a raider below 30% hull forces it to break off and flee.',
+    ],
     caps: [
       ['Dimensions & Hull', '40 m · 300 hull (breaks off below 30%)'],
       ['Weapons', 'Heavy cannons · 2× Guided Missiles (4.2 km launch)'],
@@ -227,6 +359,7 @@ export function fleetHtml() {
       <div class="eyebrow">${esc(f.tag)}</div>
       <div class="fleet-name">${esc(f.name)}</div>
       <p>${esc(f.desc)}</p>
+      ${f.diagram || f.setup ? `<div class="eyebrow">HOW TO OPERATE &amp; SET UP</div><div class="fleet-guide">${f.diagram ? `<div class="fleet-diagram">${f.diagram}</div>` : ''}${f.setup ? `<ol class="fleet-setup">${f.setup.map(s => `<li>${s}</li>`).join('')}</ol>` : ''}</div>` : ''}
       ${f.caps ? `<div class="eyebrow">CAPABILITIES</div><div class="fleet-specs">${f.caps.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` : ''}
       <div class="eyebrow">WHY IT MATTERS</div>
       <p>${esc(f.role)}</p>

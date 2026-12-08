@@ -197,6 +197,14 @@ button:hover { border-color: var(--teal); background: rgba(53, 245, 208, .12); }
 .fleet-specs div { display: flex; flex-direction: column; gap: 2px; }
 .fleet-specs span { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; color: var(--teal); text-transform: uppercase; opacity: .85; }
 .fleet-specs b { font-size: 13px; font-weight: 400; color: #fff; line-height: 1.35; }
+.fleet-guide { display: grid; grid-template-columns: 1.15fr 1fr; gap: 14px; margin: 6px 0 14px; align-items: stretch; }
+@media (max-width: 720px) { .fleet-guide { grid-template-columns: 1fr; } }
+.fleet-diagram { background: rgba(2, 12, 14, .9); border: 1px solid var(--teal-dim); border-radius: 6px; padding: 10px; display: flex; flex-direction: column; justify-content: center; }
+.fleet-diagram svg { width: 100%; height: auto; display: block; }
+.fleet-setup { background: rgba(6, 20, 22, .65); border: 1px solid var(--teal-dim); border-radius: 6px; padding: 12px 14px; margin: 0; list-style: none; counter-reset: step; display: flex; flex-direction: column; gap: 8px; justify-content: center; }
+.fleet-setup li { counter-increment: step; font-size: 13px; line-height: 1.4; color: var(--ink); padding-left: 24px; position: relative; }
+.fleet-setup li::before { content: counter(step); position: absolute; left: 0; top: 1px; width: 17px; height: 17px; border-radius: 50%; background: rgba(53, 245, 208, .15); border: 1px solid var(--teal); color: var(--teal); font-family: var(--mono); font-size: 10px; display: flex; align-items: center; justify-content: center; }
+.fleet-setup li b { color: #fff; font-weight: 600; }
 .fleet-name { font-weight: 300; font-size: 23px; letter-spacing: .14em; color: #fff; text-transform: uppercase; margin: 4px 0 2px; }
 
 /* Act-intro cinematics: a full-bleed stage with the clip (or a title card), a caption bar and a skip. */
