@@ -8,6 +8,7 @@ import { Sound } from './ui/audio.js';
 import { Mission } from './sim/mission.js';
 import { MISSIONS, ACTS, newCampaign, storyFor, record, nextMission, introOf, daysLeft, load, save, kept, keep, recall, dropKept, KEPT_MAX } from './story/campaign.js';
 import { historyHtml, scienceHtml, aboutHtml, fleetHtml, FLEET, liveNumbers, liveHtml } from './ui/pages.js';
+import { RELEASES, SEEN_KEY, unseenReleases, shouldShowWhatsNew, markWhatsNewSeen, whatsNewHtml } from './ui/whatsnew.js';
 import { INTROS, introFor } from './story/intros.js';
 import { drawMap } from './ui/map.js';
 import { iceLat, lightsAt } from './story/freeze.js';
@@ -65,6 +66,7 @@ const MENU_IC = {
   keys: '<rect x="3" y="7" width="18" height="10" rx="1.5"/><path d="M7 11h.01M11 11h.01M15 11h.01M8 14.5h8"/>',
   ship: '<path d="M4 13h16l-2 5a2 2 0 0 1-1.8 1.2H7.8A2 2 0 0 1 6 18z"/><path d="M12 13V5M8 8h8M12 3v2"/>',
   film: '<rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M7 5v14M17 5v14M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4"/>',
+  whatsnew: '<path d="M12 3l2.2 5.4L20 10l-5.8 1.6L12 17l-2.2-5.4L4 10l5.8-1.6z"/>',
 };
 const mIcon = k => `<svg class="mr-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${MENU_IC[k]}</svg>`;
 const mRow = (id, icon, label, desc, cls = '') => `<button class="menu-row ${cls}" id="${id}">${mIcon(icon)}<span class="mr-label">${label}</span><span class="mr-desc">${desc}</span></button>`;
@@ -94,6 +96,7 @@ function titleScreen() {
       ${mRow('s-demo', 'compass', 'WATCH A DEMO', 'a mission, flown by itself')}
     </div>
     <div class="mgroup"><div class="glabel">MORE</div>
+      ${mRow('s-whatsnew', 'whatsnew', "WHAT'S NEW", 'recent updates and graphics upgrades')}
       <div class="mpair">${mRow('s-about', 'info', 'ABOUT EX UNO', '', 'half')}${mRow('s-keys', 'keys', 'HOW TO FLY', '', 'half')}</div>
     </div>
     <p class="small">${FAN}</p></div>`);
@@ -106,8 +109,31 @@ function titleScreen() {
   $('#s-science').onclick = () => { sound.start(); sound.click(); readScreen(scienceHtml(), titleScreen); };
   $('#s-fleet').onclick = () => { sound.start(); sound.click(); fleetScreen(titleScreen); };
   $('#s-intros').onclick = () => { sound.start(); sound.click(); introsScreen(titleScreen); };
+  $('#s-whatsnew').onclick = () => { sound.start(); sound.click(); whatsNewScreen(titleScreen); };
   $('#s-about').onclick = () => { sound.start(); sound.click(); readScreen(aboutHtml(), titleScreen); };
   $('#s-keys').onclick = () => { sound.start(); sound.click(); keysScreen(titleScreen); };
+}
+
+/** What's New: shown on launch when a release is unseen, and reachable from the title menu. */
+function whatsNewScreen(back, { onLaunch = false } = {}) {
+  state = 'briefing';
+  if (onLaunch) {
+    const saved = load(localStorage);
+    backdrop((saved && nextMission(saved)) || MISSIONS[0]);
+  }
+  let seen = null;
+  try { seen = localStorage.getItem(SEEN_KEY); } catch { seen = null; }
+  const unseen = unseenReleases(seen, RELEASES);
+  show('', whatsNewHtml({ unseen, list: RELEASES, onLaunch }));
+  const close = () => {
+    removeEventListener('keydown', onKey);
+    markWhatsNewSeen(localStorage, RELEASES[0]?.id);
+    sound.click();
+    back();
+  };
+  const onKey = e => { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); close(); } };
+  addEventListener('keydown', onKey);
+  $('#s-wn-ok').onclick = () => { sound.start(); close(); };
 }
 
 /** A page to read, over the live scene. */
@@ -576,7 +602,7 @@ try {
   view = new View(gl, { quality: opt.quality });
   hud = new Hud(flightEl, $('#hud'));
   window.__np = { get camp() { return camp; }, MISSIONS, get mission() { return mission; }, get state() { return state; }, get warp() { return warp; }, view, sound, opt, begin, skip, setWarp: w => { warp = w; } };
-  if (opt.start === 'flight') { camp = newCampaign(); for (const kv of (Q.get('flags') || '').split(',').filter(Boolean)) { const [k, v] = kv.split(':'); camp.flags[k] = v === 'true' ? true : v === 'false' ? false : v; } begin(MISSIONS.find(m => m.id === opt.mission) || MISSIONS[0]); } else if (Q.get('demo') === '1') demo(); else titleScreen();
+  if (opt.start === 'flight') { camp = newCampaign(); for (const kv of (Q.get('flags') || '').split(',').filter(Boolean)) { const [k, v] = kv.split(':'); camp.flags[k] = v === 'true' ? true : v === 'false' ? false : v; } begin(MISSIONS.find(m => m.id === opt.mission) || MISSIONS[0]); } else if (Q.get('demo') === '1') demo(); else if (shouldShowWhatsNew(location.search, localStorage)) whatsNewScreen(titleScreen, { onLaunch: true }); else titleScreen();
   last = performance.now();
   requestAnimationFrame(frame);
 } catch (e) { console.error(e); fatal(e); }

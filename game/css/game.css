@@ -213,3 +213,5 @@ button:hover { border-color: var(--teal); background: rgba(53, 245, 208, .12); }
 .intro-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--teal-dim); }
 .intro-row:last-of-type { border-bottom: 0; }
 .intro-watch { white-space: nowrap; }
+
+.wn-badge { display: inline-block; padding: 1px 6px; border-radius: 4px; background: var(--teal); color: #02080a; font-weight: 700; letter-spacing: .08em; }

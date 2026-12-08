@@ -46,7 +46,8 @@ const skipTo = async (test, max = 40) => { for (let i = 0; i < max; i++) { if (a
 
 // --- title, the story so far, the command deck, orders
 // introvid=0 shows the act intro as its title-card fallback, so the flow is tested without loading video.
-await page.goto(base + '?q=low&introvid=0');
+// whatsnew=0 skips the startup What's New card so the test goes straight to the title menu.
+await page.goto(base + '?q=low&introvid=0&whatsnew=0');
 await page.waitForSelector('#s-new', { timeout: 60000 });
 check(/NOAH PROTOCOL/i.test(await page.textContent('#screen')), 'title screen names the game');
 check(/unofficial/i.test(await page.textContent('body')), 'the page says it is unofficial');
