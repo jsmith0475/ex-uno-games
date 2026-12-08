@@ -134,7 +134,7 @@ function whatsNewScreen(back, { onLaunch = false } = {}) {
     sound.click();
     back();
   };
-  const onKey = e => { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); close(); } };
+  const onKey = e => { if (state !== 'briefing') return; if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); close(); } };
   addEventListener('keydown', onKey);
   $('#s-wn-ok').onclick = () => { sound.start(); close(); };
 }
@@ -397,6 +397,7 @@ function showBriefing(scn) {
 
 function keysScreen(back) {
   const prev = state; state = prev === 'flight' ? 'paused' : prev;
+  keys.clear(); mouse.down = false; mouse.drag = null; mouse.inside = false;
   const k = (a, b) => `<div><span>${a}</span><span>${b}</span></div>`;
   show('', `<div class="card">
     <div class="eyebrow">HOW TO FLY</div><h2>Keys</h2>
@@ -415,12 +416,12 @@ function keysScreen(back) {
     <p class="small">With flight assist on, the interceptor holds the speed you set against the nearest big craft and cancels its own sideways drift. Switch it off and it keeps whatever speed it has, so you can turn and fire in any direction while you coast. Orbits are real: gravity from the Earth, the Moon and the Sun acts on every craft all the time.</p>
     <div class="btns"><button class="go" id="s-ok">${prev === 'flight' ? 'RESUME' : 'BACK'}</button>${prev === 'flight' ? '<button id="s-quit">LEAVE MISSION</button>' : ''}</div></div>`);
   $('#s-ok').onclick = () => { sound.click(); if (prev === 'flight') { hide(); state = 'flight'; last = performance.now(); } else back(); };
-  const q = $('#s-quit'); if (q) q.onclick = () => { sound.click(); deck(); };
+  const q = $('#s-quit'); if (q) q.onclick = () => { sound.click(); flightEl.hidden = true; if (sc && sc.id && sc.id.startsWith('skirmish-')) titleScreen(); else deck(); };
 }
 
 function choiceScreen() {
   const c = mission.pendingChoice; if (!c) return;
-  state = 'choice'; keys.clear();
+  state = 'choice'; keys.clear(); mouse.down = false; mouse.drag = null; mouse.inside = false;
   show('choice', `<div class="card"><div class="eyebrow">${esc(c.who.toUpperCase())}</div>
     <p class="lead">${esc(c.prompt)}</p>
     <div class="opts">${c.options.map((o, i) => `<button class="opt" data-i="${i}"><kbd>${i + 1}</kbd> ${esc(o.label)}</button>`).join('')}</div>
@@ -455,6 +456,7 @@ function begin(scn = sc) {
   setSky(scn);
   view.reset(); view.mode = 'chase'; mapMode = false;
   hud.commQueue.length = 0; hud.commUntil = 0;
+  hud.hitConfirmUntil = 0; hud.dmgFlashUntil = 0; hud.bannerUntil = 0; hud._objKey = '';
   $('#mtitle').textContent = 'EX UNO: THE NOAH PROTOCOL · ' + scn.title.toUpperCase();
   flightEl.hidden = false; state = 'flight'; warp = Math.max(1, opt.warp); acc = 0; last = performance.now();
   if (opt.auto || watch) mission.carrier.ctl.helm = mission.carrier.ctl.helmWanted = true;
@@ -479,7 +481,7 @@ window.addEventListener('keydown', e => {
   if (!e.repeat) {
     const m = mission;
     if (k === 'h') { const on = m.toggleHelm(); hud.banner(on ? 'Helm assist' : 'You have the controls', 1.6); sound.click(); }
-    else if (k === 'l') { if (m.launch()) { hud.banner('Launch', 2); mapMode = false; view.mode = 'chase'; } }
+    else if (k === 'l') { if (m.launch()) { mouse.inside = false; mouse.x = 0; mouse.y = 0; hud.banner('Launch', 2); mapMode = false; view.mode = 'chase'; } }
     else if (k === 'v' && m.playerCraft === 'fighter') { const on = m.toggleAssist(); hud.banner(on ? 'Flight assist on' : 'Drift: assist off', 1.6); sound.click(); }
     else if (k === 't') { m.cycleTarget(true); sound.click(); }
     else if (k === 'Tab') { m.cycleTarget(false); sound.click(); }
@@ -497,7 +499,7 @@ window.addEventListener('keydown', e => {
   keys.add(k);
 });
 window.addEventListener('keyup', e => keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key));
-window.addEventListener('blur', () => keys.clear());
+window.addEventListener('blur', () => { keys.clear(); mouse.down = false; mouse.drag = null; mouse.inside = false; });
 window.addEventListener('mousemove', () => { idleSince = performance.now(); });
 window.addEventListener('mousedown', () => { idleSince = performance.now(); });
 gl.addEventListener('mousemove', e => {

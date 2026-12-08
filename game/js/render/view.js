@@ -194,6 +194,10 @@ export class View {
     for (const r of this.rings) { r.life = 0; r.m.visible = false; }
     this.deb.life.fill(0); this.debMesh.count = 0; this.pending.length = 0;
     this.focusId = null; this.orbitT = -1;
+    this.shake = 0; this.camCue = null;
+    if (this._fov !== 55) { this._fov = 55; this.camera.fov = 55; this.camera.updateProjectionMatrix(); }
+    if (this.fxLights) for (const pl of this.fxLights) pl.intensity = 0;
+    if (this.shotsMesh) this.shotsMesh.count = 0;
     this.user.yaw = this.user.pitch = 0; this.user.zoom = 1;
   }
 

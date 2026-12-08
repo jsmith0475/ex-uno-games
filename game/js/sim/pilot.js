@@ -72,7 +72,7 @@ export function leadPoint(me, target, speed) {
   const a = dot(rv, rv) - speed * speed, b = 2 * dot(rel, rv), c = dot(rel, rel);
   let t = 0;
   const disc = b * b - 4 * a * c;
-  if (Math.abs(a) < 1e-9) t = -c / b; else if (disc >= 0) { const t1 = (-b - Math.sqrt(disc)) / (2 * a); const t2 = (-b + Math.sqrt(disc)) / (2 * a); t = Math.min(t1 > 0 ? t1 : Infinity, t2 > 0 ? t2 : Infinity); }
+  if (Math.abs(a) < 1e-9) t = Math.abs(b) > 1e-9 ? -c / b : 0; else if (disc >= 0) { const t1 = (-b - Math.sqrt(disc)) / (2 * a); const t2 = (-b + Math.sqrt(disc)) / (2 * a); t = Math.min(t1 > 0 ? t1 : Infinity, t2 > 0 ? t2 : Infinity); }
   if (!isFinite(t) || t < 0) t = len(rel) / speed;
   return addScaled(target.pos, rv, t);
 }
