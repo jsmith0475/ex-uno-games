@@ -26,6 +26,8 @@ const gl = $('#gl'), flightEl = $('#flight'), screenEl = $('#screen');
 let view, hud;
 const sound = new Sound();
 let mission = null, state = 'boot', warp = 1, acc = 0, last = 0, mapMode = false;
+// Where Escape takes you from the current menu screen (null = already home / not a menu).
+let escBack = null;
 let camp = null, sc = null, watch = false;
 let demoOn = false, demoAt = 0, idleSince = 0, liveAt = 0;
 const DEMO = ['a3-first-lift', 'a1-rescue', 'a2-the-first-raid', 'a3-the-offer'], IDLE_DEMO = 90;
@@ -73,7 +75,7 @@ const mIcon = k => `<svg class="mr-ic" viewBox="0 0 24 24" fill="none" stroke="c
 const mRow = (id, icon, label, desc, cls = '') => `<button class="menu-row ${cls}" id="${id}">${mIcon(icon)}<span class="mr-label">${label}</span><span class="mr-desc">${desc}</span></button>`;
 
 function titleScreen() {
-  state = 'title'; demoOn = false; $('#demo').hidden = true; idleSince = performance.now();
+  state = 'title'; escBack = null; demoOn = false; $('#demo').hidden = true; idleSince = performance.now();
   const saved = load(localStorage);
   backdrop((saved && nextMission(saved)) || MISSIONS[0]);
   show('title', `<div class="card menu">
@@ -119,7 +121,7 @@ function titleScreen() {
 
 /** What's New: shown on launch when a release is unseen, and reachable from the title menu. */
 function whatsNewScreen(back, { onLaunch = false } = {}) {
-  state = 'briefing';
+  state = 'briefing'; escBack = null; // this screen runs its own Esc/Enter handler (below)
   if (onLaunch) {
     const saved = load(localStorage);
     backdrop((saved && nextMission(saved)) || MISSIONS[0]);
@@ -141,7 +143,7 @@ function whatsNewScreen(back, { onLaunch = false } = {}) {
 
 /** A page to read, over the live scene. */
 function readScreen(html, back) {
-  state = 'briefing';
+  state = 'briefing'; escBack = back;
   show('', `<div class="card wide">${html}<div class="btns"><button class="go" id="s-back">BACK</button></div></div>`);
   liveAt = 0;
   $('#s-back').onclick = () => { sound.click(); back(); };
@@ -171,7 +173,7 @@ function endDemo() { if (!demoOn) return; demoOn = false; watch = false; camp = 
 
 /** The ship's log: every mission flown in this story, and the stories kept aside. */
 function logScreen(back) {
-  state = 'briefing';
+  state = 'briefing'; escBack = back;
   const rows = camp.log.map(id => { const m = MISSIONS.find(x => x.id === id), d = camp.done[id]; if (!m || !d) return '';
     return `<div class="entry ${d.success ? '' : 'failed'}"><div class="eyebrow">MISSION ${m.n} · ${niceDate(m.date).toUpperCase()} · ${esc(m.title.toUpperCase())}</div>
       <p><b>${esc(d.title)}.</b> ${esc(d.text)}</p>
@@ -192,7 +194,7 @@ function logScreen(back) {
 }
 
 function prologue() {
-  state = 'briefing';
+  state = 'briefing'; escBack = titleScreen;
   show('', `<div class="card">
     <div class="eyebrow">2089</div><h2>Before</h2>
     <p class="lead">It is 2089, and humanity is spread across System 1 — Earth, the Moon, Mars and the colonies out to the edge of the planets. You hold a captain's commission in the Royal Space Navy.</p>
@@ -204,7 +206,7 @@ function prologue() {
 
 /** The command deck: where the story is told between missions. */
 function deck() {
-  state = 'briefing'; watch = false;
+  state = 'briefing'; escBack = titleScreen; watch = false;
   const next = nextMission(camp), lastId = camp.log[camp.log.length - 1], lastDone = lastId && camp.done[lastId];
   if (next) backdrop(next);
   const act = next ? ACTS[next.act - 1] : null;
@@ -215,14 +217,14 @@ function deck() {
     ${next ? `<div class="eyebrow">ACT ${next.act} · ${esc(act.title.toUpperCase())} · MISSION ${next.n}</div>
       <h2>${esc(next.title)}</h2>
       <div class="talk">${talk(introOf(next, storyFor(camp)))}</div>
-      <div class="btns"><button class="go" id="s-orders">ORDERS</button><button id="s-sit">SITUATION</button><button id="s-list">MISSIONS</button><button id="s-dlog">SHIP'S LOG</button><button id="s-crew">CREW</button><button id="s-title">TITLE</button></div>`
+      <div class="btns"><button class="go" id="s-orders">ORDERS</button><button id="s-sit">SITUATION</button><button id="s-list">MISSIONS</button><button id="s-dlog">SHIP'S LOG</button><button id="s-crew">CREW</button><button id="s-title">MAIN MENU</button></div>`
     : (() => { const e = ending(camp); return `<div class="eyebrow">THE RECORD OF ${esc(camp.ship.toUpperCase())} · 2089 TO 2097</div>
       <h2>${esc(e.title)}</h2><p class="lead">${esc(e.lead)}</p>
       <div class="stats n3">${e.tally.map(([k, v]) => `<div><b>${esc(v)}</b><span>${esc(k.toUpperCase())}</span></div>`).join('')}</div>
       <div class="epilogue">${e.paras.map(t => `<p>${esc(t)}</p>`).join('')}</div>
       <div class="eyebrow" style="margin-top:16px">THE END</div>
       <p class="small">Ex Uno: The Noah Protocol is an unofficial fan game set in the Ex Uno universe, which was created by and belongs to Jon Hill. Every ship, person, place and number in this story was invented for the game. Any mission can be flown again from the list, and a new story will remember different things.</p>
-      <div class="btns"><button class="go" id="s-list">MISSIONS</button><button id="s-dlog">SHIP'S LOG</button><button id="s-crew">CREW</button><button id="s-title">TITLE</button></div>`; })()}
+      <div class="btns"><button class="go" id="s-list">MISSIONS</button><button id="s-dlog">SHIP'S LOG</button><button id="s-crew">CREW</button><button id="s-title">MAIN MENU</button></div>`; })()}
   </div>`);
   if (next) $('#s-orders').onclick = () => { sound.click(); briefing(next); };
   $('#s-list').onclick = () => { sound.click(); missionList(); };
@@ -243,7 +245,7 @@ function liftSites(next) {
 let mapInfo = null;
 /** The situation: the world as it stands before the next mission. */
 function situation(next) {
-  state = 'briefing';
+  state = 'briefing'; escBack = deck;
   const ice = iceLat(next.date), lights = lightsAt(next.date), pl = next.place || {};
   const where = pl.primary === 'moon' ? 'moon' : pl.primary === 'yard' ? 'yard' : 'earth';
   const sites = liftSites(next), used = sites.filter(x => x.state === 'used').length;
@@ -261,6 +263,7 @@ function situation(next) {
 }
 
 function missionList(back = deck) {
+  state = 'briefing'; escBack = back;
   let h = '';
   for (const a of ACTS) {
     const ms = MISSIONS.filter(m => m.act === a.n);
@@ -277,6 +280,7 @@ function missionList(back = deck) {
 }
 
 function crewScreen() {
+  state = 'briefing'; escBack = deck;
   const f = camp.flags, notes = [];
   if (f.brotherSaved === true) notes.push('Mateo Reyes of Kepler Deep is alive. You pulled his pod out of the debris field.');
   if (f.brotherSaved === false) notes.push('Mateo Reyes of Kepler Deep was not found.');
@@ -367,7 +371,7 @@ function saveSkirmishBest(id, kills, time) {
 
 /** Instant-action Skirmish selector with craft & difficulty loadout. */
 function skirmishScreen(back = titleScreen) {
-  state = 'briefing';
+  state = 'briefing'; escBack = back;
   let craft = 'interceptor', diff = 'standard';
   const render = () => {
     const best = loadSkirmishBest();
@@ -407,7 +411,7 @@ function skirmishScreen(back = titleScreen) {
 
 /** The Cinematics page: watch any act intro again. */
 function introsScreen(back) {
-  state = 'briefing';
+  state = 'briefing'; escBack = back;
   const rows = INTROS.map(i => `<div class="intro-row">
     <div><div class="eyebrow">ACT ${i.act} · ${esc(i.years)}</div><div class="fleet-name">${esc(i.title)}</div></div>
     <button class="go intro-watch" data-id="${i.id}">WATCH</button></div>`).join('');
@@ -421,7 +425,7 @@ function introsScreen(back) {
 }
 
 function showBriefing(scn) {
-  state = 'briefing'; sc = scn;
+  state = 'briefing'; escBack = deck; sc = scn;
   if (!mission || mission.sc !== scn) backdrop(scn);
   show('', `<div class="card">
     <div class="eyebrow">ORDERS · ${esc(camp.ship.toUpperCase())} · ${esc(scn.where.toUpperCase())}</div>
@@ -437,6 +441,7 @@ function showBriefing(scn) {
 
 function keysScreen(back) {
   const prev = state; state = prev === 'flight' ? 'paused' : prev;
+  if (prev !== 'flight') escBack = back;
   keys.clear(); mouse.down = false; mouse.drag = null; mouse.inside = false;
   const k = (a, b) => `<div><span>${a}</span><span>${b}</span></div>`;
   show('', `<div class="card">
@@ -516,6 +521,10 @@ window.addEventListener('keydown', e => {
   if (demoOn) { e.preventDefault(); endDemo(); return; }
   if (state === 'paused' && (k === 'p' || k === 'Escape')) { const b = $('#s-ok'); if (b) b.click(); return; }
   if (state === 'choice' && /^[1-4]$/.test(k)) { pickChoice(Number(k) - 1); return; }
+  // Escape steps back toward the main menu from any menu screen.
+  if (k === 'Escape' && escBack && (state === 'briefing' || state === 'title')) {
+    e.preventDefault(); sound.click(); escBack(); return;
+  }
   if (state !== 'flight') return;
   sound.start();
   if (!e.repeat) {
