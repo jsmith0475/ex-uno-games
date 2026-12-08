@@ -27,6 +27,7 @@ export const SPECS = {
     kind: 'raider', length: 40, radius: 20, hull: 300, breakOffAt: 0.3,
     fwdAcc: 26, revAcc: 20, latAcc: 18, maxRate: 60 * deg, angAcc: 160 * deg,
     gun: { speed: 900, life: 2.4, rate: 1.6, damage: 4, damageSmall: 7, spread: 0.02 },
+    missile: { count: 2, speed: 780, acc: 210, turnRate: 2.2, life: 7, damage: 34, cool: 12 },
   },
   // 120 m GEM drop-ship: flown by its own gravity drive along a set path; 800 people each.
   lifter: { kind: 'lifter', length: 120, radius: 55, hull: 400, seats: 800 },

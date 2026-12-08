@@ -68,7 +68,7 @@ export class Mission {
     this.playerCraft = 'carrier';
     this.escortOrder = 'attack';
     this.lockId = null; this.lockProgress = 0; this.missileCool = 0; this.flareCool = 0;
-    this.lastCombatCall = -20; this.hullWarned = false;
+    this.lastCombatCall = -20; this.hullWarned = false; this.lastMissileWarn = -20;
     this.input = blankInput();
     this.time = 0; this.phase = 'play';
     this.flags = {}; this.comms = []; this.stats = {};
@@ -102,7 +102,12 @@ export class Mission {
   spawn(spec, props = {}, where = null) {
     const e = this.world.add(makeEntity(SPECS[spec], { ...props, ...(where || {}) }));
     if (!props.q) e.q = this._frameQ(e);
-    if (e.team === 'raider') { e.state = e.state || 'approach'; e.stateT = 0; e.jinkPhase = this.rng() * 6; this.raiders.push(e); }
+    if (e.team === 'raider') {
+      e.state = e.state || 'approach'; e.stateT = 0; e.jinkPhase = this.rng() * 6;
+      e.missiles = e.spec.missile ? e.spec.missile.count : 0;
+      e.missileCool = 4 + this.rng() * 6;
+      this.raiders.push(e);
+    }
     if (e.kind === 'pod' || e.kind === 'crate' || e.kind === 'section' || props.item) this.items.push(e);
     if (e.kind === 'debris') this.hazards.push(e);
     return e;
@@ -553,6 +558,17 @@ export class Mission {
     smallCraftDrive(r, want, 0.8);
     turnToward(r, ratesToFace(r, face), dt);
     if (fire) tryFire(this.world, r, dt, this.rng);
+    if (r.missileCool > 0) r.missileCool -= dt;
+    const RM = S.missile;
+    if (RM && r.missiles > 0 && r.missileCool <= 0 && (r.state === 'attack' || r.state === 'duel') && range > 700 && range < 4200 && noseError(r, rel) < 0.25) {
+      r.missiles--;
+      r.missileCool = RM.cool;
+      this.world.fireMissile(r, target, RM);
+      if (target === this.player && this.time - this.lastMissileWarn > 10) {
+        this.lastMissileWarn = this.time;
+        this.say('Lt. Reyes', 'Incoming missile! Pop flares [C] or hit boost!', 'alert');
+      }
+    }
   }
 
   // ---------------------------------------------------------------------------------------- friends
@@ -724,8 +740,9 @@ export class Mission {
         if (e && e.team === 'raider') { this.kills++; if (e.state === 'flee') this.out.firedOnFleeing = true; else this.drivenOff++; if (this.sc.onKill) this.sc.onKill(this, e); }
         if (e && e === this.fighter) {
           this.fightersLost++; this.playerCraft = 'carrier'; this.selected = null;
+          this.phase = 'play'; this.flags.launching = null; this.landing = null;
+          this.carrier.ctl.helm = !!this.carrier.ctl.helmWanted;
           for (const it of this.items) if (it.heldBy === e) it.heldBy = null;
-          if (this.phase === 'return') this.phase = 'play';
           this.say('Cmdr. Okafor', `${ev.name} is gone! Your pod is aboard, Captain.` + (this.fightersLeft ? ' The next one is on the rail.' : ''), 'alert');
           this.flags.canLaunch = this.fightersLeft > 0 ? this.craftKind : null;
         }

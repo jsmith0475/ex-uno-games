@@ -89,7 +89,11 @@ export class Hud {
       g.strokeStyle = TEAL;
       if (nose.front) { g.beginPath(); g.arc(nose.x, nose.y, 14, 0, 6.283); g.moveTo(nose.x - 24, nose.y); g.lineTo(nose.x - 8, nose.y); g.moveTo(nose.x + 8, nose.y); g.lineTo(nose.x + 24, nose.y); g.moveTo(nose.x, nose.y - 24); g.lineTo(nose.x, nose.y - 8); g.stroke(); g.fillStyle = TEAL; g.fillRect(nose.x - 1, nose.y - 1, 2, 2); }
       // where the mouse is steering
-      if (!me.ctl.helm && st.mouse.inside) { const mx = cx + st.mouse.x * H * 0.35, my = cy + st.mouse.y * H * 0.35; g.strokeStyle = DIM; g.beginPath(); g.arc(mx, my, 5, 0, 6.283); g.moveTo(cx, cy); g.lineTo(mx, my); g.stroke(); }
+      if (!me.ctl.helm && st.mouse.inside) {
+        const mx = cx + st.mouse.x * H * 0.35, my = cy + st.mouse.y * H * 0.35;
+        g.strokeStyle = DIM; g.beginPath(); g.arc(cx, cy, H * 0.35 * 0.14, 0, 6.283); g.stroke();
+        g.beginPath(); g.arc(mx, my, 5, 0, 6.283); g.moveTo(cx, cy); g.lineTo(mx, my); g.stroke();
+      }
       // lead mark: put the sight on it to hit
       if (tgt && tgt.team === 'raider') {
         const d = dist(tgt.pos, me.pos);
