@@ -440,20 +440,20 @@ function keysScreen(back) {
   keys.clear(); mouse.down = false; mouse.drag = null; mouse.inside = false;
   const k = (a, b) => `<div><span>${a}</span><span>${b}</span></div>`;
   show('', `<div class="card">
-    <div class="eyebrow">HOW TO FLY</div><h2>Keys</h2>
+    <div class="eyebrow">HOW TO FLY</div><h2>Controls</h2>
     <div class="keys">
       <div class="col"><h3>YOUR SHIP (THE CARRIER)</h3>
         ${k('Drive up / down', '<kbd>W</kbd> <kbd>S</kbd>')}${k('Full drive / cut', '<kbd>Z</kbd> <kbd>X</kbd>')}${k('Turn', '<kbd>A</kbd> <kbd>D</kbd> or arrows')}${k('Nose up / down', '<kbd>↓</kbd> <kbd>↑</kbd>')}${k('Roll', '<kbd>Q</kbd> <kbd>E</kbd>')}
         ${k('Face the target', '<kbd>1</kbd>')}${k('Face backwards to brake', '<kbd>2</kbd>')}${k('Face the way you move', '<kbd>3</kbd>')}${k('Look around', 'drag the mouse')}${k('Launch a small craft', '<kbd>L</kbd>')}</div>
       <div class="col"><h3>INTERCEPTOR AND TUG</h3>
-        ${k('Steer', 'move the mouse, or arrows (<kbd>Y</kbd> toggle)')}${k('Faster / slower', '<kbd>W</kbd> <kbd>S</kbd>')}${k('Stop / full speed', '<kbd>X</kbd> <kbd>Z</kbd>')}${k('Slide sideways', '<kbd>A</kbd> <kbd>D</kbd>')}${k('Slide up / down', '<kbd>R</kbd> <kbd>F</kbd>')}${k('Roll', '<kbd>Q</kbd> <kbd>E</kbd>')}
-        ${k('Fire gun', '<kbd>Space</kbd> or click')}${k('Fire guided missile', '<kbd>G</kbd>')}${k('Deploy flares', '<kbd>C</kbd>')}${k('Next raider / contact', '<kbd>T</kbd> / <kbd>Tab</kbd>')}${k('Flight assist on / off', '<kbd>V</kbd>')}</div>
+        ${k('Steer (mouse)', 'move cursor from center ring')}${k('Steer (keys)', 'arrow keys')}${k('Mouse aim on / off', '<kbd>Y</kbd> or hold right-click')}${k('Faster / slower', '<kbd>W</kbd> <kbd>S</kbd>')}${k('Stop / full speed', '<kbd>X</kbd> <kbd>Z</kbd>')}${k('Slide sideways / up-down', '<kbd>A</kbd> <kbd>D</kbd> · <kbd>R</kbd> <kbd>F</kbd>')}${k('Roll', '<kbd>Q</kbd> <kbd>E</kbd>')}
+        ${k('Fire gun', '<kbd>Space</kbd> or left-click')}${k('Fire guided missile', '<kbd>G</kbd>')}${k('Deploy flares', '<kbd>C</kbd>')}${k('Next raider / contact', '<kbd>T</kbd> / <kbd>Tab</kbd>')}${k('Flight assist on / off', '<kbd>V</kbd>')}</div>
       <div class="col"><h3>BOTH</h3>
         ${k('Afterburner boost', '<kbd>Shift</kbd>')}${k('Escort: Cover / Attack / Hold', '<kbd>4</kbd> <kbd>5</kbd> <kbd>6</kbd>')}${k('Helm assist: the crew flies', '<kbd>H</kbd>')}${k('Orbital map', '<kbd>M</kbd>')}${k('Clock faster / slower', '<kbd>.</kbd> <kbd>,</kbd>')}</div>
-      <div class="col"><h3>&nbsp;</h3>
-        ${k('Zoom the camera', 'mouse wheel')}${k('Pause and keys', '<kbd>P</kbd> or <kbd>Esc</kbd>')}${k('Sound on / off', '<kbd>N</kbd>')}</div>
+      <div class="col"><h3>MOUSE &amp; SYSTEM</h3>
+        ${k('Zoom camera / map', 'mouse wheel')}${k('Rotate carrier / map view', 'left-drag mouse')}${k('Pause and controls', '<kbd>P</kbd> or <kbd>Esc</kbd>')}${k('Sound on / off', '<kbd>N</kbd>')}</div>
     </div>
-    <p class="small">With flight assist on, the interceptor holds the speed you set against the nearest big craft and cancels its own sideways drift. Switch it off and it keeps whatever speed it has, so you can turn and fire in any direction while you coast. Orbits are real: gravity from the Earth, the Moon and the Sun acts on every craft all the time.</p>
+    <p class="small">Place the cursor inside the center ring to fly straight; move it outside the ring to turn smoothly (or press <kbd>Y</kbd> to toggle mouse aim). With flight assist on, the interceptor holds the speed you set against the nearest big craft and cancels sideways drift. Orbits are real: gravity from the Earth, Moon and Sun acts on every craft all the time.</p>
     <div class="btns"><button class="go" id="s-ok">${prev === 'flight' ? 'RESUME' : 'BACK'}</button>${prev === 'flight' ? '<button id="s-quit">LEAVE MISSION</button>' : ''}</div></div>`);
   $('#s-ok').onclick = () => { sound.click(); if (prev === 'flight') { hide(); state = 'flight'; last = performance.now(); } else back(); };
   const q = $('#s-quit'); if (q) q.onclick = () => { sound.click(); flightEl.hidden = true; if (sc && sc.id && sc.id.startsWith('skirmish-')) titleScreen(); else deck(); };
