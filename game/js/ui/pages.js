@@ -150,27 +150,70 @@ export function aboutHtml() {
 export const FLEET = [
   { m: 'carrier', name: 'RSN Windward', tag: 'YOUR COMMAND · CARRIER-TRANSPORT',
     desc: 'A Royal Space Navy carrier-transport: long-hulled and heavily plated, twin gravity rings aft and a hangar deck amidships. She is slow to turn and hard to kill, built to hold thousands and the small craft that serve them, with automated point-defense turrets (PDCs) and an emergency afterburner surge.',
+    caps: [
+      ['Dimensions & Hull', '400 m · 4,000 hull'],
+      ['Defense', 'Automated PDCs (2.8 km range vs. missiles & rubble)'],
+      ['Propulsion', '5.0 m/s² main drive · 2.0× Afterburner Boost (Shift)'],
+      ['Hangar & Command', '3× Swifts / Tugs (L) · Helm (1/2/3) · Escorts (4/5/6)'],
+    ],
     role: 'The ship you command, from her first flight out of Meridian Yard in 2089 to the last departure in 2097. Every mission begins and ends on her deck, and her PDCs shred incoming missiles and rubble.' },
   { m: 'cruiser', name: 'RSN Halcyon', tag: 'ESCORT · ROYAL SPACE NAVY CRUISER',
     desc: 'A warship, not a transport: an armoured spine, long-range forward batteries, automated point-defense turrets, and a citadel of sensor masts. Where the Windward carries people, the Halcyon carries the fight to anything that threatens them.',
+    caps: [
+      ['Dimensions & Hull', '320 m · 6,000 hull'],
+      ['Primary Weapons', 'Long-range forward batteries (8.0 km reach)'],
+      ['Defense', 'Automated PDCs (2.6 km range vs. missiles & rubble)'],
+      ['Tactical Orders', 'Obeys Cover (4), Attack (5), and Hold (6)'],
+    ],
     role: "Captain Ilse Sorensen's ship, flying Royal Space Navy colours though no order has reached her in a year. She stands between the lifts and the Apex raiders, obeying your tactical Cover, Attack, or Hold orders." },
   { m: 'ark', name: 'The Ark', tag: 'THE GOAL · DEEP-SPACE ARK',
     desc: 'The largest thing people have ever built off the Earth: a hull kilometres long, meant to carry a share of the Human Remnant away from a dying Sun. Everything the yard does is in service of filling her.',
+    caps: [
+      ['Dimensions & Hull', '1,300 m · 9,000 hull'],
+      ['Passenger Capacity', '40,000 berths per ark'],
+      ['Mission', 'Deep-space departure on 10 August 2097'],
+    ],
     role: 'Built at the Ark Yard across the years of the Freeze. When she sails on 10 August 2097, the people aboard are the ones who were given a seat.' },
   { m: 'yard', name: 'Ark Yard', tag: 'WHERE SHE IS BUILT · ORBITAL SHIPYARD',
     desc: "A lattice of docks, spines and tanks at the Earth–Moon L5 point, lit by work lamps and drive glow. Water hauled from the Moon's south pole and metal from the old fleets become ark here.",
+    caps: [
+      ['Span & Orbit', '1,500 m · Earth–Moon L5 Lagrange point'],
+      ['Facilities', 'Keel assembly spines, lunar-ice tanks, drydocks'],
+      ['Production', '50 arks fed by lunar south-pole water'],
+    ],
     role: "The heart of the Noah Protocol's effort, and a thing worth defending: three unknown ships once closed on it out of the dark." },
   { m: 'station', name: 'Orbital terminal', tag: 'WHERE PEOPLE GATHER · TRANSFER STATION',
     desc: 'A ringed station over the frozen coast, braced trusses and a thick docking spindle, where drop-ships from the surface meet the ships that carry people out.',
+    caps: [
+      ['Diameter & Orbit', '520 m · Low Earth Orbit transfer hub'],
+      ['Docking', 'Rotating habitat ring & GEM drop-ship arms'],
+      ['Role', 'Manifest screening & orbital passenger transfer'],
+    ],
     role: 'The last stop before the long climb. The sealed lists are checked here; who boards and who is turned back is decided on this deck.' },
   { m: 'lifter', name: 'Drop-ship', tag: 'UP FROM THE ICE · GEM DROP-SHIP',
     desc: 'A broad, blunt lifting body that rides a gravity drive with no flame beneath it, climbing from the surface on a cushion of bent space. Rugged and plain, built to be flown again within the hour.',
+    caps: [
+      ['Dimensions & Hull', '120 m · 400 hull'],
+      ['Passenger Capacity', '800 berths (up to 1,000 overloaded)'],
+      ['Propulsion', 'GEM gravity drive (flame-free climb, 900 m/s manual)'],
+    ],
     role: 'The craft that brings people up from the freezing coast to the terminal. You escort convoys of them through storms and raider passes.' },
   { m: 'interceptor', name: 'Interceptor', tag: 'YOUR FIGHTER · SHORT-RANGE INTERCEPTOR',
     desc: "A small, fast single-seat craft launched from the Windward's hangar, almost all engine and gun behind a thin armoured nose. Armed with rapid-fire cannons, 6 lock-on guided missiles (G), 8 decoy flares (C), and an afterburner boost (Shift).",
+    caps: [
+      ['Dimensions & Hull', '18 m · 100 hull (auto-repairs out of fire)'],
+      ['Weapons', 'Rapid cannon (Space) · 6× Guided Missiles (G, 6.5 km)'],
+      ['Countermeasures', '8× Decoy Flares (C) vs. enemy missile locks'],
+      ['Flight Systems', '60 m/s² drive · 2.2× Boost (Shift) · Assist (V) · Mouse Aim (Y)'],
+    ],
     role: 'Your own hands on the controls in a battle, and your wingman escort in fleet engagements. When raiders close on the yard or a convoy, you launch ahead of the Windward and break up what you can.' },
   { m: 'raider', name: 'Apex raider', tag: 'THE ENEMY · APEX RAIDER',
     desc: 'Lean, scarred and lopsided, cobbled from salvage and bad intent. It does not carry people; it takes from those who do. Weathered armour, exposed cannons, and salvage-rigged guided missiles on a hull that has already seen too much war.',
+    caps: [
+      ['Dimensions & Hull', '40 m · 300 hull (breaks off below 30%)'],
+      ['Weapons', 'Heavy cannons · 2× Guided Missiles (4.2 km launch)'],
+      ['Tactics', 'Pack approach, evasive jinks, close-range duels'],
+    ],
     role: 'The ships of the Apex War, striking at the lifts and the yard through 2095 to 2097. Their missile salvos force you to rely on Windward PDCs, decoy flares, and afterburner dodges.' },
 ];
 
@@ -184,6 +227,7 @@ export function fleetHtml() {
       <div class="eyebrow">${esc(f.tag)}</div>
       <div class="fleet-name">${esc(f.name)}</div>
       <p>${esc(f.desc)}</p>
+      ${f.caps ? `<div class="eyebrow">CAPABILITIES</div><div class="fleet-specs">${f.caps.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` : ''}
       <div class="eyebrow">WHY IT MATTERS</div>
       <p>${esc(f.role)}</p>
     </div>`).join('');

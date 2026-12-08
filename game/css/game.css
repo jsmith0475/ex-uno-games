@@ -193,6 +193,10 @@ button:hover { border-color: var(--teal); background: rgba(53, 245, 208, .12); }
 .fleet-entry { display: none; }
 .fleet-entry.on { display: block; }
 .fleet-entry .eyebrow { margin-top: 12px; display: block; }
+.fleet-specs { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px 14px; margin: 6px 0 14px; padding: 10px 12px; background: rgba(6, 20, 22, .65); border: 1px solid var(--teal-dim); border-radius: 6px; }
+.fleet-specs div { display: flex; flex-direction: column; gap: 2px; }
+.fleet-specs span { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; color: var(--teal); text-transform: uppercase; opacity: .85; }
+.fleet-specs b { font-size: 13px; font-weight: 400; color: #fff; line-height: 1.35; }
 .fleet-name { font-weight: 300; font-size: 23px; letter-spacing: .14em; color: #fff; text-transform: uppercase; margin: 4px 0 2px; }
 
 /* Act-intro cinematics: a full-bleed stage with the clip (or a title card), a caption bar and a skip. */
