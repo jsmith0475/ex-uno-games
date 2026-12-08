@@ -83,3 +83,52 @@ test('fighter destruction resets phase and launching state cleanly', () => {
   assert.equal(m.phase, 'play');
   assert.equal(m.flags.launching, null);
 });
+
+test('a raider that rams the carrier bounces off; the carrier barely moves (kick shared by mass)', () => {
+  const m = new Mission(SKIRMISHES[0], { seed: 7 });
+  const c = m.carrier, r = m.raiders[0];
+  const fwd = qRot(c.q, FWD);
+  r.pos = add(c.pos, [fwd[0] * 170, fwd[1] * 170, fwd[2] * 170]);
+  r.vel = add(c.vel, [-fwd[0] * 100, -fwd[1] * 100, -fwd[2] * 100]);
+  const cv0 = c.vel.slice(), rv0 = r.vel.slice();
+  m.world._collisions();
+  const dC = Math.hypot(...c.vel.map((v, i) => v - cv0[i])), dR = Math.hypot(...r.vel.map((v, i) => v - rv0[i]));
+  assert.ok(dC < 1, `carrier kicked ${dC.toFixed(2)} m/s`);
+  assert.ok(dR > 100, `raider should rebound, changed ${dR.toFixed(1)} m/s`);
+});
+
+test('debris that reaches the carrier still strikes her for its full damage', () => {
+  const m = new Mission(SKIRMISHES[0], { seed: 7 });
+  const c = m.carrier, side = qRot(c.q, [1, 0, 0]);
+  const h = m.spawn('debris', { name: 'Debris', team: 'hazard', size: 2, hull: 20, dmg: 320 },
+    { pos: add(c.pos, side.map(x => x * 400)), vel: add(c.vel, side.map(x => x * -60)) });
+  const hull0 = c.hull;
+  for (let i = 0; i < 600; i++) m.step(DT);
+  assert.equal(h.alive, false);
+  assert.equal(m.stats.struck, 1, 'the strike rule applies (the bump code and the PDCs leave big chunks alone)');
+  assert.ok(hull0 - c.hull >= 300, `carrier took ${hull0 - c.hull}`);
+});
+
+test('point-defence guns break up small rubble on course for the ship, not rubble passing by', () => {
+  const m = new Mission(SKIRMISHES[0], { seed: 7 });
+  const c = m.carrier, side = qRot(c.q, [1, 0, 0]), up = qRot(c.q, [0, 1, 0]);
+  const toward = m.spawn('debris', { name: 'In', team: 'hazard', size: 1, hull: 6, dmg: 160 },
+    { pos: add(c.pos, side.map(x => x * 1500)), vel: add(c.vel, side.map(x => x * -60)) });
+  const past = m.spawn('debris', { name: 'By', team: 'hazard', size: 1, hull: 6, dmg: 160 },
+    { pos: add(c.pos, side.map((x, i) => x * -1500 + up[i] * 1200)), vel: add(c.vel, side.map(x => x * 60)) });
+  for (let i = 0; i < 200; i++) m.step(DT);
+  assert.equal(toward.alive, false, 'rubble on course is shot down');
+  assert.equal(past.alive, true, 'rubble passing well clear is left alone');
+});
+
+test('losing the fighter after the mission is over does not reopen it', () => {
+  const m = new Mission(SKIRMISHES[0], { seed: 7 });
+  m.launch();
+  for (let i = 0; i < 240; i++) m.step(DT);
+  m._finish(true, 'test');
+  const result = m.result;
+  m.world.damage(m.fighter, 1e6, null);
+  m.step(DT);
+  assert.equal(m.phase, 'done');
+  assert.equal(m.result, result);
+});
