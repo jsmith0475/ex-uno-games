@@ -84,6 +84,8 @@ export class View {
     this.eye = [0, 0, 0];
     this.focusId = null;
     this.shake = 0;
+    this.camCue = null;
+    this._fov = 55;
     this.resize();
   }
 
@@ -261,9 +263,19 @@ export class View {
         this.flash(ev.pos, e ? e.vel : [0, 0, 0], e && e.kind === 'lifter' ? 40 : 14, 0.18, c);
         if (e && e === mission.player) this.shake = 0.5;
       } else if (ev.type === 'destroyed') {
-        const e = mission.world.byId(ev.id), v = e ? e.vel : [0, 0, 0], big = ev.kind === 'lifter';
-        this.explode(ev.pos, v, big || (e && e.spec.radius > 60));
-        this.shake = big ? 0.6 : 1;
+        const e = mission.world.byId(ev.id), v = e ? e.vel : [0, 0, 0], big = ev.kind === 'lifter' || (e && e.spec.radius > 60);
+        this.explode(ev.pos, v, big);
+        this.shake = big ? 0.85 : 1;
+        if (big && this.mode === 'chase') this.camCue = { pos: ev.pos.slice(), t: 1.8 };
+      } else if (ev.type === 'missileHit') {
+        this.explode(ev.pos, [0, 0, 0], false);
+        this.shake = Math.max(this.shake, 0.45);
+      } else if (ev.type === 'collision') {
+        this.spark(ev.pos, [0, 0, 0], 24, ORANGE, 55, 1.1);
+        this.flash(ev.pos, [0, 0, 0], 45, 0.25, ORANGE);
+        this.shake = Math.max(this.shake, Math.min(1.0, 0.35 + (ev.speed || 0) / 140));
+      } else if (ev.type === 'flare') {
+        this.flash(ev.pos, [0, 0, 0], 22, 0.18, new THREE.Color(1, 0.88, 0.4));
       } else if (ev.type === 'bump') {
         const e = mission.world.byId(ev.id), v = e ? e.vel : [0, 0, 0];
         this.spark(ev.pos, v, 16, ORANGE, 46, 0.9); this.flash(ev.pos, v, 54, 0.26, ORANGE);
@@ -347,6 +359,20 @@ export class View {
       off.applyAxisAngle(_v2.set(1, 0, 0), -u.pitch).applyAxisAngle(_v2.set(0, 1, 0), u.yaw);
       off.applyQuaternion(leaving ? _q : this.camQ);
       const look = _v2.set(cam.look[0], cam.look[1], cam.look[2]).multiplyScalar(Math.abs(u.yaw) > 0.5 || o.title || leaving ? 0 : 1).applyQuaternion(this.camQ);
+      if (this.camCue && !o.title) {
+        this.camCue.t -= dt;
+        if (this.camCue.t <= 0) this.camCue = null;
+        else {
+          const toCue = new THREE.Vector3(this.camCue.pos[0] - origin[0], this.camCue.pos[1] - origin[1], this.camCue.pos[2] - origin[2]);
+          if (toCue.lengthSq() > 1) look.lerp(toCue.normalize().multiplyScalar(cam.back * 0.45), Math.min(0.65, this.camCue.t * 0.45));
+        }
+      }
+      const wantFov = !o.title && focus.ctl && focus.ctl.boostOn ? 64 : 55;
+      if (Math.abs(this._fov - wantFov) > 0.05) {
+        this._fov += (wantFov - this._fov) * (1 - Math.exp(-dt * 8));
+        c.fov = this._fov;
+        c.updateProjectionMatrix();
+      }
       const upv = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camQ);
       if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt * 2.5); const k = this.shake * cam.back * 0.012; off.x += (this.rng() - 0.5) * k; off.y += (this.rng() - 0.5) * k; }
       // the first moments of a launch are seen from inside the hangar gallery, looking down its length as the
@@ -396,8 +422,23 @@ export class View {
       const dist = rel.distanceTo(c.position), th = Math.max(s.kind === 'raider' ? 0.9 : 0.35, dist * 0.0016);
       _m.compose(rel, _q, new THREE.Vector3(th, th, s.kind === 'raider' ? 46 : 60));
       sm.setMatrixAt(n, _m);
-      sm.setColorAt(n, s.kind === 'raider' ? _c.setRGB(4, 1.4, 0.3) : _c.setRGB(0.9, 4, 3.4));
+      sm.setColorAt(n, s.pdc ? _c.setRGB(1.8, 3.8, 4.2) : s.kind === 'raider' ? _c.setRGB(4, 1.4, 0.3) : _c.setRGB(0.9, 4, 3.4));
       n++;
+    }
+    for (const m of w.missiles || []) {
+      if (n >= 400) break;
+      const rel = _v.set(m.pos[0] - origin[0], m.pos[1] - origin[1], m.pos[2] - origin[2]);
+      const dir = _v2.set(m.dir[0], m.dir[1], m.dir[2]).normalize();
+      _q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
+      const dist = rel.distanceTo(c.position), th = Math.max(0.8, dist * 0.0028);
+      _m.compose(rel, _q, new THREE.Vector3(th, th, 26));
+      sm.setMatrixAt(n, _m);
+      sm.setColorAt(n, m.team === 'raider' ? _c.setRGB(4.5, 1.2, 0.2) : _c.setRGB(0.6, 4.5, 3.8));
+      n++;
+      if (this.rng() < 0.7) this.spark(m.pos, m.vel, 1, _c.set(1, 0.75, 0.35).clone(), 16, 0.45);
+    }
+    for (const fl of w.flares || []) {
+      if (this.rng() < 0.85) this.spark(fl.pos, fl.vel, 1, _c.set(1, 0.9, 0.45).clone(), 20, 0.55);
     }
     sm.count = n; sm.instanceMatrix.needsUpdate = true; if (sm.instanceColor) sm.instanceColor.needsUpdate = true;
     // --- sparks and flashes drift with the craft they came from
@@ -427,11 +468,11 @@ export class View {
     }
     // Dynamic local lights from focused ship drives + brightest active flashes
     if (this.driveLight) {
-      const thr = focus.throttle || 0;
+      const thr = focus.throttle || 0, boosting = focus.ctl && focus.ctl.boostOn;
       _v.set(0, 0, (focus.spec.radius || 20) * 0.85).applyQuaternion(_q.set(focus.q[0], focus.q[1], focus.q[2], focus.q[3]));
       this.driveLight.position.copy(_v);
-      this.driveLight.distance = Math.max(120, (focus.spec.radius || 20) * 4.5);
-      this.driveLight.intensity = thr > 0.02 ? 1.8 + thr * 6.5 : 0.6;
+      this.driveLight.distance = Math.max(120, (focus.spec.radius || 20) * (boosting ? 6.5 : 4.5));
+      this.driveLight.intensity = thr > 0.02 || boosting ? 1.8 + thr * 6.5 + (boosting ? 4.5 : 0) : 0.6;
     }
     if (this.fxLights) {
       const activeFlashes = this.flashes.filter(f => f.life > 0).sort((a, b) => b.size * (b.life / b.max) - a.size * (a.life / a.max));

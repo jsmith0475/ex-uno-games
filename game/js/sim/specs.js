@@ -9,6 +9,8 @@ export const SPECS = {
     mainAcc: 5.0, rcsAcc: 0.6, maxRate: 10 * deg, angAcc: 5 * deg,
     hangarMouth: [-40, 0, 20],            // ship frame (x right, y up, -z nose), metres
     hangarApproach: [-320, 0, 20],
+    pdc: { range: 2800, rate: 5, life: 0.9, speed: 1800, damage: 2 },
+    boost: { mult: 2.0, cap: 5.0, rate: 1.0, regen: 0.28 },
   },
   // 18 m interceptor: strong drive, thrusters every way, turns fast. Flies with or without flight assist.
   interceptor: {
@@ -16,6 +18,9 @@ export const SPECS = {
     fwdAcc: 60, revAcc: 40, latAcc: 35, maxRate: 110 * deg, angAcc: 420 * deg,
     maxSetSpeed: 1200, lateralSpeed: 60, regen: 3, regenDelay: 5,
     gun: { speed: 1500, life: 2.0, rate: 8, damage: 3, spread: 0.004 },
+    missile: { count: 6, speed: 950, acc: 280, turnRate: 3.4, life: 8.5, damage: 95, lockTime: 1.0, lockRange: 6500, lockCone: 0.35 },
+    flares: 8,
+    boost: { mult: 2.2, cap: 4.5, rate: 1.0, regen: 0.35 },
   },
   // 40 m raider built from scrap: slower, tougher, a heavier slow gun.
   raider: {
@@ -48,7 +53,7 @@ export const SPECS = {
   lifterHelm: { kind: 'lifter', length: 120, radius: 55, hull: 400, seats: 800,
     fwdAcc: 22, revAcc: 22, latAcc: 16, maxRate: 30 * deg, angAcc: 70 * deg, maxSetSpeed: 900, lateralSpeed: 40, regen: 0, regenDelay: 9 },
   // An old navy cruiser, 320 m: slow, armoured, with turrets that reach a long way.
-  cruiser: { kind: 'cruiser', length: 320, radius: 120, hull: 6000, turret: { speed: 1500, life: 6, rate: 2.5, damage: 6, spread: 0.007, range: 8000 } },
+  cruiser: { kind: 'cruiser', length: 320, radius: 120, hull: 6000, turret: { speed: 1500, life: 6, rate: 2.5, damage: 6, spread: 0.007, range: 8000 }, pdc: { range: 2600, rate: 4, life: 0.9, speed: 1800, damage: 2 } },
   // Hale's own ship: a raider hull three times the size, built to carry people, not to fight.
   flagship: { kind: 'raider', scale: 3, length: 120, radius: 60, hull: 2400 },
   // A town-built hauler with a salvaged gravity drive.

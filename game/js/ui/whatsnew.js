@@ -4,6 +4,12 @@ export const SEEN_KEY = 'exuno-noah.whatsnew.v1';
 
 export const RELEASES = [
   {
+    id: 'combat-and-skirmish',
+    date: '2026-12-08',
+    title: 'Guided missiles, flares, afterburner boost, PDCs, and Skirmish mode',
+    text: 'The Swift interceptor now carries lock-on guided missiles (G), decoy flares (C), and an afterburner boost (Shift) with FOV kick. Capital ships and cruisers fire automated point-defense tracers against incoming missiles and rubble, ships collide with sparks and impact shake, escorts obey Cover/Attack/Hold orders (4/5/6), and a new Skirmish menu lets you jump straight into fleet battles.',
+  },
+  {
     id: 'noah-3d-graphics',
     date: '2026-12-08',
     title: 'Volumetric clouds, dynamic lighting, and adaptive graphics',
