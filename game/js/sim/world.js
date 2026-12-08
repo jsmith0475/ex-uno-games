@@ -18,6 +18,11 @@ export function makeEntity(spec, props = {}) {
   };
 }
 
+/** Bounce of two hulls that touch: 0 sticks, 1 is perfectly elastic. */
+const RESTITUTION = 0.3;
+/** A hull's mass for collisions, in arbitrary units: the cube of its radius (scaled hulls are already larger). */
+const massOf = e => Math.pow(e.spec.radius * (e.size || 1), 3);
+
 export class World {
   /** @param {string|number} date mission start, 'YYYY-MM-DDTHH:MM:SS' (TDB) or game seconds */
   constructor(date) {
@@ -108,31 +113,37 @@ export class World {
     this._shots(dt);
   }
 
+  /**
+   * Hulls of different sides that touch push apart and trade a kick. The kick is shared by mass (taken as the cube of
+   * the hull radius), so a raider that rams the carrier bounces off and barely moves her. Debris and other hazards are
+   * left to the mission, which has its own strike rules for them; so are pods, buoys, crates and anything marked noBump.
+   */
   _collisions() {
     const list = this.entities;
+    const skip = e => !e.alive || e.hidden || e.noHit || e.noBump || e.kinematic || e.team === 'hazard' ||
+      e.kind === 'pod' || e.kind === 'buoy' || e.kind === 'crate';
     for (let i = 0; i < list.length; i++) {
       const a = list[i];
-      if (!a.alive || a.hidden || a.noHit || a.kinematic) continue;
+      if (skip(a)) continue;
       for (let j = i + 1; j < list.length; j++) {
         const b = list[j];
-        if (!b.alive || b.hidden || b.noHit || b.kinematic || a.team === b.team) continue;
-        if (a.kind === 'pod' || b.kind === 'pod' || a.kind === 'buoy' || b.kind === 'buoy' || a.kind === 'crate' || b.kind === 'crate') continue;
+        if (skip(b) || a.team === b.team) continue;
         const d = sub(b.pos, a.pos);
         const minR = (a.spec.radius + b.spec.radius) * 0.82;
         const dist = len(d);
         if (dist > 0 && dist < minR) {
           const n = scale(d, 1 / dist);
-          const relV = sub(a.vel, b.vel);
-          const vn = dot(relV, n);
+          const ma = massOf(a), mb = massOf(b), wa = mb / (ma + mb), wb = ma / (ma + mb);
+          const vn = dot(sub(a.vel, b.vel), n);           // closing speed along the line between centres
           const mid = addScaled(a.pos, n, a.spec.radius * 0.82);
-          // Separate gently
-          const push = (minR - dist) * 0.5;
-          a.pos = addScaled(a.pos, n, -push);
-          b.pos = addScaled(b.pos, n, push);
+          // separate to just touching, the lighter hull moving more
+          const gap = minR - dist;
+          a.pos = addScaled(a.pos, n, -gap * wa);
+          b.pos = addScaled(b.pos, n, gap * wb);
           if (vn > 0) {
-            const impulse = vn * 0.65;
-            a.vel = addScaled(a.vel, n, -impulse);
-            b.vel = addScaled(b.vel, n, impulse);
+            const dvn = vn * (1 + RESTITUTION);              // change in closing speed; momentum is kept
+            a.vel = addScaled(a.vel, n, -dvn * wa);
+            b.vel = addScaled(b.vel, n, dvn * wb);
             const dmg = Math.min(45, Math.max(2, vn * 0.14));
             this.emit('collision', { a: a.id, b: b.id, pos: mid, speed: vn });
             this.damage(a, dmg, { pos: mid, from: b.id, kind: b.kind });

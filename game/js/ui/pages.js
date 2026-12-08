@@ -170,7 +170,7 @@ export const FLEET = [
     setup: [
       '<b>Set Attitude:</b> Press <b>1</b> (face target), <b>2</b> (retrograde to brake), or <b>3</b> (prograde), or steer manually with <b>A/D</b> and arrows.',
       '<b>Thrust &amp; Surge:</b> Use <b>W/S</b> (or <b>Z/X</b>) to set drive, and hold <b>Shift</b> for a 2.0× emergency boost.',
-      '<b>Launch &amp; Defend:</b> Press <b>L</b> when cleared to launch a Swift. Windward PDCs automatically shoot down incoming missiles and close rubble.',
+      '<b>Launch &amp; Defend:</b> Press <b>L</b> when cleared to launch a Swift. Windward PDCs automatically shoot down incoming missiles and small rubble on a collision course; big chunks you still fly around.',
       '<b>Command Escorts:</b> Press <b>4</b> (Cover convoy), <b>5</b> (Attack raiders), or <b>6</b> (Hold fire) anytime.',
     ],
     caps: [
@@ -179,7 +179,7 @@ export const FLEET = [
       ['Propulsion', '5.0 m/s² main drive · 2.0× Afterburner Boost (Shift)'],
       ['Hangar & Command', '3× Swifts / Tugs (L) · Helm (1/2/3) · Escorts (4/5/6)'],
     ],
-    role: 'The ship you command, from her first flight out of Meridian Yard in 2089 to the last departure in 2097. Every mission begins and ends on her deck, and her PDCs shred incoming missiles and rubble.' },
+    role: 'The ship you command, from her first flight out of Meridian Yard in 2089 to the last departure in 2097. Every mission begins and ends on her deck, and her PDCs shred incoming missiles and small rubble.' },
   { m: 'cruiser', name: 'RSN Halcyon', tag: 'ESCORT · ROYAL SPACE NAVY CRUISER',
     desc: 'A warship, not a transport: an armoured spine, long-range forward batteries, automated point-defense turrets, and a citadel of sensor masts. Where the Windward carries people, the Halcyon carries the fight to anything that threatens them.',
     diagram: `<svg viewBox="0 0 360 175" aria-label="Halcyon 8 km battery cone and escort modes diagram">

@@ -17,6 +17,15 @@ const nearest = (me, list) => list.reduce((b, e) => (!b || dist(e.pos, me.pos) <
 const fmtKm = d => d >= 10000 ? (d / 1000).toFixed(0) + ' km' : d >= 1000 ? (d / 1000).toFixed(1) + ' km' : d.toFixed(0) + ' m';
 export const blankInput = () => ({ pitch: 0, yaw: 0, roll: 0, thrust: 0, strafeX: 0, strafeY: 0, fire: false, cut: false, full: false, boost: false, fireMissile: false, flare: false });
 
+/** The largest rubble (debris `size`) the point-defence guns can break up; bigger chunks must be flown around. */
+const PDC_MAX_SIZE = 1.5;
+/** Will `h` pass within `reach` metres of `d` in the next `horizon` seconds, moving as they are now? */
+function onCollisionCourse(h, d, reach, horizon = 30) {
+  const r = sub(h.pos, d.pos), v = sub(h.vel, d.vel), vv = dot(v, v);
+  const t = vv > 1e-9 ? clamp(-dot(r, v) / vv, 0, horizon) : 0;
+  return len(addScaled(r, v, t)) < reach;
+}
+
 export class Mission {
   /**
    * @param {object} sc scenario
@@ -622,15 +631,17 @@ export class Mission {
       if (m) {
         d.pdcCool = 1 / P.rate;
         m.hp -= 3;
-        const dir = norm(sub(m.pos, d.pos));
+        const dir = norm(sub(leadPoint(d, m, P.speed), d.pos));
         this.world.fire(d, dir, { ...P, pdc: true }, d.pos);
         continue;
       }
-      // 2. Otherwise shred close hazardous rubble threatening the ship
-      const h = this.hazards.find(hz => hz.alive && dist(hz.pos, d.pos) < P.range * 0.75);
+      // 2. Otherwise shred small rubble that is on course to hit the ship. Big chunks are too much for the PDCs and
+      //    must still be flown around, and practice targets (no damage) are left for the pilot.
+      const h = this.hazards.find(hz => hz.alive && !hz.hidden && hz.dmg !== 0 && (hz.size || 1) <= PDC_MAX_SIZE &&
+        dist(hz.pos, d.pos) < P.range * 0.75 && onCollisionCourse(hz, d, 60 + hz.spec.radius * (hz.size || 1) + (d === this.carrier ? 190 : d.spec.radius)));
       if (h) {
         d.pdcCool = 1 / P.rate;
-        const dir = norm(sub(h.pos, d.pos));
+        const dir = norm(sub(leadPoint(d, h, P.speed), d.pos));   // lead the rubble so the tracers meet it
         this.world.fire(d, dir, { ...P, pdc: true }, d.pos);
       }
     }
@@ -740,7 +751,8 @@ export class Mission {
         if (e && e.team === 'raider') { this.kills++; if (e.state === 'flee') this.out.firedOnFleeing = true; else this.drivenOff++; if (this.sc.onKill) this.sc.onKill(this, e); }
         if (e && e === this.fighter) {
           this.fightersLost++; this.playerCraft = 'carrier'; this.selected = null;
-          this.phase = 'play'; this.flags.launching = null; this.landing = null;
+          if (this.phase !== 'done') { this.phase = 'play'; this.landing = null; }   // a finished mission stays finished
+          this.flags.launching = null;
           this.carrier.ctl.helm = !!this.carrier.ctl.helmWanted;
           for (const it of this.items) if (it.heldBy === e) it.heldBy = null;
           this.say('Cmdr. Okafor', `${ev.name} is gone! Your pod is aboard, Captain.` + (this.fightersLeft ? ' The next one is on the rail.' : ''), 'alert');
