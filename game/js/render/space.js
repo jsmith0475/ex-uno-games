@@ -28,11 +28,12 @@ function landTexture() {
 }
 
 const NOISE = `
+const mat3 FBM_ROT = mat3(0.00, 0.80, 0.60, -0.80, 0.36, -0.48, -0.60, -0.48, 0.64);
 float hash(vec3 p){ p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float vnoise(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
              mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z); }
-float fbm(vec3 p){ float a = 0.5, s = 0.0; for (int i = 0; i < OCT; i++){ s += a * vnoise(p); p = p * 2.03 + vec3(1.7, -2.1, 0.9); a *= 0.5; } return s; }
+float fbm(vec3 p){ p = FBM_ROT * p + 1.3; float a = 0.5, s = 0.0; for (int i = 0; i < OCT; i++){ s += a * vnoise(p); p = FBM_ROT * p * 2.03 + vec3(1.7, -2.1, 0.9); a *= 0.5; } return s; }
 `;
 
 const EARTH_VERT = `
@@ -116,7 +117,7 @@ void main(){
   float spec = pow(max(dot(N, H), 0.0), 90.0) * water * (1.0 - cloud) * 1.6 + pow(max(dot(N, H), 0.0), 18.0) * max(ice, land * snow) * 0.10;
   vec3 col = albedo * (diff * 1.0 + 0.012) + vec3(1.0, 0.93, 0.80) * spec * day;
   vec3 cloudc = vec3(0.90, 0.92, 0.96) * (max(ndl, 0.0) * (0.72 + 0.5 * clamp((cloud - cloudSun) * 2.5, -0.5, 0.56)) + 0.02);
-  col = mix(col, cloudc, cloud * 0.9);
+  col = mix(col, cloudc, cloud * 0.32);
   // twilight band
   float tw = smoothstep(-0.12, 0.05, ndl) * smoothstep(0.30, 0.02, ndl);
   col += vec3(0.55, 0.22, 0.08) * tw * 0.10 * (0.4 + cloud);
@@ -129,6 +130,64 @@ void main(){
   vec3 air = mix(vec3(0.20, 0.42, 0.95), vec3(0.55, 0.75, 1.0), haze);
   col = mix(col, air * (day * 1.1 + tw * 0.25), clamp(haze * 0.85 + 0.06 * day, 0.0, 1.0));
   gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+const CLOUD_FRAG = `
+precision highp float;
+uniform vec3 uSun; uniform vec3 uCenter; uniform float uRe; uniform float uRIn; uniform float uROut; uniform float uTime; uniform float uIce;
+varying vec3 vObj; varying vec3 vWorld;
+${NOISE}
+vec2 raySph(vec3 ro, vec3 rd, float r){
+  float b = dot(ro, rd), c = dot(ro, ro) - r * r, d = b * b - c;
+  if (d < 0.0) return vec2(1e9, -1e9);
+  d = sqrt(d); return vec2(-b - d, -b + d);
+}
+float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+void main(){
+  vec3 ro = cameraPosition - uCenter, rd = normalize(vWorld - cameraPosition);
+  vec2 tOut = raySph(ro, rd, uROut);
+  if (tOut.y <= 0.0) discard;
+  vec2 tIn = raySph(ro, rd, uRIn);
+  vec2 tPl = raySph(ro, rd, uRe);
+  float t0 = max(0.0, tOut.x), t1 = tOut.y;
+  if (tPl.x > 0.0) t1 = min(t1, tPl.x);
+  if (tIn.x > 0.0 && length(ro) > uROut) t1 = min(t1, tIn.x);
+  if (t1 <= t0) discard;
+  const int STEPS = 7;
+  float dt = (t1 - t0) / float(STEPS);
+  float jitter = ign(gl_FragCoord.xy);
+  float cosT = dot(rd, uSun);
+  float phase = 0.08 * (1.0 - 0.68 * 0.68) / pow(max(0.05, 1.0 + 0.68 * 0.68 - 1.36 * cosT), 1.5);
+  float trans = 1.0; vec3 accum = vec3(0.0);
+  float storm = clamp((0.75 - uIce) * 0.25, 0.0, 0.10);
+  for (int i = 0; i < STEPS; i++){
+    float t = t0 + (float(i) + jitter) * dt;
+    vec3 p = ro + rd * t;
+    float r = length(p), h = clamp((r - uRIn) / (uROut - uRIn), 0.0, 1.0);
+    vec3 d = p / r;
+    vec3 cp = d * 3.4 + vec3(uTime * 0.0016, 0.0, uTime * 0.0011);
+    float cw = fbm(cp + 1.5 * vec3(fbm(cp * 1.9), fbm(cp * 1.9 + 4.0), 0.0));
+    float hp = smoothstep(0.0, 0.25, h) * (1.0 - smoothstep(0.55, 1.0, h));
+    float dens = smoothstep(0.50 - storm, 0.74 - storm * 0.4, cw) * hp * 1.25;
+    if (dens > 0.004){
+      float cSun = fbm(cp + uSun * 0.06);
+      float sh = exp(-max(0.0, cSun - 0.44) * 3.2);
+      float ndl = dot(d, uSun);
+      float day = smoothstep(-0.12, 0.14, ndl);
+      float tw = smoothstep(-0.14, 0.04, ndl) * smoothstep(0.24, 0.02, ndl);
+      vec3 sunC = mix(vec3(0.95, 0.97, 1.0), vec3(1.15, 0.62, 0.34), tw);
+      vec3 col = sunC * day * (0.45 + 1.2 * sh + 1.8 * phase * sh) + vec3(0.02, 0.035, 0.06) * (0.4 + 0.6 * day);
+      float sa = 1.0 - exp(-dens * dt * 0.095);
+      accum += trans * col * sa;
+      trans *= (1.0 - sa);
+      if (trans < 0.03) break;
+    }
+  }
+  float a = 1.0 - trans;
+  if (a < 0.004) discard;
+  gl_FragColor = vec4(accum, a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -224,6 +283,16 @@ export class Space {
     this.earth.frustumCulled = false;
     this.scene.add(this.earth);
     const RA = RE + 110;
+    if (quality !== 'low') {
+      const RCIn = RE + 6, RCOut = RE + 26;
+      this.cloudMat = new THREE.ShaderMaterial({ vertexShader: EARTH_VERT, fragmentShader: CLOUD_FRAG,
+        defines: { OCT: 4 },
+        uniforms: { uSun: { value: this.uSun }, uCenter: { value: this.uCenter }, uRe: { value: RE }, uRIn: { value: RCIn }, uROut: { value: RCOut }, uTime: { value: 0 }, uIce: { value: 0.62 } },
+        transparent: true, depthWrite: false, side: THREE.FrontSide });
+      this.clouds = new THREE.Mesh(new THREE.SphereGeometry(RCOut, 96, 48), this.cloudMat);
+      this.clouds.frustumCulled = false;
+      this.scene.add(this.clouds);
+    }
     this.air = new THREE.Mesh(new THREE.SphereGeometry(RA, seg, seg / 2), new THREE.ShaderMaterial({ vertexShader: AIR_VERT, fragmentShader: AIR_FRAG,
       uniforms: { uSun: { value: this.uSun }, uCenter: { value: this.uCenter }, uRe: { value: RE }, uRa: { value: RA } },
       blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.BackSide }));
@@ -296,6 +365,10 @@ export class Space {
     const sl = Math.hypot(sun[0], sun[1], sun[2]);
     this.uSun.set(sun[0] / sl, sun[1] / sl, sun[2] / sl);
     this.earthMat.uniforms.uTime.value = time;
+    if (this.cloudMat) {
+      this.cloudMat.uniforms.uTime.value = time;
+      this.cloudMat.uniforms.uIce.value = this.earthMat.uniforms.uIce.value;
+    }
     this.uSunObj.copy(this.uSun).applyQuaternion(_qi.copy(this.earth.quaternion).invert());
     this.moon.position.set(moon[0] * KM, moon[1] * KM, moon[2] * KM);
     this.uMoonC.copy(this.moon.position);

@@ -3,6 +3,7 @@
 // flames, a raider welded from scrap, and a wheel station. Ships run along Z with the nose at -Z and +Y up.
 import * as THREE from 'three';
 import { Builder, hullMaterial, glowMaterial, plainMaterial, windowBand, glowTexture, flare, rand, plume, nameplate } from './build.js';
+import { getGLB } from './glb.js';
 
 const TEAL = 0x35f5d0, BLUE = 0x58b8ff, WARM = 0xffc98a, ORANGE = 0xff7a2a;
 let _m = null;
@@ -652,3 +653,10 @@ export function buildHauler(e) {
 export const BUILDERS = { carrier: buildCarrier, interceptor: buildInterceptor, lifter: buildLifter, raider: buildRaider, station: buildStation,
   tug: buildTug, pod: buildPod, debris: buildDebris, wreck: buildWreck, buoy: buildBuoy,
   crate: buildCrate, section: buildSection, barge: buildBarge, yard: buildYard, ark: buildArk, cruiser: buildCruiser, hauler: buildHauler };
+
+export function buildEntityMesh(kind, e) {
+  const glb = getGLB(kind);
+  if (glb) return glb;
+  const fn = BUILDERS[kind] || BUILDERS[e && e.kind] || BUILDERS.debris;
+  return fn(e);
+}
