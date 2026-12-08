@@ -29,7 +29,7 @@ let mission = null, state = 'boot', warp = 1, acc = 0, last = 0, mapMode = false
 let camp = null, sc = null, watch = false;
 let demoOn = false, demoAt = 0, idleSince = 0, liveAt = 0;
 const DEMO = ['a3-first-lift', 'a1-rescue', 'a2-the-first-raid', 'a3-the-offer'], IDLE_DEMO = 90;
-const keys = new Set(), mouse = { x: 0, y: 0, down: false, drag: null, inside: false };
+const keys = new Set(), mouse = { x: 0, y: 0, down: false, rightDown: false, drag: null, inside: false, steer: false };
 
 function fatal(e) {
   screenEl.className = 'screen show';
@@ -406,7 +406,7 @@ function keysScreen(back) {
         ${k('Drive up / down', '<kbd>W</kbd> <kbd>S</kbd>')}${k('Full drive / cut', '<kbd>Z</kbd> <kbd>X</kbd>')}${k('Turn', '<kbd>A</kbd> <kbd>D</kbd> or arrows')}${k('Nose up / down', '<kbd>↓</kbd> <kbd>↑</kbd>')}${k('Roll', '<kbd>Q</kbd> <kbd>E</kbd>')}
         ${k('Face the target', '<kbd>1</kbd>')}${k('Face backwards to brake', '<kbd>2</kbd>')}${k('Face the way you move', '<kbd>3</kbd>')}${k('Look around', 'drag the mouse')}${k('Launch a small craft', '<kbd>L</kbd>')}</div>
       <div class="col"><h3>INTERCEPTOR AND TUG</h3>
-        ${k('Steer', 'move the mouse, or arrows')}${k('Faster / slower', '<kbd>W</kbd> <kbd>S</kbd>')}${k('Stop / full speed', '<kbd>X</kbd> <kbd>Z</kbd>')}${k('Slide sideways', '<kbd>A</kbd> <kbd>D</kbd>')}${k('Slide up / down', '<kbd>R</kbd> <kbd>F</kbd>')}${k('Roll', '<kbd>Q</kbd> <kbd>E</kbd>')}
+        ${k('Steer', 'arrow keys (<kbd>Y</kbd> mouse aim)')}${k('Faster / slower', '<kbd>W</kbd> <kbd>S</kbd>')}${k('Stop / full speed', '<kbd>X</kbd> <kbd>Z</kbd>')}${k('Slide sideways', '<kbd>A</kbd> <kbd>D</kbd>')}${k('Slide up / down', '<kbd>R</kbd> <kbd>F</kbd>')}${k('Roll', '<kbd>Q</kbd> <kbd>E</kbd>')}
         ${k('Fire gun', '<kbd>Space</kbd> or click')}${k('Fire guided missile', '<kbd>G</kbd>')}${k('Deploy flares', '<kbd>C</kbd>')}${k('Next raider / contact', '<kbd>T</kbd> / <kbd>Tab</kbd>')}${k('Flight assist on / off', '<kbd>V</kbd>')}</div>
       <div class="col"><h3>BOTH</h3>
         ${k('Afterburner boost', '<kbd>Shift</kbd>')}${k('Escort: Cover / Attack / Hold', '<kbd>4</kbd> <kbd>5</kbd> <kbd>6</kbd>')}${k('Helm assist: the crew flies', '<kbd>H</kbd>')}${k('Orbital map', '<kbd>M</kbd>')}${k('Clock faster / slower', '<kbd>.</kbd> <kbd>,</kbd>')}</div>
@@ -450,7 +450,7 @@ function debrief(r) {
 
 function begin(scn = sc) {
   hide(); sc = scn;
-  mouse.inside = false; mouse.x = 0; mouse.y = 0;
+  mouse.inside = false; mouse.steer = false; mouse.rightDown = false; mouse.x = 0; mouse.y = 0;
   if (!camp) camp = load(localStorage) || newCampaign();
   mission = new Mission(scn, { seed: opt.seed + (camp.done[scn.id] ? 1 : 0), story: storyFor(camp) });
   setSky(scn);
@@ -477,12 +477,13 @@ window.addEventListener('keydown', e => {
   if (state === 'paused' && (k === 'p' || k === 'Escape')) { const b = $('#s-ok'); if (b) b.click(); return; }
   if (state === 'choice' && /^[1-4]$/.test(k)) { pickChoice(Number(k) - 1); return; }
   if (state !== 'flight') return;
-  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) { mouse.inside = false; mouse.x = 0; mouse.y = 0; }
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) { mouse.steer = false; mouse.inside = false; mouse.x = 0; mouse.y = 0; }
   if (!e.repeat) {
     const m = mission;
     if (k === 'h') { const on = m.toggleHelm(); hud.banner(on ? 'Helm assist' : 'You have the controls', 1.6); sound.click(); }
-    else if (k === 'l') { if (m.launch()) { mouse.inside = false; mouse.x = 0; mouse.y = 0; hud.banner('Launch', 2); mapMode = false; view.mode = 'chase'; } }
+    else if (k === 'l') { if (m.launch()) { mouse.steer = false; mouse.inside = false; mouse.x = 0; mouse.y = 0; hud.banner('Launch', 2); mapMode = false; view.mode = 'chase'; } }
     else if (k === 'v' && m.playerCraft === 'fighter') { const on = m.toggleAssist(); hud.banner(on ? 'Flight assist on' : 'Drift: assist off', 1.6); sound.click(); }
+    else if (k === 'y' && m.playerCraft === 'fighter') { mouse.steer = !mouse.steer; mouse.inside = mouse.steer; hud.banner(mouse.steer ? 'Mouse aim on' : 'Mouse aim off', 1.4); sound.click(); }
     else if (k === 't') { m.cycleTarget(true); sound.click(); }
     else if (k === 'Tab') { m.cycleTarget(false); sound.click(); }
     else if (k === '1') m.order('target'); else if (k === '2') m.order('retro'); else if (k === '3') m.order('pro');
@@ -499,23 +500,28 @@ window.addEventListener('keydown', e => {
   keys.add(k);
 });
 window.addEventListener('keyup', e => keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key));
-window.addEventListener('blur', () => { keys.clear(); mouse.down = false; mouse.drag = null; mouse.inside = false; });
+window.addEventListener('blur', () => { keys.clear(); mouse.down = false; mouse.rightDown = false; mouse.drag = null; mouse.inside = false; });
 window.addEventListener('mousemove', () => { idleSince = performance.now(); });
 window.addEventListener('mousedown', () => { idleSince = performance.now(); });
 gl.addEventListener('mousemove', e => {
   const r = gl.getBoundingClientRect(), half = r.height * 0.35;
   mouse.x = Math.max(-1, Math.min(1, (e.clientX - r.left - r.width / 2) / half));
   mouse.y = Math.max(-1, Math.min(1, (e.clientY - r.top - r.height / 2) / half));
-  if (state === 'flight') mouse.inside = true;
+  mouse.inside = state === 'flight' && (mouse.steer || mouse.rightDown);
   if (mouse.drag && state === 'flight') {
     const dx = e.clientX - mouse.drag.x, dy = e.clientY - mouse.drag.y; mouse.drag = { x: e.clientX, y: e.clientY };
     if (mapMode) { view.map.yaw += dx * 0.006; view.map.pitch = Math.max(0.1, Math.min(1.45, view.map.pitch + dy * 0.005)); }
     else if (mission.playerCraft === 'carrier') { view.user.yaw -= dx * 0.006; view.user.pitch = Math.max(-1.2, Math.min(1.3, view.user.pitch + dy * 0.005)); }
   }
 });
-gl.addEventListener('mousedown', e => { if (demoOn) { endDemo(); return; } mouse.down = true; mouse.drag = { x: e.clientX, y: e.clientY }; gl.focus(); });
-window.addEventListener('mouseup', () => { mouse.down = false; mouse.drag = null; });
-gl.addEventListener('mouseleave', () => { mouse.inside = false; });
+gl.addEventListener('mousedown', e => {
+  if (demoOn) { endDemo(); return; }
+  if (e.button === 2) { mouse.rightDown = true; mouse.inside = state === 'flight'; }
+  else { mouse.down = true; mouse.drag = { x: e.clientX, y: e.clientY }; }
+  gl.focus();
+});
+window.addEventListener('mouseup', () => { mouse.down = false; mouse.rightDown = false; mouse.drag = null; mouse.inside = mouse.steer; });
+gl.addEventListener('mouseleave', () => { mouse.inside = false; mouse.rightDown = false; });
 gl.addEventListener('wheel', e => {
   e.preventDefault();
   const f = Math.exp(e.deltaY * 0.0012);
